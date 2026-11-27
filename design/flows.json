@@ -415,7 +415,7 @@
         "keys": "Space on the file",
         "code": [
           "layout.show",
-          "awsome-viewer.slot"
+          "awsome-viewer.requests"
         ]
       },
       "back": {

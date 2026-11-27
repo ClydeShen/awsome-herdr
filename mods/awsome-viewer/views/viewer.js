@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, Editor } from "gpui-base";
 import { focused, layout, panes, setShared, shared, spaces, theme } from "herdr";
 import { isImage } from "../files/model.js";
-import { OPENING_MS, PRUNE_AFTER_MS, viewerEntries } from "../actions/open.js";
+import { OPENING_MS, PRUNE_AFTER_MS, REQUESTS, viewerEntries } from "../actions/open.js";
 import { TEXT, FileIcon, Icon, Message } from "./ui.js";
 import { LINE_BAR } from "./viewer-shared.js";
 
@@ -71,6 +71,7 @@ export const viewerMethods = {
     if (this.slot) this.followSlotFrame(cx);
     this.followCleanup(cx);
     this.followPrune(cx);
+    this.watch(cx, "requests", () => JSON.stringify(shared(REQUESTS) ?? {}), (cx) => this.takeRequests(cx));
     if (this.answerWaiting()) this.later(cx, (cx) => this.takeAnswer(cx), "answerPending");
     if (this.clickWaiting()) this.later(cx, (cx) => this.takeStatusClick(cx), "clickPending");
     this.watch(cx, "status", () => JSON.stringify(this.statusItems()), (cx) => this.syncStatus(cx));
@@ -78,6 +79,24 @@ export const viewerMethods = {
     this.followClaim(cx);
     this.watch(cx, "file", () => this.fileKey() ?? "", (cx) => this.syncFile(cx));
     this.watch(cx, "head", () => JSON.stringify(this.headTarget()), () => this.publishHead());
+  },
+
+  // Requests from other mods (docs/REQUIREMENTS.md 4.0). The slot takes "preview" and writes the
+  // slot itself; a tab takes "show" and "keep" addressed to its own ID and records the n it took in
+  // its entry. Only a request newer than that n is taken, so a restart doesn't replay one, and a copy
+  // that starts because the request showed it still takes it.
+  takeRequests(cx) {
+    const asks = Object.values(shared(REQUESTS) ?? {});
+    const newest = (list, seen) => list.filter((r) => r.n > seen).sort((a, b) => b.n - a.n)[0];
+    if (this.slot) {
+      const ask = newest(asks.filter((r) => r.kind === "preview"), shared(SLOT)?.n ?? 0);
+      if (ask) setShared(SLOT, { ...(shared(SLOT) ?? {}), space: ask.space, file: ask.file, n: ask.n });
+      return;
+    }
+    const mine = asks.filter((r) => (r.kind === "show" || r.kind === "keep") && r.viewer === this.viewerId);
+    const ask = newest(mine, viewerEntries()[this.viewerId]?.asked ?? 0);
+    if (!ask) return;
+    this.setViewer(this.viewerId, ask.kind === "keep" ? { preview: false, asked: ask.n } : { file: ask.file, asked: ask.n });
   },
 
   // Queues fn as a task of its own, after this frame, then redraws. Work never starts in render.

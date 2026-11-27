@@ -11,6 +11,9 @@ import { menuFrame } from "./menu.js";
 
 const ITEMS = "awsome-statusline.items";
 const CLICK = "awsome-statusline.click";
+// awsome-menu's status choices come here as requests (docs/REQUIREMENTS.md §4.0); see follow().
+const REQUESTS = "awsome-statusline.requests";
+const REQUEST_GRACE_MS = 5000;
 const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
 
 // Sizes in px, estimated for the shrink decision: about 6.6 per character at 11.8, the 13px icon
@@ -84,6 +87,28 @@ function click(c) {
 }
 
 export default class AwsomeStatusline extends View {
+  init() {
+    this.startedAt = Date.now();
+    this.handled = {};
+  }
+
+  // Runs first in render. A requester (awsome-menu) writes its own entry in REQUESTS; a new entry is
+  // handled once, and its click is written after the frame. Only this bar's own click key is written.
+  follow(cx) {
+    const fresh = [];
+    for (const [from, req] of Object.entries(shared(REQUESTS) ?? {})) {
+      const n = Number(req?.n);
+      if (!Number.isFinite(n) || n < this.startedAt - REQUEST_GRACE_MS || n <= (this.handled[from] ?? 0)) continue;
+      this.handled[from] = n;
+      if (req.kind === "click") fresh.push(req);
+    }
+    if (!fresh.length) return;
+    cx.spawn(async (cx) => {
+      await null;
+      for (const r of fresh) setShared(CLICK, { item: r.item, choice: r.choice, at: Date.now() });
+    });
+  }
+
   // The palette key as actually bound, not a hardcoded one; without a binding the hint stays
   // useful ("commands") instead of lying.
   hint(t) {
@@ -95,7 +120,8 @@ export default class AwsomeStatusline extends View {
     return key ? `${key}  commands` : "commands";
   }
 
-  render() {
+  render(cx) {
+    this.follow(cx);
     const t = theme();
     const space = spaces().find((s) => s.active);
     const list = agents();

@@ -33,16 +33,20 @@ const lookKey = (s) => `${s.machine ?? ""}|${s.folder ?? ""}`;
 // The groups of the sidebar's spaces (awsome-sidebar/views/groups.js draws and edits them):
 // { list: [{ id, name, color, folded, machine }], of: { "machine|folder": group id } }.
 const GROUPS = "awsome-sidebar.groups";
-const RENAME = "awsome-sidebar.rename";
 const groupData = () => {
   const g = shared(GROUPS) ?? {};
   return { list: Array.isArray(g.list) ? g.list : [], of: g.of && typeof g.of === "object" ? g.of : {} };
 };
-// A group with no member left goes away.
-const saveGroups = (d) => {
-  const used = new Set(Object.values(d.of));
-  setShared(GROUPS, { list: d.list.filter((g) => used.has(g.id)), of: d.of });
-};
+// What this menu asks another mod to do (docs/REQUIREMENTS.md §4.0). It writes only its own entry in
+// the owner's `<owner>.requests` table; the owner does the work and writes its own keys. n is later
+// than this entry's last one even when two requests come in the same millisecond.
+function request(owner, body) {
+  const table = shared(`${owner}.requests`) ?? {};
+  const n = Math.max(Date.now(), (table[NAME]?.n ?? 0) + 1);
+  setShared(`${owner}.requests`, { ...table, [NAME]: { ...body, n } });
+}
+// The ids of the spaces, as a request names them.
+const ids = (list) => list.map((s) => s.id);
 
 // The discovered shells and agents are cached per machine for this long; a menu open within it
 // shows the cache and starts no process (REQUIREMENTS 4.0, budget item 3).
@@ -205,33 +209,13 @@ export default class AwsomeMenu extends View {
     const now = new Set(list.map((s) => d.of[lookKey(s)] ?? null));
     return { id: "group", label: "Group", icon: UI("folder-simple"), disabled: mixed, reason: "The spaces are on different machines",
       submenu: tidy([
-        ...mine.map((g) => ({ id: `g-${g.id}`, label: g.name || "Untitled", icon: now.size === 1 && now.has(g.id) ? UI("check") : undefined, run: () => this.joinGroup(list, g.id) })),
+        ...mine.map((g) => ({ id: `g-${g.id}`, label: g.name || "Untitled", icon: now.size === 1 && now.has(g.id) ? UI("check") : undefined,
+          run: () => request("awsome-sidebar", { kind: "join", spaces: ids(list), group: g.id }) })),
         mine.length ? "-" : null,
-        { id: "g-new", label: "New group\u2026", icon: UI("plus"), run: () => this.newGroup(list, machine) },
-        list.some((s) => d.of[lookKey(s)]) ? { id: "g-out", label: "Remove from group", icon: UI("x"), run: () => this.joinGroup(list, null) } : null,
+        { id: "g-new", label: "New group\u2026", icon: UI("plus"), run: () => request("awsome-sidebar", { kind: "newGroup", spaces: ids(list) }) },
+        list.some((s) => d.of[lookKey(s)]) ? { id: "g-out", label: "Remove from group", icon: UI("x"),
+          run: () => request("awsome-sidebar", { kind: "join", spaces: ids(list), group: null }) } : null,
       ]) };
-  }
-
-  // Puts the spaces in a group, or with null takes them out of any.
-  joinGroup(list, id) {
-    const d = groupData();
-    const of = { ...d.of };
-    for (const s of list) { if (id) of[lookKey(s)] = id; else delete of[lookKey(s)]; }
-    saveGroups({ list: d.list, of });
-  }
-
-  // A group of its own with all of them in it. Its color is one no group has yet, and its name is
-  // asked for in the sidebar, in place.
-  newGroup(list, machine) {
-    const d = groupData();
-    const names = Object.keys(shared("awsome-sidebar.hues") ?? {});
-    const uses = (c) => d.list.filter((g) => g.color === c).length;
-    const color = names.length ? names.reduce((best, c) => (uses(c) < uses(best) ? c : best)) : null;
-    const id = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-    const of = { ...d.of };
-    for (const s of list) of[lookKey(s)] = id;
-    saveGroups({ list: [...d.list, { id, name: "", color, folded: false, machine }], of });
-    setShared(RENAME, id);
   }
 
   // A group header's menu.
@@ -239,36 +223,21 @@ export default class AwsomeMenu extends View {
     const g = groupData().list.find((x) => x.id === props()?.group);
     if (!g) return [];
     return tidy([
-      { id: "rename", label: "Rename", icon: UI("pencil-simple"), run: () => setShared(RENAME, g.id) },
+      { id: "rename", label: "Rename", icon: UI("pencil-simple"), run: () => request("awsome-sidebar", { kind: "rename", group: g.id }) },
       { id: "looks", label: "Appearance\u2026", icon: UI("paint-brush"), run: () => this.openGroupLooks(g.id) },
       { id: "fold", label: g.folded ? "Expand" : "Collapse", icon: UI(g.folded ? "caret-down" : "arrows-in-line-vertical"),
-        run: () => { const d = groupData(); setShared(GROUPS, { ...d, list: d.list.map((x) => (x.id === g.id ? { ...x, folded: !g.folded } : x)) }); } },
+        run: () => request("awsome-sidebar", { kind: "fold", group: g.id, folded: !g.folded }) },
       "-",
-      { id: "ungroup", label: "Ungroup", icon: UI("x"),
-        run: () => { const d = groupData(); saveGroups({ list: d.list, of: Object.fromEntries(Object.entries(d.of).filter(([, id]) => id !== g.id)) }); } },
+      { id: "ungroup", label: "Ungroup", icon: UI("x"), run: () => request("awsome-sidebar", { kind: "ungroup", group: g.id }) },
     ]);
   }
 
-  // Applies a pick to every chosen space; picking the current icon again takes it away.
+  // Sends a pick to the sidebar, for every chosen space (or every chosen group). Picking the icon the
+  // spaces already share takes it away; that is decided by the sidebar, which keeps the looks.
   pick(kind, value) {
     const gs = props()?.groups;
-    if (gs?.length) {
-      const d = groupData();
-      setShared(GROUPS, { ...d, list: d.list.map((g) => (gs.includes(g.id) ? { ...g, color: value } : g)) });
-      return;
-    }
-    const looks = { ...(shared(LOOKS) ?? {}) };
-    const list = this.chosen();
-    const current = this.current(list);
-    const colors = { ...(shared("space.colors") ?? {}) };
-    for (const s of list) {
-      const k = lookKey(s), was = looks[k] ?? {};
-      const next = kind === "color" ? { ...was, color: value } : { ...was, icon: value === current.icon ? null : value };
-      if (!next.color && !next.icon) delete looks[k]; else looks[k] = next;
-      if (kind === "color" && value) colors[s.id] = value;
-    }
-    setShared(LOOKS, looks);
-    if (kind === "color") setShared("space.colors", colors);
+    if (gs?.length) request("awsome-sidebar", { kind: "groupColor", groups: gs, value });
+    else request("awsome-sidebar", { kind: "look", spaces: ids(this.chosen()), part: kind, value });
   }
 
   // The color and icon all chosen spaces share (null where they differ or have none).
@@ -309,7 +278,7 @@ export default class AwsomeMenu extends View {
     return tidy([
       { title: p.title },
       ...p.choices.map((c) => (c === "-" ? "-" : { id: c.id, label: c.label, icon: c.checked ? UI("check") : undefined,
-        run: () => setShared("awsome-statusline.click", { item: p.item, choice: c.id, at: Date.now() }) })),
+        run: () => request("awsome-statusline", { kind: "click", item: p.item, choice: c.id }) })),
     ]);
   }
 

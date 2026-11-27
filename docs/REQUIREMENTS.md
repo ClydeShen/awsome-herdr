@@ -356,7 +356,11 @@
 - 做法：**主人开一个请求表 `<主人>.requests`**，形如 `{ "<请求方 mod>": { kind, ..., n } }`；请求方只写自己名下那一项（读出、改自己、写回），`n` 用 `Date.now()` 区分新旧；主人在渲染里看到新的 `n` 就执行（副作用照例推迟到渲染之后），然后写**它自己的**状态键。这是规矩 3 已经允许的"多方登记"，和 `awsome-statusline.items` 一样。
 - 状态键（`awsome-viewer.slot`、`awsome-viewer.viewers`、`awsome-sidebar.groups`、`space.colors`、`awsome-statusline.click` ……）**只有主人写**。服务型 mod（menu）只把"用户选了什么"写进它自己的 `awsome-menu.choice`，由调用方去执行。
 - Herdr 自带的多方登记表（`mod-icons`、`pane-heads`）照 Herdr 的约定，各 mod 只写自己那一项。
-- 现状（2026-11-28 审计）：filetree、changes 直接写 `awsome-viewer.slot`；filetree 直接改 `awsome-viewer.viewers`；menu 直接写 `awsome-sidebar.groups / looks / rename`、`space.colors`、`awsome-statusline.click`。按上面的做法改（BASELINE P4-16）。
+- 已按此改好（2026-11-28，BASELINE P4-16）：
+  - `awsome-viewer.requests`：filetree、changes 请求 `preview`（预览列显示一个文件，预览列记下处理过的 `n`，重启不重放）、`show`（已有标签换文件）、`keep`（预览标签转为常驻）。**开新标签**仍由请求方用 Herdr 的 `tab.new`，文件信息在 `props` 里，新标签自己登记；请求方在自己内存里记 1.5 秒"刚请求过的标签"，避免连点开出两个。
+  - `awsome-sidebar.requests`：menu 请求 `join`、`newGroup`、`ungroup`、`fold`、`rename`、`groupColor`、`look`；原来写在 menu 里的计算搬进 sidebar（`views/requests.js`，纯函数 `views/request-queue.js` 有测试）。
+  - `awsome-statusline.requests`：menu 请求 `click`，由 statusline 写 `awsome-statusline.click`。
+  - 不带 mod 前缀的 `sidebar.width`、`sidebar.collapsed`、`agents.sort`、`spaces.sort`、`space.colors` 是 Herdr 自带 `spaces` / `agents` 用的键；awsome-sidebar 接替了这两个 mod，所以只有它写，保持和 Herdr 一致。
 
 **多个 mod 一起运行时的性能预算**（所有 mod 共用；每个新功能开工前对一遍）
 1. **隐藏的副本也在跑**：定时器间隔不要快于一秒，除非它在驱动界面；轮询只做"比较"，没变就不重绘、不读盘、不起进程。

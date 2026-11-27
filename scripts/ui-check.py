@@ -736,7 +736,35 @@ def c17_async_timer():
                  "keep the callback synchronous and run the awaiting part in cx.spawn(async (cx) => ...)")
 
 
-CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer]
+# docs/REQUIREMENTS.md 4.0 ("one owner writes"): a shared key is written only by the mod in its prefix.
+# Another mod asks through the owner's request table "<owner>.requests" (its own entry only). Herdr's own
+# keys that awsome-sidebar took over from Herdr's spaces / agents mods are written by awsome-sidebar alone.
+HERDR_KEYS_OWNER = {"space.colors": "awsome-sidebar", "sidebar.width": "awsome-sidebar", "sidebar.collapsed": "awsome-sidebar",
+                    "agents.sort": "awsome-sidebar", "spaces.sort": "awsome-sidebar"}
+SHARED_MAPS = {"mod-icons", "pane-heads"}  # Herdr's multi-registrant maps: each mod writes its own entry
+SET_SHARED_KEY = re.compile(r"""setShared\(\s*["']([A-Za-z0-9._-]+)["']""")
+
+
+def c18_one_writer():
+    """Each shared key has one writer: its owner (docs/REQUIREMENTS.md 4.0)."""
+    for path, src in mod_js():
+        mod = path.replace("\\", "/").split("/")[1]
+        code = strip_comments(src)
+        for m in SET_SHARED_KEY.finditer(code):
+            key = m[1]
+            if key in SHARED_MAPS or key.startswith(mod + "."):
+                continue
+            owner = HERDR_KEYS_OWNER.get(key)
+            if owner == mod:
+                continue
+            if key.startswith("awsome-") and key.endswith(".requests"):
+                continue
+            line = code[: m.start()].count("\n") + 1
+            fail("C18", "L24", f"{path}:{line} writes shared key {key!r}, which {owner or key.split('.')[0]} owns",
+                 "ask the owner through its <owner>.requests table (your own entry only), docs/REQUIREMENTS.md 4.0")
+
+
+CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer]
 
 
 def main():

@@ -24,6 +24,9 @@ import { loadSettings } from "./settings.js"; // identical copy of awsome-viewer
 import { spaces, panes, agents, focused, exec, readTextFile, writeTextFile, theme, settings, window, layout, appHome, props, run, notify, openOverlay, closeOverlay, shared, setShared, nextCommand, checking } from "herdr";
 
 const NAME = "awsome-filetree";
+// A request to the viewer mod, which owns the tabs and the preview column (docs/REQUIREMENTS.md 4.0).
+// This mod writes only its own entry of the request table.
+const askViewer = (kind, args) => setShared("awsome-viewer.requests", { ...(shared("awsome-viewer.requests") ?? {}), [NAME]: { kind, ...args, n: Date.now() } });
 // Names, paths and branches are set in the terminal font so O/0 and I/l/1 stay apart (docs/REQUIREMENTS.md §2.2).
 const codeFont = () => settings().font_family ?? "JetBrains Mono";
 
@@ -568,7 +571,7 @@ class FileTree extends View {
     if (!this.slotNode()) { this.show(rel, cx); return; }
     const space = spaces().find((x) => x.active).id;
     const file = { path: join(this.root, rel), root: this.root, on: this.on ?? null };
-    const put = () => { setShared("awsome-viewer.slot", { space, file }); this.showSlot(); };
+    const put = () => { askViewer("preview", { space, file }); this.showSlot(); };
     if (explicit || !this.previewDelay || this.slotShown()) { put(); return; }
     this.waiting = rel;
     cx.timer.after(this.previewDelay, (cx) => { if (this.waiting !== rel) return; this.waiting = null; put(); cx.notify(); });
@@ -606,26 +609,31 @@ class FileTree extends View {
     const file = { path: join(this.root, rel), root: this.root, on: this.on ?? null };
     const name = file.path.split(/[\\/]/).pop();
     const entries = () => shared(VIEWERS) ?? {};
-    const set = (id, change) => { const all = entries(); setShared(VIEWERS, { ...all, [id]: { ...all[id], ...change } }); };
     const where = new Map(spaces().flatMap((s) => (s.tabs ?? []).map((t) => [t.id, s.id])));
     const tabLive = (tab) => panes().some((p) => p.tab === tab && p.mod === "awsome-viewer");
-    const live = Object.entries(entries()).filter(([, e]) => e.space === space
+    // A tab asked for a moment ago registers itself only once its copy starts: until then this
+    // tree's own note of it counts as an entry, so a second click does not open a second tab.
+    this.askedTabs = (this.askedTabs ?? []).filter((a) => Date.now() - a.at < 1500 && !entries()[a.id]);
+    const asked = this.askedTabs.map((a) => [a.id, { space: a.space, file: a.file, preview: a.preview, tab: null, at: a.at }]);
+    const live = [...Object.entries(entries()), ...asked].filter(([, e]) => e.space === space
       && (e.tab ? tabLive(e.tab) : Date.now() - (e.at ?? 0) < 1500)
       && !(e.tab && (where.get(e.tab) ?? e.space) !== e.space));
     const open = live.find(([, e]) => e.file?.path === file.path);
     if (open) {
-      if (keep) set(open[0], { preview: false });
+      if (keep) askViewer("keep", { viewer: open[0] });
       if (open[1].tab) run("tab.select", { id: open[1].tab });
     } else {
       const reuse = keep ? null : live.find(([, e]) => e.preview);
       if (reuse) {
-        set(reuse[0], { file });
+        askViewer("show", { viewer: reuse[0], file });
         if (reuse[1].tab) { run("tab.rename", { id: reuse[1].tab, name }); run("tab.select", { id: reuse[1].tab }); }
       } else {
+        // The new tab registers its own entry from these props (views/viewer.js, main.js initViewer).
         const id = `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
         const others = panes().filter((p) => p.mod === "awsome-viewer").map((p) => p.tab);
-        set(id, { space, file, preview: !keep, tab: null, others, at: Date.now() });
-        run("tab.new", { space, name, mod: "awsome-viewer", props: { mode: "viewer", viewer: id, space, file } });
+        const at = Date.now();
+        this.askedTabs.push({ id, space, file, preview: !keep, at });
+        run("tab.new", { space, name, mod: "awsome-viewer", props: { mode: "viewer", viewer: id, space, file, preview: !keep, others, at } });
       }
     }
     // The tab takes the file over: the preview column showing it closes, so it isn't on screen twice.

@@ -19,7 +19,7 @@ import { zoomOut } from "./actions/zoom.js";
 import { loadSettings, duration } from "./settings.js";
 import { followFileIcons } from "./files/file-icons.js";
 import { pickCleanupListing } from "./files/shell.js";
-import { openMethods } from "./actions/open.js";
+import { openMethods, viewerEntries } from "./actions/open.js";
 import { outsideMethods } from "./actions/outside.js";
 import { menuMethods } from "./actions/menus.js";
 import { viewerMethods } from "./views/viewer.js";
@@ -87,6 +87,10 @@ class AwsomeViewer extends View {
     this.startedAt = Date.now();
     this.viewerId = p.viewer;
     if (this.viewerId) cacheOwners.add(this.viewerId);
+    // A tab registers itself with what it was opened with (the requester's tab.new props). A restart
+    // finds its entry already there and keeps it.
+    if (this.viewerId && !this.slot && p.file && !viewerEntries()[this.viewerId])
+      this.setViewer(this.viewerId, { space: p.space, file: p.file, preview: p.preview, tab: null, others: p.others, at: p.at });
     this.viewerSpace = p.space;
     this.viewerFile = p.file;
     this.gutterOn = DEFAULT_SETTINGS.gutter;

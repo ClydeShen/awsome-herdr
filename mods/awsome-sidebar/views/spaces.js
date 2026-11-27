@@ -8,7 +8,8 @@ import { loadSettings } from "../settings.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { findNode } from "./find-node.js";
 import { TEXT } from "./ui.js";
-import { groupMethods, RENAME } from "./groups.js";
+import { groupMethods } from "./groups.js";
+import { requestMethods } from "./requests.js";
 import { later } from "./later.js";
 import { AVATAR_COLORS } from "./spaces-shared.js";
 import { gitMethods } from "./spaces-git.js";
@@ -51,6 +52,11 @@ export class Spaces {
     this.drag = null;
     this.target = null;
     this.renaming = null;
+    // Requests from other mods (requests.js): when this copy started, what each requester's last
+    // request was already handled, and the ones queued for after the frame.
+    this.startedAt = Date.now();
+    this.handled = {};
+    this.requestQueue = [];
     this.headOf = {};
     this.famIds = {};
     this.famGroup = {};
@@ -144,8 +150,7 @@ export class Spaces {
   follow(cx) {
     const sp = spaces();
     if (this.colorsNext(sp)) later(this, cx, () => this.updateColors(spaces()), "colorsPending");
-    // A rename the menu asked for (its setShared re-renders this copy).
-    if (shared(RENAME) && !this.renamePending) later(this, cx, (cx) => this.takeRename(cx), "renamePending");
+    this.queueRequests(cx);
     // A folded group opens when its space is shown: once per change of the shown space.
     const shown = sp.find((s) => s.active);
     if (shown && shown.id !== this.unfolded && !this.unfoldPending)
@@ -180,14 +185,6 @@ export class Spaces {
           this.git[prPlaceKey(s.machine, folder)]?.branch,
       };
     });
-  }
-
-  // A rename the menu asked for: taken once, then its field opens (groups.js startRename).
-  takeRename(cx) {
-    const wanted = shared(RENAME);
-    if (!wanted) return;
-    setShared(RENAME, null);
-    this.startRename(wanted, cx);
   }
 
   // Runs the space.move commands render planned (see nest).
@@ -225,4 +222,4 @@ export class Spaces {
   }
 }
 
-Object.assign(Spaces.prototype, groupMethods, gitMethods, orderMethods, listMethods, machineMethods, prMethods, rowMethods);
+Object.assign(Spaces.prototype, groupMethods, requestMethods, gitMethods, orderMethods, listMethods, machineMethods, prMethods, rowMethods);

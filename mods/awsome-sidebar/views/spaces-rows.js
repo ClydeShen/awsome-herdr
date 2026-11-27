@@ -9,9 +9,9 @@ const rowHeight = () => 28; // SidebarMenuButton sm (docs/REQUIREMENTS.md 4.2.6)
 
 // A space's look (Appearance, docs/REQUIREMENTS.md §4.2.2), kept by folder and machine in shared
 // state by awsome-menu's picker: { color: an AVATAR_COLORS name, icon: an awsome-icons/ui name }.
-const LOOKS = "awsome-sidebar.looks";
+export const LOOKS = "awsome-sidebar.looks";
 
-const lookKey = (w) => `${w.machine ?? ""}|${w.folder ?? ""}`;
+export const lookKey = (w) => `${w.machine ?? ""}|${w.folder ?? ""}`;
 const lookOf = (w) => (shared(LOOKS) ?? {})[lookKey(w)] ?? {};
 
 // A colored space's row: its color at label.tint in design/tokens.json (8% dark, 4% light).

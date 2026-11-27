@@ -3,7 +3,8 @@
 // Spaces (spaces.js), so `this` is the Spaces view.
 //
 // The groups are kept in shared("awsome-sidebar.groups") as { list: [{ id, name, color, folded,
-// machine }], of: { "machine|folder": groupId } }; awsome-menu writes it too (Group ▸, Ungroup).
+// machine }], of: { "machine|folder": groupId } }. Only this view writes it: awsome-menu asks for a change
+// through awsome-sidebar.requests (requests.js).
 // A worktree follows its main space: only the main space's folder is looked up.
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
@@ -11,8 +12,6 @@ import { spaces, openOverlay, shared, setShared } from "herdr";
 import { Icon } from "./ui.js";
 
 export const GROUPS = "awsome-sidebar.groups";
-// awsome-menu asks for a group's name to be edited by putting its id here.
-export const RENAME = "awsome-sidebar.rename";
 // Moving the pointer this far with the button down starts a drag (docs §2.6).
 const DRAG_PX = 6;
 const HEAD = 28;

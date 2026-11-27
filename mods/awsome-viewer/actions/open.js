@@ -6,6 +6,8 @@ import { baseName } from "../files/model.js";
 import { hideSlot } from "./zoom.js";
 
 const VIEWERS = "awsome-viewer.viewers";
+// Requests from other mods, one entry per requester: { "<mod>": { kind, ..., n } } (docs/REQUIREMENTS.md 4.0).
+export const REQUESTS = "awsome-viewer.requests";
 export const OPENING_MS = 1500;
 export const PRUNE_AFTER_MS = 15000;
 

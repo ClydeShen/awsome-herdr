@@ -110,5 +110,5 @@
   - viewer `views/viewer.js` 1730 行 → 9 个文件（最大 379 行）
   - 拆分中发现：lint（no-undef）抓不到"导入了一个不存在的导出名"，`herdr-app check` 能抓到，所以每次改动都要跑 check。
   - 待你看一眼：Changes 面板、设置对话框、预览和文件标签（拆分后我没法在不打扰你使用的情况下切过去截图）。
-- [ ] P4-16 一个键一个写入者（规则已写进 §4.0"跨 mod 的请求怎么发"）
+- [x] P4-16 一个键一个写入者：filetree、changes 不再写 viewer 的 `slot` 和登记表，改为请求 `preview` / `show` / `keep`（新标签用 `tab.new` 自己登记）；menu 不再写 sidebar 的分组、外观、改名和 `space.colors`，也不再写 statusline 的 `click`，改为请求，计算搬进主人（sidebar `views/requests.js`，纯函数有测试）。新检查 **C18**：写别人前缀的共享键就拦下，只放过 `<owner>.requests` 和 sidebar 接替的 Herdr 原生键。live 同步无报错。**待你实测**（交互我测不了）：文件树单击预览、双击开标签、连点同一个文件（只应有一个标签）；Changes 里点文件预览；右键 space 的 Group / New group / Remove from group；分组的 Rename、Collapse、Ungroup、Appearance（颜色、图标、再点取消）；状态栏的缩进和行尾菜单。
 - [ ] P4-17 / P4-18 模块级状态、去重（`menu.js` 拷贝只为一个 `keyFor` 等）
