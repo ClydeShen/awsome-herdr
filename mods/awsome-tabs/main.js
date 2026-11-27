@@ -70,19 +70,57 @@ class Tabs extends View {
       /* Ignore malformed saved preferences. */
     }
     if (this.config().mode !== "overflow") {
-      // Synchronization can issue layout commands, so it must not run in render.
-      this.syncPanel();
-      cx.timer.every(300, () => {
-        this.syncPanel();
-        this.nameTabs();
-        const drag = shared(DRAG_KEY);
-        if (drag?.scope === this.toolbarScope() && Date.now() - drag.at > DRAG_TIMEOUT_MS)
-          setShared(DRAG_KEY, null);
-      });
       cx.spawn(async (cx) => {
         for (;;) this.command(await nextCommand());
       });
     }
+  }
+
+  // Runs first in render (the bar's copy only), so every frame follows Herdr's live data. It only
+  // compares and sets fields; any command or write it finds is queued with later(). No timer polls.
+  follow(cx) {
+    this.syncPanel(cx);
+    this.nameTabs(cx);
+    this.watchDrag(cx);
+  }
+
+  // Queues fn to run in its own task after this frame, then redraws. Work never starts in render.
+  // With a flag name, a queued task is not queued again. The flag clears first, so fn reads what
+  // changed while the task waited, and a throw in fn cannot leave the flag set.
+  later(cx, fn, flag) {
+    if (flag) {
+      if (this[flag]) return;
+      this[flag] = true;
+    }
+    cx.spawn(async (cx) => {
+      await null;
+      if (flag) this[flag] = false;
+      try {
+        fn(cx);
+      } finally {
+        cx.notify();
+      }
+    });
+  }
+
+  // A toolbar drag left in shared state is cleared once it is stale. The first frame that sees a
+  // drag arms one check; the check re-arms while the drag is still fresh, and ends once it's gone.
+  watchDrag(cx) {
+    const drag = shared(DRAG_KEY);
+    if (!drag || this.dragWatch) return;
+    this.dragWatch = true;
+    cx.timer.after(Math.max(0, DRAG_TIMEOUT_MS - (Date.now() - drag.at)), (cx) => this.checkDrag(cx));
+  }
+
+  checkDrag(cx) {
+    this.dragWatch = false;
+    const drag = shared(DRAG_KEY);
+    if (!drag) return;
+    if (Date.now() - drag.at <= DRAG_TIMEOUT_MS) {
+      this.watchDrag(cx);
+      return;
+    }
+    if (drag.scope === this.toolbarScope()) setShared(DRAG_KEY, null);
   }
 
   entries() {

@@ -1,8 +1,8 @@
 // Auto names: a tab follows what runs in it. An agent takes its terminal's title as Herdr gives
 // it, a shell its folder, another program its name. The names this mod set are kept in
 // `shared("awsome-tabs.names")`, so a name that differs from them is the person's own and is
-// left alone; renaming a tab to nothing hands it back. Logic only: the bar's copy runs
-// `tab.rename` from its timer, never in render.
+// left alone; renaming a tab to nothing hands it back. Logic only: follow() in render plans,
+// and the renames are issued from a later() task, never in render.
 import { spaces, panes, run, shared, setShared, home, checking } from "herdr";
 
 export const NAMES_KEY = "awsome-tabs.names";
@@ -15,6 +15,20 @@ const RETRY_MS = 2000;
 const FORGET_MS = 10000;
 // Longer names are cut, so the name asked for is the name Herdr keeps.
 const MAX_LENGTH = 80;
+
+// How long until a kept record needs another plan: a rename's retry, or a closed tab's
+// forgetting. Null when no record waits on time.
+function nextNameWake(records, now) {
+  let wait = null;
+  const soon = (ms) => {
+    wait = wait === null ? ms : Math.min(wait, ms);
+  };
+  for (const record of Object.values(records)) {
+    if (record.pending !== undefined) soon(RETRY_MS - (now - record.at));
+    if (record.gone !== undefined) soon(FORGET_MS - (now - record.gone));
+  }
+  return wait;
+}
 
 // One line, single spaces, no longer than MAX_LENGTH; null when nothing is left.
 export function cleanName(text) {
@@ -158,11 +172,29 @@ function withoutKeys(record, keys) {
 }
 
 export const nameMethods = {
-  nameTabs(now = Date.now()) {
+  // Called from follow() in render: plans, and queues the renames and the save with later().
+  nameTabs(cx) {
     // Until the installed settings are read, auto_name may be off.
     if (checking() || !this.settingsReady || !this.settings.tabs.auto_name) return;
+    const now = Date.now();
     const saved = shared(NAMES_KEY) ?? {};
     const { renames, records } = planNames(spaces(), panes(), saved, now);
+    const changed = records !== saved && JSON.stringify(records) !== JSON.stringify(saved);
+    if (renames.length || changed) this.later(cx, () => this.applyNames(), "namesPending");
+    const wait = nextNameWake(records, now);
+    if (wait !== null && !this.namesWatch) {
+      this.namesWatch = true;
+      cx.timer.after(Math.max(0, wait), (cx) => {
+        this.namesWatch = false;
+        cx.notify();
+      });
+    }
+  },
+
+  // Runs in its own task: plans again on the data as it is then, issues the renames, and saves.
+  applyNames() {
+    const saved = shared(NAMES_KEY) ?? {};
+    const { renames, records } = planNames(spaces(), panes(), saved, Date.now());
     for (const { id, name } of renames) {
       try {
         run("tab.rename", { id, name });

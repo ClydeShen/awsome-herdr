@@ -176,13 +176,18 @@ export const tabBarMethods = {
   },
 
   // Tabs wrap, and only the layout can make the bar taller. Sizes reach us scaled by
-  // zoom, while layout sizes are written as at zoom 1.
-  fitHeight(size) {
+  // zoom, while layout sizes are written as at zoom 1. The command is queued: a size callback
+  // runs inside the layout, and a command must not.
+  fitHeight(size, cx) {
     const rows = Math.round(size.height / (settings().zoom || 1));
     const height = Math.max(BAR_HEIGHT, rows + BAR_PADDING);
     if (height === this.barHeight) return;
     this.barHeight = height;
-    run("layout.resize", { id: find(layout(), "tabs-row") ? "tabs-row" : "tabs", px: height });
+    this.later(
+      cx,
+      () => run("layout.resize", { id: find(layout(), "tabs-row") ? "tabs-row" : "tabs", px: this.barHeight }),
+      "resizePending",
+    );
   },
 
   // Room for the macOS traffic lights when the sidebar doesn't already clear them.
@@ -196,8 +201,9 @@ export const tabBarMethods = {
     return Math.max(10, lights - (sidebar?.hidden ? 0 : (sidebar?.size?.px ?? 0)));
   },
 
-  render() {
+  render(cx) {
     if (this.config().mode === "overflow") return this.renderOverflow();
+    this.follow(cx);
     const t = theme();
     const bar = h_flex()
       .id("awsome-tabs-root")
@@ -248,7 +254,7 @@ export const tabBarMethods = {
       .flex_wrap()
       .items_center()
       .gap(TAB_GAP)
-      .on_size_change((size) => this.fitHeight(size))
+      .on_size_change((size, cx) => this.fitHeight(size, cx))
       .children(tabs.map((tab) => this.tabItem(tab, space, ps, t)))
       .child(this.newTabButton(tabs));
   },
