@@ -1,7 +1,7 @@
 // The Files tree's data reads: the folder listing, Git's state and the folder watch. Mixed into
 // FileTree.prototype (see main.js); `this` is the tree.
 import { exec, watchFolder } from "herdr";
-import { dirOf, join, ancestors, relTo } from "./util.js";
+import { dirOf, join, ancestors, relTo, isGitStateChange } from "./util.js";
 import { emptyGit, parseStatus, parseNumstat } from "./gitread.js";
 import { listDir } from "./listing.js";
 
@@ -111,17 +111,21 @@ export const dataMethods = {
   },
 
   changed(paths, cx) {
-    let structural = false;
+    let structural = false, gitMoved = false;
     const dirs = new Set();
     for (const abs of paths) {
       const rel = relTo(this.root, abs);
-      if (rel === null || rel === ".git" || rel.startsWith(".git/")) continue;
+      if (rel === null) continue;
+      if (rel === ".git" || rel.startsWith(".git/")) { if (isGitStateChange(rel)) gitMoved = true; continue; }
       structural = true;
       dirs.add(dirOf(rel));
       if (this.folders.has(rel)) dirs.add(rel);
       for (const d of [...ancestors(rel), ""]) this.sizes.delete(d);
     }
     if (structural && !this.query) this.index = null;
-    this.refresh(cx, dirs);
+    // A stage, a commit or a checkout in Awsome Changes (or in a terminal) only moves Git; the
+    // listing is read again only when files themselves changed.
+    if (structural) this.refresh(cx, dirs);
+    else if (gitMoved) this.refreshGit(cx);
   },
 };

@@ -81,3 +81,9 @@ export function parsePosixStat(stdout) {
   }
   return list;
 }
+
+// A change inside .git that alters what `git status` says: the index (stage, unstage, commit), HEAD
+// (a checkout) and the refs (a branch moved). Lock files, objects and logs change all the time
+// during one command and say nothing new. `rel` is relative to the folder that holds .git.
+export const isGitStateChange = (rel) =>
+  rel === ".git/index" || rel === ".git/HEAD" || (rel.startsWith(".git/refs/") && !rel.endsWith(".lock"));

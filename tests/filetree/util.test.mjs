@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat } from "../../mods/awsome-filetree/util.js";
+import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat, isGitStateChange } from "../../mods/awsome-filetree/util.js";
 
 const bs = String.fromCharCode(92);
 
@@ -70,4 +70,9 @@ test("parsePosixStat reads stat lines and skips the rest", () => {
   assert.equal(list[2].link, true);
   assert.equal(list[2].dir, false);
   assert.equal(list[2].name, "ln");
+});
+
+test("isGitStateChange knows what moves `git status` and what is noise", () => {
+  for (const rel of [".git/index", ".git/HEAD", ".git/refs/heads/main", ".git/refs/remotes/origin/main"]) assert.equal(isGitStateChange(rel), true, rel);
+  for (const rel of [".git", ".git/index.lock", ".git/HEAD.lock", ".git/refs/heads/main.lock", ".git/objects/ab/cdef", ".git/logs/HEAD", ".git/COMMIT_EDITMSG", ".git/packed-refs.lock", "src/.git/index", "index"]) assert.equal(isGitStateChange(rel), false, rel);
 });
