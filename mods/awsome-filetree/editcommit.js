@@ -1,7 +1,7 @@
 // Commits the inline name edit of the Files tree: creates the file or folder, or renames the item
 // (docs/REQUIREMENTS.md §4.3c 3, 4). Every command comes from fileops.js.
 
-import { exec, setShared, window } from "herdr";
+import { exec, notify, setShared, window } from "herdr";
 import { validateName, createPlan, renamePlan } from "./fileops.js";
 
 const baseOf = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
@@ -44,29 +44,48 @@ async function commitEditNow(tree, cx) {
       const from = join(tree.root, edit.orig);
       const newRel = edit.folder ? `${edit.folder}/${name}` : name;
       const to = join(tree.root, newRel);
-      edit.busy = true;
-      const err = await runPlans(tree, renamePlan(platform, from, to, String(Date.now())), "Could not rename it");
-      if (err) { edit.busy = false; edit.error = err; cx.notify(); return; }
+      // The row takes its new name now, with the folders open under it; the disk catches up behind it.
+      const old = tree.dropEntry(edit.folder, base);
+      const kept = old ? { ...old, name } : null;
+      const holds = [tree.hold({ kind: "del", folder: edit.folder, name: base })];
+      if (kept) { tree.putEntry(edit.folder, kept); holds.push(tree.hold({ kind: "add", folder: edit.folder, name, entry: kept })); }
+      const moved = [];
+      for (const f of [...tree.folders]) {
+        if (f === edit.orig || f.startsWith(edit.orig + "/")) {
+          const g = newRel + f.slice(edit.orig.length);
+          moved.push([f, g]);
+          tree.folders.delete(f);
+          tree.folders.add(g);
+          if (tree.entries.has(f)) { tree.entries.set(g, tree.entries.get(f)); tree.entries.delete(f); }
+        }
+      }
       tree.edit = null;
+      tree.cursor = tree.anchor = newRel;
+      tree.handle.focus();
+      cx.notify();
+      const err = await runPlans(tree, renamePlan(platform, from, to, String(Date.now())), "Could not rename it");
+      tree.release(...holds);
+      if (err) {
+        // Back to how it was.
+        for (const [f, g] of moved) {
+          tree.folders.delete(g); tree.folders.add(f);
+          if (tree.entries.has(g)) { tree.entries.set(f, tree.entries.get(g)); tree.entries.delete(g); }
+        }
+        tree.dropEntry(edit.folder, name);
+        if (old) tree.putEntry(edit.folder, old);
+        tree.cursor = tree.anchor = edit.orig;
+        notify({ title: `Could not rename “${base}”`, body: err, level: "error" });
+        cx.notify();
+        return;
+      }
       tree.undo.push({ kind: "rename", from, to });
       if (tree.undo.length > 20) tree.undo.shift();
       if (tree.file === edit.orig) {
         tree.closePreview();
         setShared("awsome-filetree.preview", { root: tree.root, rel: newRel, n: Date.now() });
       }
-      const moved = [];
-      for (const f of [...tree.folders]) {
-        if (f === edit.orig || f.startsWith(edit.orig + "/")) {
-          tree.folders.delete(f);
-          tree.entries.delete(f);
-          moved.push(newRel + f.slice(edit.orig.length));
-          tree.folders.add(moved[moved.length - 1]);
-        }
-      }
       tree.index = null;
-      tree.refresh(cx, [edit.folder, ...moved]);
-      tree.cursor = tree.anchor = newRel;
-      tree.handle.focus();
+      tree.refresh(cx, [edit.folder, ...moved.map(([, g]) => g)]);
       cx.notify();
       return;
     }
@@ -74,20 +93,30 @@ async function commitEditNow(tree, cx) {
     const rel = edit.folder ? `${edit.folder}/${clean}` : clean;
     const abs = join(tree.root, rel);
     const plan = createPlan(platform, isDir ? "folder" : "file", abs);
-    edit.busy = true;
+    // The new row is in the tree now (its first part, when the name is a path); the disk catches up.
+    const first = clean.split("/")[0];
+    const entry = { name: first, dir: isDir || clean.includes("/"), link: false, size: 0, mtime: Date.now() };
+    const added = tree.putEntry(edit.folder, entry);
+    const h = added ? tree.hold({ kind: "add", folder: edit.folder, name: first, entry }) : null;
+    tree.edit = null;
+    tree.cursor = tree.anchor = edit.folder ? `${edit.folder}/${first}` : first;
+    tree.handle.focus();
+    cx.notify();
     let r;
     try { r = await exec(plan.program, plan.args, { on: tree.on, timeout: 20000 }); }
     catch (e) { r = { code: 1, stdout: "", stderr: String(e?.message ?? e) }; }
-    if (r.code !== 0) { edit.busy = false; edit.error = firstLine(r) || "Could not create it"; cx.notify(); return; }
-    tree.edit = null;
+    if (h) tree.release(h);
+    if (r.code !== 0) {
+      if (added) tree.dropEntry(edit.folder, first);
+      notify({ title: `Could not create “${clean}”`, body: firstLine(r) || "", level: "error" });
+      cx.notify();
+      return;
+    }
     tree.undo.push({ kind: "create", what: isDir ? "folder" : "file", abs });
     if (tree.undo.length > 20) tree.undo.shift();
+    if (!isDir && !name.includes("/")) setShared("awsome-filetree.preview", { root: tree.root, rel, n: Date.now() });
     tree.index = null;
     tree.refresh(cx, [edit.folder]);
-    const first = clean.split("/")[0];
-    tree.cursor = tree.anchor = edit.folder ? `${edit.folder}/${first}` : first;
-    if (!isDir && !name.includes("/")) setShared("awsome-filetree.preview", { root: tree.root, rel, n: Date.now() });
-    tree.handle.focus();
     cx.notify();
   } catch (e) {
     edit.busy = false;

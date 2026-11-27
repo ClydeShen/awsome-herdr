@@ -133,7 +133,11 @@ function ancestors(rel) {
 }
 function relTo(root, abs) {
   if (!root || !abs) return null;
-  const a = abs.replace(/\\/g, "/"), r = root.replace(/\\/g, "/").replace(/\/+$/, "");
+  // On Windows the watcher reports paths with the verbatim prefix (\\?\D:\...), and a drive letter may differ in case.
+  const norm = (s) => s.replace(/\\/g, "/").replace(/^\/\/\?\//, "");
+  let a = norm(abs);
+  const r = norm(root).replace(/\/+$/, "");
+  if (/^[a-z]:(\/|$)/i.test(a) && /^[a-z]:(\/|$)/i.test(r) && a[0].toLowerCase() === r[0].toLowerCase()) a = r[0] + a.slice(1);
   if (a === r) return "";
   return a.startsWith(r + "/") ? a.slice(r.length + 1) : null;
 }
@@ -209,13 +213,27 @@ function location() {
 const windows = (on) => !on && window()?.platform === "windows";
 const psQuote = (s) => "'" + s.replace(/['\u2018-\u201B]/g, (c) => c + c) + "'";
 
+// Windows lists with `sh` when it is there (Git for Windows brings it; about 30 ms a call) and with
+// PowerShell otherwise (about 200 ms: a PowerShell process takes that long to start).
+let shRuns;
+const hasSh = () => (shRuns ??= exec("sh", ["-c", "true"]).then((r) => r.code === 0, () => false));
+
 async function listDir(path, on) {
-  if (windows(on)) {
-    const r = await exec("powershell", ["-NoProfile", "-Command", `& { param($p) @(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object Name -ne '.git' | Select-Object -First ${PER_FOLDER + 1} | ForEach-Object { $rp = [bool]($_.Attributes -band [IO.FileAttributes]::ReparsePoint); @{ name=$_.Name; dir=($_.PSIsContainer -and -not $rp); link=$rp; size=$(if ($_.PSIsContainer) {0} else {$_.Length}); mtime=[DateTimeOffset]::new($_.LastWriteTimeUtc).ToUnixTimeMilliseconds() } }) | ConvertTo-Json -Compress } ${psQuote(path)}`]);
-    if (r.code !== 0) throw new Error(r.stderr || "Cannot list this folder");
-    const raw = JSON.parse(r.stdout || "[]"), list = Array.isArray(raw) ? raw : [raw];
-    return { entries: sortEntries(list.slice(0, PER_FOLDER)), more: list.length > PER_FOLDER };
+  if (!windows(on)) return listPosix(path, on);
+  if (await hasSh()) {
+    try { return await listPosix(path, on); } catch { /* a path sh cannot take: PowerShell can */ }
   }
+  return listPowerShell(path);
+}
+
+async function listPowerShell(path) {
+  const r = await exec("powershell", ["-NoProfile", "-Command", `& { param($p) @(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object Name -ne '.git' | Select-Object -First ${PER_FOLDER + 1} | ForEach-Object { $rp = [bool]($_.Attributes -band [IO.FileAttributes]::ReparsePoint); @{ name=$_.Name; dir=($_.PSIsContainer -and -not $rp); link=$rp; size=$(if ($_.PSIsContainer) {0} else {$_.Length}); mtime=[DateTimeOffset]::new($_.LastWriteTimeUtc).ToUnixTimeMilliseconds() } }) | ConvertTo-Json -Compress } ${psQuote(path)}`]);
+  if (r.code !== 0) throw new Error(r.stderr || "Cannot list this folder");
+  const raw = JSON.parse(r.stdout || "[]"), list = Array.isArray(raw) ? raw : [raw];
+  return { entries: sortEntries(list.slice(0, PER_FOLDER)), more: list.length > PER_FOLDER };
+}
+
+async function listPosix(path, on) {
   // One stat call for the folder: GNU's -c, else BSD's -f. "/" can't be in a name, so it splits.
   const script = `cd "$1" 2>/dev/null || exit 3; set --; for p in * .[!.]* ..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; [ "$p" = .git ] && continue; set -- "$@" "$p"; [ $# -gt ${PER_FOLDER} ] && break; done; [ $# -eq 0 ] && exit 0; if stat -c %s . >/dev/null 2>&1; then stat -c '%F/%s/%Y/%n' -- "$@"; else stat -f '%HT/%z/%m/%N' -- "$@"; fi; exit 0`;
   const r = await exec("sh", ["-c", script, NAME, path], { on });
@@ -478,7 +496,7 @@ export default class FileTree extends View {
     this.entries = new Map(); this.folders = new Set(s?.folders); this.pending = new Set();
     this.cursor = s?.cursor ?? ""; this.git = emptyGit(); this.index = null; this.hits = null;
     this.sizes = new Map(); this.sizing = new Set(); this.error = null; this.limited = false;
-    this.loading = false; this.again = false; this.watched = null; this.scrollTo = this.cursor || null;
+    this.loading = false; this.again = false; this.gitBusy = false; this.gitAgain = false; this.holds = new Map(); this.watched = null; this.scrollTo = this.cursor || null;
     if (this.query) { this.query = ""; this.input?.set_value(""); }
     this.closePreview();
   }
@@ -498,6 +516,8 @@ export default class FileTree extends View {
   refresh(cx, dirs) {
     if (!this.root) return;
     this.pendDirs ??= new Set();
+    this.refreshGit(cx);
+    if (dirs?.length === 0) return;
     if (dirs === undefined) this.pendAll = true;
     else for (const d of dirs) this.pendDirs.add(d);
     if (this.loading) { this.again = true; return; }
@@ -512,9 +532,9 @@ export default class FileTree extends View {
         await Promise.all(todo.map(async (path) => {
           try { await this.loadFolder(path, ctx); }
           catch (e) { if (!path) throw e; this.folders.delete(path); this.entries.delete(path); }
+          if (this.current(ctx)) cx.notify();
         }));
         if (!this.current(ctx)) return;
-        await this.readGit(ctx);
         if (!this.current(ctx)) return;
         this.error = null;
         this.pruneSelection();
@@ -533,26 +553,87 @@ export default class FileTree extends View {
   async loadFolder(path, ctx) {
     const { entries, more } = await listDir(join(ctx.root, path), ctx.on);
     if (!this.current(ctx) || (path && !this.folders.has(path))) return;
-    this.entries.set(path, entries);
+    this.entries.set(path, this.withHolds(path, entries));
     if (more) this.limited = true;
   }
 
+  // A create, rename or delete moves its rows on screen at once, and the disk catches up behind
+  // them. Until it has, a reload that reads the disk half-way must not take them back: a "hold" says
+  // that `name` in `folder` is to be there (`add`, with its entry) or gone (`del`).
+  hold(h) {
+    this.holds ??= new Map();
+    this.holds.set(`${h.kind}:${h.folder}/${h.name}`, h);
+    return h;
+  }
+
+  release(...hs) { for (const h of hs) this.holds?.delete(`${h.kind}:${h.folder}/${h.name}`); }
+
+  withHolds(path, list) {
+    if (!this.holds?.size) return list;
+    let out = list;
+    for (const h of this.holds.values()) {
+      if (h.folder !== path) continue;
+      if (h.kind === "add" && !out.some((x) => x.name === h.entry.name)) out = sortEntries([...out, h.entry]);
+      else if (h.kind === "del") out = out.filter((x) => x.name !== h.name);
+    }
+    return out;
+  }
+
+  // Puts an entry into a loaded folder (false if it is already there or the folder is not loaded).
+  putEntry(folder, entry) {
+    const list = this.entries.get(folder);
+    if (!list || list.some((x) => x.name === entry.name)) return false;
+    this.entries.set(folder, sortEntries([...list, entry]));
+    for (const d of [...ancestors(folder ? `${folder}/x` : "x"), ""]) this.sizes.delete(d);
+    return true;
+  }
+
+  // Takes an entry out of a loaded folder and returns it (null if it was not there).
+  dropEntry(folder, name) {
+    const list = this.entries.get(folder), at = list ? list.findIndex((x) => x.name === name) : -1;
+    if (at < 0) return null;
+    const entry = list[at];
+    this.entries.set(folder, list.filter((x) => x !== entry));
+    for (const d of [...ancestors(folder ? `${folder}/x` : "x"), ""]) this.sizes.delete(d);
+    return entry;
+  }
+
+  // Git is read on its own track (refreshGit): the listing never waits for it. The repository's top is
+  // asked once per root, and the status and the line counts are read side by side.
   async readGit(ctx) {
     const g = (args) => exec("git", [...READ, ...args], { cwd: ctx.root, on: ctx.on });
     const git = emptyGit();
-    const top = await g(["rev-parse", "--show-toplevel", "--show-prefix"]).catch(() => null);
-    if (top?.code === 0) {
-      const [dir, prefix = ""] = top.stdout.split("\n");
+    if (!ctx.top) {
+      const top = await g(["rev-parse", "--show-toplevel", "--show-prefix"]).catch(() => null);
+      if (top?.code === 0) ctx.top = top;
+    }
+    if (ctx.top) {
+      const [dir, prefix = ""] = ctx.top.stdout.split(String.fromCharCode(10));
       git.top = dir.trim(); git.prefix = prefix.trim();
-      const status = await g(["status", "--porcelain=v1", "-z", "-b", "--no-renames", "--untracked-files=normal", "--ignored=traditional", "--", "."]);
+      // `diff HEAD` fails without a commit, which just leaves the counts out.
+      const [status, numstat] = await Promise.all([
+        g(["status", "--porcelain=v1", "-z", "-b", "--no-renames", "--untracked-files=normal", "--ignored=traditional", "--", "."]),
+        g(["diff", "HEAD", "--numstat", "-z", "--no-renames", "--", "."]),
+      ]);
       if (status.code === 0) parseStatus(status.stdout, git);
-      const head = await g(["rev-parse", "--verify", "-q", "HEAD"]);
-      if (head.code === 0) {
-        const numstat = await g(["diff", "HEAD", "--numstat", "-z", "--no-renames", "--", "."]);
-        if (numstat.code === 0) parseNumstat(numstat.stdout, git);
-      }
+      if (numstat.code === 0) parseNumstat(numstat.stdout, git);
     }
     if (this.current(ctx)) this.git = git;
+  }
+
+  // One Git read at a time; requests that come in meanwhile become one more read.
+  refreshGit(cx) {
+    if (!this.root) return;
+    if (this.gitBusy) { this.gitAgain = true; return; }
+    const ctx = this.ctx;
+    this.gitBusy = true;
+    cx.spawn(async (cx) => {
+      try { await this.readGit(ctx); } catch { /* no Git here: the tree has no status colours */ }
+      if (!this.current(ctx)) return;
+      this.gitBusy = false;
+      cx.notify();
+      if (this.gitAgain) { this.gitAgain = false; this.refreshGit(cx); }
+    });
   }
 
   watch(cx) {
@@ -991,6 +1072,20 @@ export default class FileTree extends View {
   // back to rm (fileops.js). Then the tree follows: the cursor moves to the next row, a closed preview.
   async trashRun(rels, cx, forget = false) {
     const ctx = this.ctx, platform = window()?.platform, done = [];
+    // The rows leave the tree now and the Trash catches up behind them; what does not go is put back.
+    const gone = (rel) => rels.some((d) => rel === d || rel.startsWith(d + "/"));
+    const rows = this.rows(), at = rows.findIndex((x) => gone(x.rel));
+    const next = at < 0 ? "" : (rows.slice(at).find((x) => !gone(x.rel)) ?? rows[at - 1])?.rel ?? "";
+    const taken = rels.map((rel) => {
+      const folder = dirOf(rel), name = baseOf(rel);
+      return { rel, h: this.hold({ kind: "del", folder, name }), entry: this.dropEntry(folder, name), folder, name };
+    });
+    const closed = [...this.folders].filter(gone);
+    for (const f of closed) { this.folders.delete(f); this.entries.delete(f); }
+    this.pruneSelection();
+    if (this.query) this.search(this.query, cx);
+    else if (at >= 0) { this.cursor = next; this.anchor = next; }
+    cx.notify();
     for (const rel of rels) {
       const plan = trashPlan(platform, join(ctx.root, rel));
       let r;
@@ -999,20 +1094,19 @@ export default class FileTree extends View {
       if (r.code !== 0) { notify({ title: MESSAGES.trashFailed(baseOf(rel)), body: r.stderr || r.stdout, level: "error" }); break; }
       done.push(rel);
     }
+    // Put back what did not go (the first failure stops the rest), and let the disk have the last word.
+    for (const t of taken) {
+      this.release(t.h);
+      if (!done.includes(t.rel) && t.entry && this.current(ctx)) this.putEntry(t.folder, t.entry);
+    }
     if (done.length) notify({ title: done.length === 1 ? MESSAGES.trashDone(baseOf(done[0])) : `Moved ${done.length} items to the Trash`, level: "info", timeout: 2000 });
     if (done.length && this.current(ctx)) {
-      const gone = (rel) => done.some((d) => rel === d || rel.startsWith(d + "/"));
-      // The row below the removed ones, or the row above when they were the last.
-      const rows = this.rows(), at = rows.findIndex((x) => gone(x.rel));
-      const next = at < 0 ? "" : (rows.slice(at).find((x) => !gone(x.rel)) ?? rows[at - 1])?.rel ?? "";
-      if (this.file && gone(this.file)) this.closePreview();
+      const wentGone = (rel) => done.some((d) => rel === d || rel.startsWith(d + "/"));
+      if (this.file && wentGone(this.file)) this.closePreview();
       const slot = shared("awsome-viewer.slot")?.file?.path;
       if (slot && done.some((d) => { const p = join(ctx.root, d); return slot === p || slot.startsWith(p + "/"); })) this.hideSlot();
-      this.index = null;
-      this.refresh(cx, done.map(dirOf));
-      if (this.query) this.search(this.query, cx);
-      else if (at >= 0) { this.cursor = next; this.anchor = next; }
     }
+    if (this.current(ctx)) { this.index = null; this.refresh(cx, rels.map(dirOf)); }
     if (forget) await this.forgetTrash();
     cx.notify();
   }
