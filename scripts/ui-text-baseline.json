@@ -47,11 +47,6 @@
   "mods/awsome-viewer/files/model.js": [
     "This is a binary file, so there's no text to show."
   ],
-  "mods/awsome-viewer/views/tree.js": [
-    "Image cache cleanup is pending. Keep Awsome Viewer open to retry.",
-    "Select a space to see its files.",
-    "File list limited to 500 entries per folder and 5,000 total."
-  ],
   "mods/awsome-viewer/views/viewer.js": [
     "This file can't be shown: it's too large, or can't be read.",
     "Images on another machine can't be shown here."

@@ -1,8 +1,7 @@
 // The editor's two questions (docs/REQUIREMENTS.md section 4.8): "Save changes to 1 file?" before
 // the preview column lets go of edited text, and "Overwrite 1 file changed on disk?" when a
 // save finds the file changed since it was read. Each is its own copy of this mod, opened as
-// a dialog; the answer comes back to the viewer that asked through shared state, the way the
-// sidebar's prompt box does (actions/agents.js).
+// a dialog; the answer comes back to the viewer that asked through shared state.
 import { div } from "gpui-kit";
 import { closeOverlay, openOverlay, props, setShared, shared } from "herdr";
 import { CONFIRM, confirmHeight, confirmKey, confirmView } from "../confirm.js";

@@ -2,7 +2,7 @@
 // tokens and small components, with only what this mod uses. UI only: values in,
 // callbacks out. Components return ordinary elements, so callers can chain.
 import { div, image, svg } from "gpui-kit";
-import { h_flex, v_flex, Input, Popover, Textarea, TextView } from "gpui-base";
+import { h_flex, v_flex, Popover, TextView } from "gpui-base";
 import { theme, settings } from "herdr";
 import { fileIcon, isLight } from "../files/file-icons.js";
 
@@ -23,42 +23,6 @@ export const Icon = (name, size = 14) =>
 export function FileIcon({ icons, path, dir = false, open = false, color, t, size = 14 }) {
   const picture = fileIcon(icons, path, { dir, open, light: isLight(t.background) });
   return picture ? image(picture).size(size).flex_none() : Icon(dir ? "folder" : "file", size).text_color(color);
-}
-
-// A sidebar panel's frame.
-export function Panel({ id }) {
-  const t = theme();
-  return v_flex()
-    .id(id)
-    .size_full()
-    .min_w(0)
-    .min_h(0)
-    .overflow_hidden()
-    .bg(t.background)
-    .text_color(t.foreground)
-    .text_size(TEXT.body)
-    .rounded(10)
-    .border_1()
-    .border_color(t.border);
-}
-
-export function PanelHeader() {
-  const t = theme();
-  return h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border);
-}
-
-export function Badge(text) {
-  const t = theme();
-  return div()
-    .flex_none()
-    .px(5)
-    .py(1)
-    .rounded(4)
-    .border_1()
-    .border_color(t.border)
-    .text_size(TEXT.badge)
-    .text_color(t.muted)
-    .child(String(text));
 }
 
 export function IconButton({
@@ -144,34 +108,6 @@ export function TextButton({ id, icon, label, onClick, disabled = false, active 
     .child(label);
 }
 
-// A full-size action: §2.2's one text-button look (raised, input border), primary or not.
-export function Button({ id, icon, label, onClick, disabled = false }) {
-  const t = theme();
-  return h_flex()
-    .id(id)
-    .h(32)
-    .flex_none()
-    .px(14)
-    .gap(7)
-    .items_center()
-    .justify_center()
-    .rounded(8)
-    .text_size(TEXT.small)
-    .bg(t.raised)
-    .border_1()
-    .border_color(t.input)
-    .text_color(disabled ? t.dim : t.foreground)
-    .accessibility_label(label)
-    .when(!disabled, (el) =>
-      el
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover))
-        .on_click((_e, cx) => onClick(cx)),
-    )
-    .when(Boolean(icon), (el) => el.child(Icon(icon, 14)))
-    .child(label);
-}
-
 // The same, as the trigger of a menu.
 export function MenuButton({ id, label }) {
   const t = theme();
@@ -193,18 +129,6 @@ export function MenuButton({ id, label }) {
     .child(Icon("chevron-down", 11).text_color(t.dim));
 }
 
-export function Chevron(open) {
-  const t = theme();
-  return div()
-    .w(14)
-    .flex_none()
-    .flex()
-    .items_center()
-    .justify_center()
-    .text_color(t.dim)
-    .child(Icon(open ? "chevron-down" : "chevron-right", 12));
-}
-
 export function Message(text, error = false) {
   const t = theme();
   return div()
@@ -219,40 +143,6 @@ export function Message(text, error = false) {
 // Rendered Markdown, selectable, in Herdr's own TextView, the way its PR mod shows a description.
 export const Markdown = (id, text) =>
   TextView.markdown(id, text).text_size(TEXT.body).w_full().min_w(0).scrollable(false).selectable(true);
-
-// One line of text, such as the filter, the way Branch PR draws its search.
-export function TextField({ id, state, height = 28 }) {
-  const t = theme();
-  return Input.new(state)
-    .id(id)
-    .flex_1()
-    .min_w(0)
-    .h(height)
-    .px(10)
-    .rounded(8)
-    .border_1()
-    .border_color(t.border)
-    .bg(t.input)
-    .text_size(TEXT.small)
-    .text_color(t.foreground);
-}
-
-export function TextBox({ id, state, label, height = 96 }) {
-  const t = theme();
-  return Textarea.new(state)
-    .id(id)
-    .w_full()
-    .h(height)
-    .px(10)
-    .py(7)
-    .rounded(8)
-    .border_1()
-    .border_color(t.border)
-    .bg(t.input)
-    .text_size(TEXT.small)
-    .text_color(t.foreground)
-    .accessibility_label(label);
-}
 
 function MenuBody({ id, width, focus, children, onKey }) {
   const t = theme();

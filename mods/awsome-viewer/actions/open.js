@@ -98,16 +98,6 @@ export const openMethods = {
     cx?.notify();
   },
 
-  // A double-click: the shared tab holding this file becomes one you keep, and the next
-  // click starts a new shared tab. A double-click has already been a click, so it never
-  // needs a second tab of its own.
-  keepFile(file, cx) {
-    const space = spaces().find((s) => s.active)?.id;
-    const open = this.liveViewers(space).find(([, entry]) => entry.file?.path === file.path);
-    if (open) this.setViewer(open[0], { preview: false });
-    cx?.notify();
-  },
-
   // From the menu: always a tab of its own.
   openInNewTab(file, cx) {
     const space = spaces().find((s) => s.active)?.id;
@@ -136,41 +126,5 @@ export const openMethods = {
     }
     this.openInNewTab(file, cx);
     hideSlot();
-  },
-
-  // Hands a changed file to Awsome Changes, the way its own list does. `top` is the Git
-  // root, which is what it knows a file by.
-  showDiff(target, cx) {
-    const space = spaces().find((s) => s.active);
-    if (!space || !target.top) return;
-    const source = { cwd: target.top, on: target.on ?? null };
-    const selection = {
-      context: JSON.stringify(source),
-      root: target.top,
-      on: target.on ?? null,
-      path: target.relative,
-      scope: target.staged ? "staged" : "unstaged",
-      at: Date.now(),
-    };
-    const entries = shared("awsome-changes.diff-tabs") ?? {};
-    const ids = new Set((space.tabs ?? []).map((t) => t.id));
-    const tab = panes().find((p) => p.mod === "awsome-changes" && ids.has(p.tab))?.tab;
-    const name = baseName(target.path);
-    setShared("awsome-changes.selection", selection);
-    setShared("awsome-changes.diff-tabs", {
-      ...entries,
-      [space.id]: { source, selection, pending: tab ? null : Date.now() },
-    });
-    if (tab) {
-      run("tab.rename", { id: tab, name });
-      run("tab.select", { id: tab });
-    } else
-      run("tab.new", {
-        space: space.id,
-        name,
-        mod: "awsome-changes",
-        props: { mode: "diff", space: space.id, source, selection },
-      });
-    cx?.notify();
   },
 };

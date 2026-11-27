@@ -1,45 +1,35 @@
-// Awsome Viewer: a file browser and editor. One class plays three roles, each its own copy:
-//   the sidebar        the tree, and the box for a prompt to an agent
-//   a viewer           a file in a centre tab
-//   the menu           a popup at the pointer on right-click
-// shared("awsome-viewer.*") connects them. The class is built from:
-//   files/reads.js        the folder tree and Git's view of it
+// Awsome Viewer: a file in a centre tab, or the preview column beside the chat, and the dialog an
+// editor asks a question in. One class plays each role, one copy per use; shared("awsome-viewer.*")
+// connects them. The class is built from:
 //   files/file-icons.js   Awsome Icons' pictures, when it's installed
-//   files/filter.js       what the filter matches, from a list of every file
-//   actions/open.js       opening tabs, and handing a file to Awsome Changes
-//   actions/outside.js    code editors, Finder/Explorer/the file manager
-//   actions/agents.js     sending a file to an agent
-//   actions/menus.js      popup menus
-//   views/tree.js, filter.js, tools.js, viewer.js, context-menu.js   the drawing
-//   views/keys.js         the tree from the keyboard
+//   files/drafts.js       unsaved edits, kept when a tab closes
+//   files/paths.js        the folder a file's watch is on
+//   actions/open.js       the registry of viewer tabs, and opening a file in one
+//   actions/outside.js    code editors, and running them on a file
+//   actions/zoom.js       the preview column's zoom
+//   actions/menus.js      the "Open in" popup
+//   views/viewer.js       the file view and editor
+//   views/ask.js          the dialog
 // files/model.js says what the data means; views/ui.js holds every look but the token
 // colours: syntax.js colours the file view's code, and Awsome Changes has the same file.
 import { View } from "gpui-kit";
-import { InputState, ScrollHandle, TextareaState } from "gpui-base";
-import { appHome, checking, exec, nextCommand, props, setShared, shared, spaces, watchFolder, window } from "herdr";
+import { ScrollHandle } from "gpui-base";
+import { appHome, checking, exec, nextCommand, props, setShared, shared, watchFolder, window } from "herdr";
 import { zoomOut } from "./actions/zoom.js";
 import { loadSettings, duration } from "./settings.js";
 import { followFileIcons } from "./files/file-icons.js";
-import { readMethods } from "./files/reads.js";
 import { pickCleanupListing } from "./files/shell.js";
 import { openMethods } from "./actions/open.js";
 import { outsideMethods } from "./actions/outside.js";
-import { agentMethods } from "./actions/agents.js";
 import { menuMethods } from "./actions/menus.js";
-import { treeMethods } from "./views/tree.js";
-import { filterMethods } from "./views/filter.js";
-import { savedDotfiles, toolMethods } from "./views/tools.js";
-import { keyMethods } from "./views/keys.js";
 import { viewerMethods } from "./views/viewer.js";
-import { contextMenuMethods } from "./views/context-menu.js";
 import { askMethods, ANSWER } from "./views/ask.js";
 import { pruneDrafts, writeDraft } from "./files/drafts.js";
 import { folderOf, samePath } from "./files/paths.js";
 
 const DEFAULT_SETTINGS = {
-  refresh: { tree: "10s", file: "2s" },
+  refresh: { file: "2s" },
   editors: [],
-  fileManager: { name: "", command: [] },
   gutter: false,
   markdown: "code",
   wrap: "markdown",
@@ -62,9 +52,11 @@ const cleanupProtectedOwners = new Set();
 class AwsomeViewer extends View {
   init(given, cx) {
     const p = props() ?? given ?? {};
-    this.mode = p.mode ?? "sidebar";
+    this.mode = p.mode ?? "viewer";
     // The layout's preview column: a viewer with no tab of its own (views/viewer.js SLOT).
     if (this.mode === "slot") { this.mode = "viewer"; this.slot = true; p.viewer = "slot"; }
+    // Under `herdr-app check` nothing starts: no helper and no process (MOD-STANDARDS R1.13).
+    if (checking()) return;
     // A question from an editor (views/ask.js), drawn as a dialog.
     if (this.mode === "ask") {
       this.askFor = p.ask;
@@ -72,15 +64,8 @@ class AwsomeViewer extends View {
       this.askFocus.focus();
       return;
     }
-    if (this.mode === "menu") {
-      this.menuTarget = p.target;
-      this.menuSpace = spaces().find((s) => s.active)?.id;
-      return;
-    }
-    if (checking()) {
-      if (this.mode === "sidebar") this.initSidebar(cx, true);
-      return;
-    }
+    // Any other copy, or one opened with no props, is a viewer; with no file it says so.
+    this.mode = "viewer";
     this.menuFocus = cx.focus_handle();
     // Awsome Tabs draws this on a file's tab.
     setShared("mod-icons", {
@@ -88,11 +73,12 @@ class AwsomeViewer extends View {
       "awsome-viewer": "mods/awsome-viewer/icons/file.svg",
     });
     followFileIcons(this, cx);
-    if (this.mode === "viewer") return this.initViewer(p, cx);
-    this.initSidebar(cx);
+    return this.initViewer(p, cx);
   }
 
   initViewer(p, cx) {
+    // Set first: pruneViewers (actions/open.js) waits a while after it, so a restart keeps its tabs.
+    this.startedAt = Date.now();
     this.viewerId = p.viewer;
     if (this.viewerId) cacheOwners.add(this.viewerId);
     this.viewerSpace = p.space;
@@ -133,8 +119,14 @@ class AwsomeViewer extends View {
         this.runCommand(command, cx);
       }
     });
+    // Drafts untouched for 30 days go, once per Herdr start: the shared flag starts over with Herdr.
+    if (!shared("awsome-viewer.pruned")) {
+      setShared("awsome-viewer.pruned", true);
+      cx.spawn(async () => pruneDrafts());
+    }
     cx.spawn(async (cx) => {
-      const { settings } = await loadSettings("awsome-viewer", DEFAULT_SETTINGS);
+      const { settings, problems } = await loadSettings("awsome-viewer", DEFAULT_SETTINGS);
+      for (const problem of problems) console.warn(`awsome-viewer mod.json settings: ${problem}`);
       this.markdownDefault = settings.markdown === "preview" ? "preview" : "code";
       this.wrapSetting = settings.wrap;
       this.trimOnSave = Boolean(settings.trimTrailingWhitespace);
@@ -153,6 +145,16 @@ class AwsomeViewer extends View {
         this.readFile(cx);
       }
       this.filePollMs = Math.max(500, duration(settings.refresh.file, 2000));
+      // Once per Herdr start, as the settings allow: the editors found stay in shared state, which
+      // "Open in" reads. The list is marked as taken before the search, so copies starting together search once.
+      if (shared("awsome-viewer.editors") == null) {
+        setShared("awsome-viewer.editors", []);
+        // String entries are macOS app IDs (dev.zed.Zed); objects with a bundle or exe are kept as they are.
+        const extra = (Array.isArray(settings.editors) ? settings.editors : [])
+          .map((e) => (typeof e === "string" ? { name: e.split(".").pop(), bundle: e } : e))
+          .filter((e) => e && typeof e === "object" && (e.bundle || e.exe));
+        this.findEditors(cx, extra);
+      }
     });
   }
 
@@ -218,62 +220,6 @@ class AwsomeViewer extends View {
     this.filePollAt = now + poll;
     this.readFile(cx);
     this.readHunks(cx);
-  }
-
-  initSidebar(cx, checkingOnly = false) {
-    this.startedAt = Date.now();
-    this.saved = new Map();
-    this.entries = new Map();
-    this.folders = new Set();
-    this.marks = {};
-    this.editor = TextareaState.new({ placeholder: "What should it do with this?", rows: 3 });
-    this.editor.on("change", (_e, cx) => cx.notify());
-    this.filter = InputState.new({ placeholder: "Filter files" });
-    this.filter.on("change", (_e, cx) => {
-      // New words, new matches: the arrows start again from the top.
-      this.cursor = null;
-      this.ensureIndex(cx);
-      cx.notify();
-    });
-    this.filter.on("submit", (_e, cx) => this.openFirstMatch(cx));
-    this.filter.on("focus", (_e, cx) => {
-      this.filterFocused = true;
-      cx.notify();
-    });
-    this.filter.on("blur", (_e, cx) => {
-      this.filterFocused = false;
-      cx.notify();
-    });
-    this.treeScroll = ScrollHandle.new();
-    this.treeFocus = cx.focus_handle();
-    this.dotfiles = savedDotfiles();
-    if (checkingOnly) return;
-    // Drafts untouched for 30 days go, once per start.
-    cx.spawn(async () => pruneDrafts());
-    this.refresh(cx);
-    this.findAwsomeChanges(cx);
-    this.findNewAgents(this.on, cx);
-    this.agentsOn = this.on ?? null;
-    cx.timer.every(SYNC_MS, (cx) => this.follow(cx));
-    cx.spawn(async (cx) => {
-      const { settings, problems } = await loadSettings("awsome-viewer", DEFAULT_SETTINGS);
-      for (const problem of problems) console.warn(`awsome-viewer mod.json settings: ${problem}`);
-      // String entries are macOS app IDs (dev.zed.Zed); objects with a bundle or exe are kept as they are.
-      const extra = (Array.isArray(settings.editors) ? settings.editors : [])
-        .map((e) => (typeof e === "string" ? { name: e.split(".").pop(), bundle: e } : e))
-        .filter((e) => e && typeof e === "object" && (e.bundle || e.exe));
-      this.findEditors(cx, extra);
-      this.shareFileManager(settings.fileManager);
-      cx.timer.every(Math.max(1000, duration(settings.refresh.tree, 10000)), (cx) => this.refresh(cx));
-    });
-    cx.spawn(async (cx) => {
-      // "focus" gives the tree the keyboard, for a key bound to awsome-viewer.focus.
-      for (;;) {
-        const command = await nextCommand();
-        if (command === "refresh") this.refresh(cx);
-        else if (command === "focus") this.focusTree(cx);
-      }
-    });
   }
 
   // A closing tab takes its copies of images with it, and any copy still being made when it
@@ -432,42 +378,12 @@ class AwsomeViewer extends View {
     }
   }
 
-  // Keeps up with the focused pane, tabs closing, and questions left by the menu.
-  follow(cx) {
-    this.retryCleanup(cx);
-    if (this.placeKey() !== this.key) {
-      this.refresh(cx);
-      if ((this.on ?? null) !== this.agentsOn) {
-        this.agentsOn = this.on ?? null;
-        this.findNewAgents(this.on, cx);
-      }
-    }
-    this.pruneViewers();
-    this.syncCompose(cx);
-  }
-
   render() {
     if (this.mode === "ask") return this.askView();
-    if (this.mode === "menu") return this.menuView();
-    if (this.mode === "viewer") return this.viewerView();
-    return this.sidebarView();
+    return this.viewerView();
   }
 }
 
-Object.assign(
-  AwsomeViewer.prototype,
-  readMethods,
-  openMethods,
-  outsideMethods,
-  agentMethods,
-  menuMethods,
-  treeMethods,
-  filterMethods,
-  toolMethods,
-  keyMethods,
-  viewerMethods,
-  contextMenuMethods,
-  askMethods,
-);
+Object.assign(AwsomeViewer.prototype, openMethods, outsideMethods, menuMethods, viewerMethods, askMethods);
 
 export default AwsomeViewer;

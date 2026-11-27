@@ -215,16 +215,6 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "tree": {
-              "title": "Tree refresh",
-              "type": [
-                "string",
-                "integer"
-              ],
-              "format": "duration",
-              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
-              "default": "10s"
-            },
             "file": {
               "title": "File refresh",
               "description": "How often a file on another machine, or one that can't be watched, is read again. A file on this machine follows its folder's changes, and is also read again every 10 seconds as a safety net.",
@@ -247,29 +237,6 @@
             "type": "string"
           },
           "default": []
-        },
-        "fileManager": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "name": {
-              "title": "Name",
-              "type": "string",
-              "default": "",
-              "x-placeholder": "File manager"
-            },
-            "command": {
-              "title": "Command",
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "default": [],
-              "x-placeholder": "open -a Finder"
-            }
-          },
-          "title": "File manager"
         },
         "gutter": {
           "title": "Changed lines",

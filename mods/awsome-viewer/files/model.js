@@ -1,7 +1,4 @@
 // What the folder, Git and editors say, as plain data. No drawing and no side effects.
-import { gitLetter, weightier } from "../git-status.js";
-export const PER_FOLDER = 500;
-export const TOTAL_ROWS = 5000;
 export const MAX_CHARS = 400000;
 
 // Editors found by app ID: a Nix or per-user install isn't in /Applications.
@@ -269,33 +266,6 @@ export function languageOf(path) {
   return LANGUAGES[ext] ?? ext;
 }
 
-// Directories first, each kind by name, the way a file browser reads.
-export function sortEntries(entries) {
-  return [...entries].sort(
-    (a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name),
-  );
-}
-
-// `git status --porcelain=v1 -z`, keyed by absolute path. `staged` is true when the only
-// change is in the index, which is where a diff of it has to look.
-// How a path is compared: Git writes forward slashes and its own drive-letter case even on
-// Windows, while the tree keeps the folder's own spelling, so marks are stored and looked up
-// by this key. A POSIX path comes out unchanged unless its names hold a backslash.
-export const markKey = (path) => path.replace(/\\/g, "/").replace(/^[A-Z]:/, (d) => d.toLowerCase());
-
-export function parseStatus(stdout, top) {
-  const marks = {};
-  for (const entry of stdout.split("\0").filter(Boolean).slice(0, TOTAL_ROWS)) {
-    const xy = entry.slice(0, 2);
-    const untracked = xy === "??";
-    marks[markKey(`${top}/${entry.slice(3)}`)] = {
-      mark: gitLetter(xy),
-      staged: !untracked && xy[0] !== " " && xy[1] === " ",
-    };
-  }
-  return marks;
-}
-
 // `git diff -U0` as changes, by 0-based line in the file as it is now, each with the old
 // lines it replaced. A hunk with new lines and none removed is added; with both, changed;
 // with only removed lines, there's no line to colour, so it marks the place they were.
@@ -379,14 +349,6 @@ export function buildRows(lines, hunks, open) {
 }
 
 export const hunkKey = (hunk) => `${hunk.kind}-${hunk.oldStart}`;
-
-// A folder's status is the weightiest of the changed files inside it (docs/REQUIREMENTS.md §2.4).
-export const folderMark = (marks, folder) => {
-  const prefix = `${markKey(folder)}/`;
-  let mark = null;
-  for (const [path, change] of Object.entries(marks)) if (path.startsWith(prefix)) mark = weightier(mark, change.mark);
-  return mark;
-};
 
 // The text to show: what can't be shown says why. A cut file is marked, so it is never edited:
 // saving it would drop everything after the cut (docs/REQUIREMENTS.md section 4.8).

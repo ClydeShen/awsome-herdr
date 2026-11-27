@@ -1,31 +1,12 @@
-// The world outside Herdr: code editors, Finder/Explorer/the file manager. This computer only: a
-// path on another machine means nothing to an app here.
-import { appHome, exec, knownAgents, readTextFile, setShared, shared, window } from "herdr";
+// The world outside Herdr: code editors, opened on this computer only: a path on another machine
+// means nothing to an app here.
+import { exec, notify, setShared, shared, window } from "herdr";
 import { EDITORS } from "../files/model.js";
-import {
-  pickDetectEditors,
-  pickOpenInEditor,
-  pickOpenWithDefault,
-  pickOwnFileManager,
-  pickReveal,
-  revealError,
-} from "../files/shell.js";
+import { pickDetectEditors, pickOpenInEditor } from "../files/shell.js";
 
 const FOUND = "awsome-viewer.editors";
-const ERROR = "awsome-viewer.error";
-const FILE_MANAGER = "awsome-viewer.file-manager";
 
 export const foundEditors = () => shared(FOUND) ?? [];
-
-// settings.fileManager as { name, command }, or null for the platform's own: a command of
-// one or more non-empty strings, else none. The sidebar shares it, since the menu is a copy
-// of its own that reads no settings.
-export function fileManagerOf(setting) {
-  const command = Array.isArray(setting?.command) ? setting.command : [];
-  if (!command.length || !command.every((part) => typeof part === "string" && part)) return null;
-  return { name: typeof setting.name === "string" ? setting.name.trim() : "", command };
-}
-export const ownFileManager = () => fileManagerOf(shared(FILE_MANAGER));
 
 // macOS entries are known by app ID, Windows and Linux ones by their program's path.
 export const editorId = (e) => e.bundle ?? e.exe;
@@ -55,61 +36,13 @@ export const outsideMethods = {
     });
   },
 
-  shareFileManager(setting) {
-    setShared(FILE_MANAGER, fileManagerOf(setting));
-  },
-
-  // Show diff is only offered where Awsome Changes can answer it.
-  findAwsomeChanges(cx) {
-    cx.spawn(async (cx) => {
-      const manifest = await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(
-        () => null,
-      );
-      setShared("awsome-viewer.has-changes", Boolean(manifest));
-      cx.notify();
-    });
-  },
-
-  findNewAgents(on, cx) {
-    cx.spawn(async (cx) => {
-      try {
-        const known = await knownAgents({ on: on ?? null });
-        setShared(
-          "awsome-viewer.new-agents",
-          known.filter((a) => a.installed).map((a) => ({ key: a.key, name: a.name, run: a.run })),
-        );
-      } catch {
-        setShared("awsome-viewer.new-agents", []);
-      }
-      cx.notify();
-    });
-  },
-
-  // Runs the platform's open command; a failure lands in the shared error slot the
-  // sidebar renders as a message.
+  // Runs the platform's open command; a failure is shown as a warning, where the person is looking.
   async outside(cmd, what) {
     const r = await exec(cmd.program, cmd.args, {}).catch((e) => ({ code: 1, stderr: String(e) }));
-    if (r.code !== 0) setShared(ERROR, `Could not ${what}: ${r.stderr?.trim() || "it failed"}`);
-    else setShared(ERROR, null);
+    if (r.code !== 0) notify({ title: `Could not ${what}`, body: r.stderr?.trim() || "It failed.", level: "warning" });
   },
 
   openInEditor(editor, path) {
     return this.outside(pickOpenInEditor(editor, path, window()?.platform), `open it in ${editor.name}`);
-  },
-
-  openWithDefault(path) {
-    return this.outside(pickOpenWithDefault(path, window()?.platform), "open it");
-  },
-
-  reveal(path) {
-    const platform = window()?.platform, own = ownFileManager();
-    return this.outside(own ? pickOwnFileManager(own, path) : pickReveal(path, platform), revealError(platform, own));
-  },
-
-  // The folder menu's Open in: the person's file manager, else whatever opens a folder here.
-  openFolder(path) {
-    const own = ownFileManager();
-    if (!own) return this.openWithDefault(path);
-    return this.outside(pickOwnFileManager(own, path), `open it in ${own.name || "the file manager"}`);
   },
 };

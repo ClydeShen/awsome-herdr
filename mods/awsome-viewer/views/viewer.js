@@ -149,6 +149,7 @@ export const viewerMethods = {
   syncViewer(cx) {
     if (this.slot) this.syncSlotFrame(cx);
     this.retryCleanup(cx);
+    this.pruneViewers();
     this.takeAnswer(cx);
     this.takeStatusClick(cx);
     this.keepDraft();

@@ -10,36 +10,9 @@ const powershell = (script, args = []) => ({
   args: ["-NoProfile", "-NoLogo", "-Command", `& { ${script} } ${args.map(psQuote).join(" ")}`],
 });
 
-function listingPs(perFolder) {
-  return `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $p=$args[0]; if (-not (Test-Path -LiteralPath $p -PathType Container)) { [Console]::Error.WriteLine('Cannot list this folder.'); exit 1 }; Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object { $_.Name -ne '.git' } | Select-Object -First ${perFolder + 1} | ForEach-Object { $dir=($_.PSIsContainer -and (-not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not $_.LinkType -or ($_.Target -and [IO.Directory]::Exists(([IO.Path]::Combine([IO.Path]::GetDirectoryName($_.FullName), $_.Target[0])))))); $k=if ($dir) {'d'} else {'f'}; [Console]::Out.Write($k + [char]0 + $_.Name + [char]0) }`;
-}
-
 // The cleanup sweep's contract (see CLEANUP_LISTING in posix.js): a missing cache folder is an
 // empty success; a path that exists but can't be listed is an error.
 const CLEANUP_LISTING_PS = `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $p=$args[0]; $skip=[int]$args[1]; if (-not (Test-Path -LiteralPath $p -PathType Container)) { if (Test-Path -LiteralPath $p) { [Console]::Error.WriteLine('The cache folder is not a folder.'); exit 1 }; exit 0 }; Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Sort-Object Name | Select-Object -Skip $skip -First 501 | ForEach-Object { $k=if ($_.PSIsContainer) {'d'} else {'f'}; [Console]::Out.Write($k+[char]0+$_.Name+[char]0) }`;
-
-// The file index for search: every file under root, depth-limited, skipping heavy folders and
-// links, NUL-separated, and a lone '!' once it passes the byte cap.
-const INDEX_PS = `[Console]::OutputEncoding=[Text.Encoding]::UTF8
-$root=$args[0]; $maxDepth=[int]$args[1]; $maxBytes=[int]$args[2]
-$skip=@('.git','node_modules','.venv','__pycache__','target','dist','.next')
-$stack=New-Object 'System.Collections.Generic.Stack[object]'
-$stack.Push(@($root,'',0)); $size=0
-while ($stack.Count -gt 0) {
-  $item=$stack.Pop(); $dir=$item[0]; $prefix=$item[1]; $level=[int]$item[2]
-  try { $children=@(Get-ChildItem -LiteralPath $dir -Force -ErrorAction Stop) }
-  catch { if ($level -eq 0) { throw }; continue }
-  foreach ($entry in $children) {
-    $rel=if ($prefix) { $prefix+'/'+$entry.Name } else { $entry.Name }
-    if ($entry.PSIsContainer) {
-      if ($level+1 -lt $maxDepth -and $entry.Name -notin $skip -and -not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $stack.Push(@($entry.FullName,$rel,($level+1))) }
-    } else {
-      $length=[Text.Encoding]::UTF8.GetByteCount($rel)+1
-      if ($size+$length -gt $maxBytes) { [Console]::Out.Write('!'); exit 0 }
-      [Console]::Out.Write($rel+[char]0); $size += $length
-    }
-  }
-}`;
 
 // The image-copy contract (see COPY_IMAGE in posix.js): the name is a SHA-256 prefix and the
 // size, and the copy it replaces is matched by file name, since this shell's separators may differ.
@@ -69,10 +42,6 @@ const RM_PS = `$failed=$false;foreach($p in $args){try{if(Test-Path -LiteralPath
 // PowerShell 5.1 joins -ArgumentList unquoted, so the path is quoted here. Trailing
 // backslashes are doubled so a folder like C:\ doesn't end in \" (an escaped quote).
 const OPEN_IN_EDITOR_PS = `$a=$args[1] -replace '(\\\\+)$','$1$1'; Start-Process -FilePath $args[0] -ArgumentList ([char]34 + $a + [char]34)`;
-
-// explorer.exe exits 1 even when it works, so 1 counts as success; a missing path or
-// explorer itself failing to start still exits non-zero.
-const REVEAL_PS = `$p=$args[0].Replace('/', [char]92); if (-not (Test-Path -LiteralPath $p)) { [Console]::Error.WriteLine('It is no longer there.'); exit 1 }; explorer.exe "/select,$p"; if ($? -or $LASTEXITCODE -eq 1) { exit 0 }; exit 1`;
 
 // --- Editor detection ---
 // One PowerShell process probes App Paths (HKLM→HKCU), PATH, and well-known dirs for
@@ -132,10 +101,7 @@ try {
 const psData = (s) => `'${encodeURIComponent(s).replaceAll("'", "%27")}'`;
 
 export const windows = {
-  fileManager: "Explorer",
-  listing: (path, perFolder) => powershell(listingPs(perFolder), [path]),
   cleanupListing: (path, offset) => powershell(CLEANUP_LISTING_PS, [path, offset]),
-  index: (root, depth, bytes) => powershell(INDEX_PS, [root, depth, bytes]),
   copyImage: (src, cacheDir, start, ext, old, retain = false) => powershell(COPY_IMAGE_PS, [src, cacheDir, start, ext, old, ...(retain ? ["retain"] : [])]),
   fetchImage: (url, base) => ({
     program: "powershell.exe",
@@ -143,7 +109,5 @@ export const windows = {
   }),
   removeCopies: (paths) => powershell(RM_PS, paths),
   openInEditor: (editor, path) => powershell(OPEN_IN_EDITOR_PS, [editor.exe, path]),
-  openWithDefault: (path) => powershell(`Invoke-Item -LiteralPath $args[0]`, [path]),
-  reveal: (path) => powershell(REVEAL_PS, [path]),
   detectEditors: (editors) => ({ kind: "single", ...detectEditorsPs(editors) }),
 };

@@ -283,11 +283,8 @@
 | tabs | `tabs.auto_name` | Name tabs automatically | — | — |
 | tabs | `tabs.middle_click_close` | Close tabs with middle-click | — | — |
 | tabs | `menu.width` | Menu width | — | — |
-| viewer | `refresh.tree` | Tree refresh | — | — |
 | viewer | `refresh.file` | File refresh | — | — |
 | viewer | `editors` | More editors | macOS app IDs, such as dev.zed.Zed. | — |
-| viewer | `fileManager.name` | Name | — | File manager |
-| viewer | `fileManager.command` | Command | — | open -a Finder |
 | viewer | `gutter` | Changed lines | Off uses Herdr's editor, with selection and folding. | —（**默认关**，2026-11-26 用户选：预览要能选中、复制） |
 | viewer | `markdown` | Markdown opens as | — | — |
 - **中键关闭 tab 的开关**（⬜）：awsome-tabs 的设置 `Close tabs with the middle mouse button`，默认开。
@@ -591,7 +588,7 @@
 - **实现**：现在 `readGit` 只读根目录一个 repo；改成**对每个已发现的 repo 各读一次**（cwd 设为该 repo），路径加上前缀后合并，文件夹的最严重状态跨 repo 向上累加。repo 列表来自 §4.6 的发现结果，两边共用。
 - **易错处**：主 repo 状态里含子 repo 的未跟踪目录会被折叠成一条（`?? libs/`），**不能当成"新增"着色**；这类目录的颜色只由里面的 repo 决定，目录里**其它**未跟踪文件用 `git status -uall -- <目录>` 补读。
 - **性能**：每个 repo 多两次 `git` 调用，用各自 `.git` 的文件夹监听触发刷新（`watchFolder`），不轮询；结果按 repo 缓存。`repos.colorFiles`（默认开）、`repos.maxStatusRepos`（默认 10）作为性能保险。
-- 文件上的 `Show diff` 和 `Send to agent` 用**这个文件自己的 repo** 当上下文。
+- 文件上的 `Show diff` 和 `Send to agent` 用**这个文件自己的 repo** 当上下文。（2026-11-28：`Show diff` **还没有实现**。原来唯一的实现在 awsome-viewer 自带的文件树里，那段代码从未运行，已删除。按 §4.0，diff 归 awsome-changes：将来做的时候，Files 请求 changes 打开 diff，不在 filetree 里另写一份。）
 
 **设置项**：`row.detail`（默认关）、`row.lineDelta`、`row.column`（`time` / `size` / `none`，默认 `time`）、`row.recentMinutes`（默认 10）、`row.detailMinWidth`（默认 300）、`row.statusLetter`（默认关）。
 

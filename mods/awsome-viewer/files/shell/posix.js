@@ -1,15 +1,7 @@
 // The POSIX commands macOS uses as they are, and other POSIX platforms can share:
-// directory listing, image copies and cache cleanup. Each returns { program, args }.
+// image copies and cache cleanup. Each returns { program, args }.
 
-// --- Directory listing ---
-// Wire contract (every platform): NUL-delimited kind/name pairs, .git skipped,
-// UTF-8, at most perFolder + 1 entries (one past the cap, so overflow is visible). Missing folder → non-zero exit + stderr.
-
-function listingSh(perFolder) {
-  return `n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; name=\${p##*/}; [ "$name" = .git ] && continue; if [ -d "$p" ]; then kind=d; else kind=f; fi; printf "%s\\0%s\\0" "$kind" "$name"; n=$((n+1)); [ "$n" -gt ${perFolder} ] && break; done; test -d "$1"`;
-}
-
-// The cleanup sweep's own contract, which differs from the tree listing above: a missing cache
+// The cleanup sweep's own contract: a missing cache
 // folder is an empty, successful listing, because the sweep must be able to finish; a path that
 // exists but cannot be listed is still an error, so a real fault never clears the warning.
 const CLEANUP_LISTING = 'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; n=$((n+1)); [ "$n" -le "$2" ] && continue; [ "$n" -gt $(($2+501)) ] && break; if [ -d "$p" ]; then k=d; else k=f; fi; printf "%s\\0%s\\0" "$k" "${p##*/}"; done; [ -d "$1" ] || [ ! -e "$1" ]';
@@ -56,7 +48,6 @@ case "$type" in *svg*) e=svg;; *png*) e=png;; *jpeg*|*jpg*) e=jpg;; *gif*) e=gif
 mv -f -- "$t" "$2.$e" && printf %s "$2.$e"`;
 
 export const posix = {
-  listing: (path, perFolder) => ({ program: "sh", args: ["-c", listingSh(perFolder), "files", path] }),
   cleanupListing: (path, offset) => ({ program: "sh", args: ["-c", CLEANUP_LISTING, "cleanup-list", path, String(offset)] }),
   copyImage: (src, cacheDir, start, ext, old, retain = false) => ({ program: "sh", args: ["-c", COPY_IMAGE, "copy-image", src, cacheDir, start, ext, old, ...(retain ? ["retain"] : [])] }),
   fetchImage: (url, base) => ({ program: "sh", args: ["-c", FETCH_IMAGE, "fetch-image", url, base] }),
