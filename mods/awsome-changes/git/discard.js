@@ -3,27 +3,14 @@
 // snapshot of every tracked change is kept under a hidden ref, so a mistake can be undone with
 // Git (`git stash apply <ref>`), without crowding the stash list.
 import { exec, window } from "herdr";
+import { trashPlan } from "../trash.js";
 
 const SNAPSHOTS = "refs/awsome-changes/discard";
 
-// Herdr has no Recycle Bin call, so each system's own: PowerShell's VisualBasic FileIO on Windows
-// (the same guarded call as awsome-filetree's fileops.js: a fixed local drive only, and
-// 'AllDialogs' so Windows asks rather than deleting for good), Finder on macOS, gio on Linux
-// (§4.4's platform table). One call per file keeps quoting simple.
+// The same plan awsome-filetree uses (trash.js), returned as [command, args].
 export function trashCommand(platform, path) {
-  if (platform === "windows") {
-    const q = "'" + path.replace(/['‘’‚‛]/g, "$&$&") + "'";
-    const FS = "[Microsoft.VisualBasic.FileIO.FileSystem]";
-    return ["powershell", ["-NoProfile", "-NonInteractive", "-Command",
-      `$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName Microsoft.VisualBasic; $p = [System.IO.Path]::GetFullPath(${q}); ` +
-      `$r = [System.IO.Path]::GetPathRoot($p); if ($r.Length -lt 2 -or $r[1] -ne ':' -or [System.IO.DriveInfo]::new($r).DriveType -ne 'Fixed') { throw 'Not on a local drive, so it has no Recycle Bin' }; ` +
-      `if (Test-Path -LiteralPath $p -PathType Container) { ${FS}::DeleteDirectory($p, 'AllDialogs', 'SendToRecycleBin') } else { ${FS}::DeleteFile($p, 'AllDialogs', 'SendToRecycleBin') }`]];
-  }
-  if (platform === "macos") {
-    const quoted = path.split(String.fromCharCode(92)).join(String.fromCharCode(92, 92)).split('"').join(String.fromCharCode(92) + '"');
-    return ["osascript", ["-e", `tell application "Finder" to delete POSIX file "${quoted}"`]];
-  }
-  return ["gio", ["trash", "--", path]];
+  const plan = trashPlan(platform, path);
+  return [plan.program, plan.args];
 }
 
 // What a discard of these files would do: which go back to the index, which to the bin.

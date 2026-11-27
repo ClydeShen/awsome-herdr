@@ -17,7 +17,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = lambda *a: os.path.join(ROOT, *a)
-SHARED = ["file-icons.js", "settings.js", "syntax.js", "menu.js", "confirm.js", "git-status.js"]
+SHARED = ["file-icons.js", "settings.js", "syntax.js", "menu.js", "confirm.js", "git-status.js", "trash.js"]
 BASELINE = P("scripts", "ui-check-baseline.json")
 CJK = re.compile(r"[　-〿㐀-䶿一-鿿＀-￯]")
 
@@ -691,7 +691,37 @@ def c15_git_status():
                 fail("C15", "L22", f"{path}:{line} {what}: {m[0]!r}", "import gitLetter / gitColor / GIT_WORD / weightier / gitBucket from the mod's git-status.js")
 
 
-CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status]
+# L24: only awsome-changes writes to Git (it stages, commits and discards); every other mod reads
+# (docs/REQUIREMENTS.md section 4.0).
+GIT_WRITE_SUBCOMMANDS = {"add", "commit", "reset", "restore", "checkout", "switch", "stash", "update-ref", "apply", "rm", "mv", "clean", "push", "pull", "merge", "rebase", "cherry-pick", "revert", "tag", "worktree", "gc"}
+GIT_CALL = re.compile(r"""(?:exec\(\s*["']git["']\s*,|\b(?:git|g)\()\s*\[([^\]]*)\]""")
+
+
+def c16_git_writes():
+    """Only awsome-changes writes to Git; every other mod reads (docs/REQUIREMENTS.md section 4.0, L24)."""
+    for path, src in mod_js():
+        if path.replace("\\", "/").startswith("mods/awsome-changes/"):
+            continue
+        code = strip_comments(src)
+        for m in GIT_CALL.finditer(code):
+            # Drop options and the value of -c (a config setting) and -C (a folder), keep the subcommand.
+            rest, after_c = [], False
+            for tok in re.findall(r"""["']([^"']*)["']""", m[1]):
+                if after_c:
+                    after_c = False
+                    continue
+                if tok in ("-c", "-C"):
+                    after_c = True
+                    continue
+                if not tok.startswith("-"):
+                    rest.append(tok)
+            if rest and rest[0] in GIT_WRITE_SUBCOMMANDS:
+                line = code[: m.start()].count("\n") + 1
+                fail("C16", "L24", f"{path}:{line} runs `git {rest[0]}`, which writes; only awsome-changes writes Git",
+                     "move it into awsome-changes, or read instead (docs/REQUIREMENTS.md section 4.0)")
+
+
+CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes]
 
 
 def main():
