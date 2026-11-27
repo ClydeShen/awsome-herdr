@@ -16,6 +16,7 @@
 | 需求、决定、设计系统和交互模式、键位、执行计划、待决事项 | **本文件** | 不重复抄 `CLAUDE.md` 里的规则 |
 | 颜色的具体色值 | **主题 `config/themes/awsome-dark.json`、`awsome-light.json`**（布局 `awsome.json` 的根节点指定这一对）。**灰阶、底色、边框、圆角取自 shadcn/ui 的 Neutral 主题；强调色、状态色、终端 16 色取自 Apple 的系统色**（HIG 官方页面公布的 RGB）。只换算、不调色，对应关系见 §2.3 | 本文件只写"用哪个令牌"；唯一的例外是 §2.4 的 6 个标记色 |
 | 参考项目的借鉴边界 | 第 7 节 | — |
+| Herdr 官方的 mod 规则和最佳实践（带出处） | **`docs/MOD-STANDARDS.md`** | 从官方仓库 `herdr-app` 的 `defaults/AGENTS.md` 和官方 mod 整理；每个 mod 和每次重构都对照它；拿不准时读它引用的原文 |
 
 不另建 `design-system/MASTER.md`：设计系统就是本文件第 2 节加上面的主题。
 
