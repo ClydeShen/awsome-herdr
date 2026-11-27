@@ -1,0 +1,81 @@
+# 基线：按 Herdr 官方标准审计全部 mod（2026-11-28）
+
+用户 2026-11-28："所有 mod 先根据官方的 mod 标准和 best practice 做一次 refactor，保证 performance、code style、code structure、code pattern 都符合官方标准，在保证代码质量和 performance 的前提下建立 baseline，然后再继续后面的开发。"
+
+标准：`docs/MOD-STANDARDS.md`（从官方仓库 `herdr-app` 的 `defaults/AGENTS.md` 和官方 mod 整理，108 条，每条带出处）加上本仓库自己的规矩（`docs/REQUIREMENTS.md` §4.0：边界、mod 之间的规矩、多 mod 性能预算）。每个 mod 的逐条结果和证据（`文件:行`）在 `docs/audit/<mod>.md`。这份文件是汇总、优先级和执行计划；做完一项就在"进度"里勾掉。
+
+## 1. 起点的数字
+
+| mod | JS 文件 | 行数 | 最大的文件 | `timer.every` | `setShared` | `exec` | 官方规则 FAIL |
+|---|---|---|---|---|---|---|---|
+| awsome-viewer | 31 | 6052 | views/viewer.js 1545 | 4 | 34 | 34 | 19 |
+| awsome-changes | 17 | 5263 | views/sidebar.js 1241 | 2 | 16 | 15 | 13 |
+| awsome-sidebar | 14 | 3438 | views/spaces.js 1316 | 3 | 11 | 8 | 12 |
+| awsome-filetree | 16 | 2331 | main.js 1144 | 2 | 10 | 23 | 10 |
+| awsome-config | 3 | 1470 | main.js 1110 | 1 | 0 | 4 | 10 |
+| awsome-tabs | 12 | 1463 | views/tab-bar.js 345 | 1 | 10 | 3 | 8 |
+| awsome-menu | 5 | 766 | main.js 387 | 0 | 13 | 10 | 3 |
+| awsome-statusline | 2 | 307 | menu.js 165 | 0 | 1 | 0 | 1 |
+| awsome-icons | 2 | 137 | file-icons.js 81 | 0 | 0 | 1 | 3 |
+
+对照：官方 mod 每个只有一个 `main.js`，31–573 行（`spaces` 最大）。官方用 `timer.every` 的只有 `files`、`changes`（500 毫秒的"到期闸门"）、`spaces`（250 毫秒 `checkNew` 和 15 秒机器列表）、`agents`（30 秒更新"几分钟前"）和几个时钟。
+
+实测（2026-11-27，空闲约 3 分钟，见 §4.0 的定时器审计）：所有轮询合计约 5 毫秒/秒（主线程 0.5%），单次回调最长 1.5 毫秒。所以问题不在"定时器多"，而在下面这些"空转"和"全员重绘"。
+
+自动检查的起点：`ui-check` 16 项全过；`scripts/lint.sh`（no-undef）全过；`node --test tests/` 21 个全过（只覆盖 filetree）。
+
+## 2. 审计里核实过、不采纳的结论
+
+- "没有任何 mod 往状态栏登记项"（statusline 的审计）：**错**。viewer 在 `views/viewer.js:325` 登记光标、缩进等项。
+- "awsome-config 往 `keys.json` 写了 79 个捕获键，包括 `ctrl-s`、`ctrl-v`"：**属实但不是问题**。它们全在 `mod:awsome-config` 分区，只在设置对话框有焦点时生效，用来录快捷键，不抢别处的键。是否改成"只在对话框打开时写"是另一回事（P3）。
+- 已核实为真的：viewer 的 "Open in" 编辑器列表**永远是空的**。`findEditors` 只在 viewer 自带的文件树（布局里不再用）里调用，live 的共享状态里没有 `awsome-viewer.editors`。
+
+## 3. 跨 mod 的共性问题
+
+| # | 问题 | 涉及 | 官方 / 本仓库规则 |
+|---|---|---|---|
+| T1 | 用定时器**跟随 Herdr 的实时数据**（焦点、窗格、space、布局、共享状态），而官方是在 `render` 里读、变了 Herdr 会自己重渲染。官方 `changes` 就在 `render` 里检查位置（`changes/main.js:296-298`） | changes `follow` 300 ms、tabs 300 ms、viewer `syncViewer` 300 ms、sidebar `checkNew` 里我们加的步骤 | R2.2、R10.1 |
+| T2 | 外部数据的轮询**窗口不活跃时不暂停**；官方 `files`、`changes` 用 `window()?.active` 闸住、回来时补一次 | 全部有轮询的 mod | R3.5、R3.8 |
+| T3 | 定时器**不管有没有变化都干活**：viewer 每 2 秒把整个文件读一遍并重绘；filetree 本地根每 10 秒读一次 Git；changes 每 10 秒完整刷新；config 每 3 秒起 PowerShell。官方用"到期闸门"（`refreshIfDue`：监视器标脏、到期、补读才动） | viewer、filetree、changes、config | R3.2、R10.2、预算 1 |
+| T4 | **高频写共享状态**（每次都让所有 mod 重绘）：tabs 拖拽每移动一次写一次；viewer 光标每动一次写一次状态栏项；menu 每次打开写一次 | tabs、viewer、menu | 预算 2 |
+| T5 | **用定时器做动画**：changes 的转圈 900 ms；viewer 的着色 16 ms 一环 | changes、viewer | R3.3、R3.4 |
+| T6 | **渲染里做有副作用的事**：sidebar 在渲染里 `space.move`、写 `localStorage`；filetree 在渲染里 `savePrefs`；tabs 在尺寸回调里 `layout.resize`；menu 在渲染里写共享状态 | sidebar、filetree、tabs、menu | R2.5、R2.1 |
+| T7 | **一个键多个写入者**：menu 写 sidebar 和 statusline 的键；filetree 写 viewer 的键；viewer 写 changes 的键 | menu、filetree、viewer | §4.0 规矩 2 |
+| T8 | `init` 没有 `checking()` 保护（`herdr-app check` 时会真的起进程、写文件） | 全部 | R1.13 |
+| T9 | 自定义的 `close()` 和 Herdr 的清理钩子 `close(cx)` 同名 | config、menu；viewer 的 `close` 没用 `cx` 还 await | R1.8、R1.9 |
+| T10 | 模块顶层放了按副本区分的状态 | file-icons.js 的 `table`（3 个 mod 的共享拷贝）、viewer `main.js:57-59` | R1.2、R1.5 |
+| T11 | **死代码**：viewer 自带的文件树、菜单等约 1300 行，在我们的布局里从不运行（filetree 才是主人），还因此弄丢了 "Open in" 列表 | viewer | §4.0、R11.6 |
+| T12 | 窗口像素和设计像素混用（缩放不是 1 时算错） | statusline、tabs、filetree | R2.9 |
+| T13 | `exec` 没给 `timeout` / `cwd` | 多数 mod | R10.4 |
+| T14 | 重复代码：165 行的 `menu.js` 拷贝在有的 mod 里只为用一个 `keyFor`；`platformOf`、`psQuote` 各写多份 | 多数 mod | §4.0 规矩 4 |
+
+## 4. 执行计划（先性能和流畅，再正确性，再结构；一次一个 mod，每项都量、都测）
+
+**P1 去掉空转（用户看得到的流畅度，改动小）**
+1. viewer：2 秒读文件先比大小和修改时间，没变不读、不重绘（T3）。
+2. 各 mod 的外部数据轮询加"到期闸门 + 窗口不活跃暂停 + 回来补读"，照官方 `refreshIfDue`（T2、T3）：filetree、changes、viewer、config。
+3. 停掉高频共享写：tabs 拖拽、viewer 光标、menu 打开（T4）。
+4. 动画改原生：changes 转圈用 `.spin()`；viewer 着色不再 16 毫秒一环（T5）。
+
+**P2 改成渲染驱动（不再拿定时器跟随 Herdr 的数据）**
+5. changes `follow`（照官方 `changes` 的 render 写法）→ 6. sidebar `checkNew` 里我们加的步骤 → 7. tabs → 8. viewer `syncViewer`（T1）。
+
+**P3 正确性**
+9. 渲染里的副作用移到渲染之后（T6）；10. `checking()`（T8）；11. `close` 改名和 `close(cx)`（T9）；12. 缩放像素（T12）；13. `exec` 超时（T13）；14. viewer 的 "Open in" 列表修好（T11 的连带 bug）。
+
+**P4 结构**
+15. 删 viewer 的死代码（T11）；16. 一个键一个写入者（T7）；17. 模块顶层状态（T10）；18. 去重（T14）；19. 拆超大文件（viewer.js、sidebar.js、spaces.js、config main.js）。
+
+每一项做完：`herdr-app check`、`ui-check`、lint、测试全过；在 live 里量改动前后（定时器和渲染的计时、Git 进程数）；能程序化的规则加进 `ui-check` 或 lint，防止回退。
+
+## 5. 需要用户决定的
+
+- **D1 暂停用 `visible` 还是 `active`**（**已定，2026-11-28：`active`，照官方 `files` / `changes`；窗口重新激活时立刻补读一次**）：官方类型声明和指南写 `window()?.visible`（窗口隐藏、最小化才暂停）；官方 `files`、`changes` 实际用 `window()?.active`（切到别的应用就暂停，回来补读一次）。`active` 更省，回来时补读也是即时的。
+- **D2 awsome-menu 的样子和官方菜单不一致**（字号 13 / 行高 28 / 图标 16 / 圆角 6，官方和 §2.6 是 12.8 / 31 / 14 / 7）：改要先出预览。
+- **D3 标签右键用的是 Herdr 自带的 `menu`，不是 awsome-menu**：要不要统一。
+- **D4 awsome-config 把备份放在 `~/.config/herdr-mods/`**，在 Herdr 的 app home 之外（官方：mod 只写 app home）。
+- 不动：filetree 的 `ctrl-alt-*` 默认键（规则 2 不推荐 `ctrl-alt`，但键位已定，记忆 "keys are settled"）。
+
+## 6. 进度
+
+- [ ] P1-1 … [ ] P4-19（做完一项勾一项，写上提交号和量到的前后数字）
