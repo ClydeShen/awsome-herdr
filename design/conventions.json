@@ -1145,7 +1145,6 @@
     {
       "id": "inline-name-entry",
       "what": "新建文件、新建文件夹、重命名：在树里的行内输入名字",
-      "planned": true,
       "references": [
         {
           "app": "VS Code (Explorer; source: src/vs/workbench/browser/parts/views/inlineEditInputBox.ts, contrib/files/browser/views/explorerViewer.ts)",
@@ -1164,15 +1163,14 @@
       "herdr": "Reuses the tree's Filter files input look (panel tokens: input border, accent while typing) and the tree row geometry (22px row, same indent). The control is an Input inside a v_virtual_list row; spec §4.3c says this was drawn and typed into in a real window (2026-11-27).",
       "code": {
         "awsome-filetree": [
-          "A file or folder name must be provided.",
-          "A file or folder name cannot start with a slash."
+          "Enter a name",
+          "No leading slash"
         ]
       }
     },
     {
       "id": "explorer-menu-order",
       "what": "The order of the Files right-click menu",
-      "planned": true,
       "references": [
         {
           "app": "VS Code (Explorer; source: contrib/files/browser/fileActions.contribution.ts)",
@@ -1190,14 +1188,13 @@
         "awsome-filetree": [
           "New file…",
           "New folder…",
-          "Move to Trash…"
+          "Rename…"
         ]
       }
     },
     {
       "id": "move-to-trash",
       "what": "Moving a file to the Trash (never permanent)",
-      "planned": true,
       "references": [
         {
           "app": "VS Code (Explorer; source: contrib/files/browser/fileActions.ts)",
@@ -1212,12 +1209,12 @@
           "behavior": "Delete moves the item to the Recycle Bin; Shift+Delete deletes it permanently."
         }
       ],
-      "ours": "Move to Trash… (Delete, or Cmd+Backspace on macOS; Files only). Confirmation through the shared confirm.js: title 'Move “name” to the Trash?' (several items: 'Move 3 items to the Trash?'), body 'You can restore it from the Trash.', a red 'Move to Trash' button, Cancel first, Enter confirms, Esc cancels, 'Don’t ask again' (turns off confirm.delete). macOS trashes with NSFileManager via osascript; Linux with gio trash. On failure the error goes to a toast ('Could not move “name” to the Trash') and the item stays where it is; never falls back to rm. Windows: greyed out, tooltip 'Not yet verified on Windows'. Remote space: greyed out.",
-      "deviation": "(1) No 'Delete Permanently' fallback when trashing fails, which VS Code offers, and no Shift+Delete: user rule 2026-11-27, nothing is ever deleted permanently. (2) A confirmation dialog (default on, 'Don’t ask again' turns it off), as VS Code and docs/REQUIREMENTS.md §2.6 do. (3) Windows: disabled until verified on a real machine, because the available shell call can delete permanently (spec §4.3c).",
+      "ours": "Move to Trash… (Delete, or Cmd+Backspace on macOS; Files only). Confirmation through the shared confirm.js: title 'Move “name” to the Trash?' (several items: 'Move 3 items to the Trash?'), body 'Restore it from the Trash.', a red 'Move to Trash' button, Cancel first, Enter confirms, Esc cancels, 'Don’t ask again' (turns off confirm.delete). macOS trashes with NSFileManager via osascript; Linux with gio trash. On failure the error goes to a toast ('Could not move “name” to the Trash') and the item stays where it is; never falls back to rm. Windows: greyed out, tooltip 'Not yet verified on Windows'. Remote space: greyed out.",
+      "deviation": "(1) No 'Delete Permanently' fallback when trashing fails, which VS Code offers, and no Shift+Delete: user rule 2026-11-27, nothing is ever deleted permanently. (2) A confirmation dialog (default on, 'Don’t ask again' turns it off), as VS Code and docs/REQUIREMENTS.md §2.6 do. (3) Windows: the .NET call is guarded (fixed local drives only, AllDialogs so Windows asks instead of deleting silently), verified on a real machine 2026-11-27 (spec §4.3c).",
       "herdr": "Herdr's confirm look and behaviour through the shared confirm.js (Cancel first, Enter confirms, Esc cancels), and Herdr's notify toast for 'Moved “name” to the Trash'.",
       "code": {
         "awsome-filetree": [
-          "You can restore it from the Trash.",
+          "Restore it from the Trash.",
           "Could not move",
           "Don’t ask again"
         ]
@@ -1226,7 +1223,6 @@
     {
       "id": "rename-key",
       "what": "The key that starts renaming a file",
-      "planned": true,
       "references": [
         {
           "app": "VS Code (Explorer; source: contrib/files/browser/fileActions.contribution.ts)",
@@ -1246,14 +1242,13 @@
       "herdr": "Herdr's tab.rename is F2 globally. Ours takes F2 only while Files has the keyboard, so Herdr's tab rename still works everywhere else.",
       "code": {
         "awsome-filetree": [
-          "awsome-filetree.rename"
+          "Rename"
         ]
       }
     },
     {
       "id": "undo-create-rename",
       "what": "Undoing a new file, a new folder or a rename",
-      "planned": true,
       "references": [
         {
           "app": "VS Code (Explorer; source: contrib/files/browser/fileCommands / files.contribution.ts)",
@@ -1269,7 +1264,6 @@
       "herdr": "none: Herdr has no file undo. The stack belongs to the mod and lives in memory, like the other file actions (spec §4.3c section 6).",
       "code": {
         "awsome-filetree": [
-          "awsome-filetree.undo",
           "Not empty; left in place"
         ]
       }

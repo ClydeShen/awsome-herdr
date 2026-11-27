@@ -742,7 +742,7 @@
       "to": "the confirmation 'Move … to the Trash?' (the item goes to the system Trash after Move to Trash)",
       "forward": {
         "mouse": "right-click, Move to Trash…",
-        "keys": "Delete (macOS Cmd+Backspace); disabled on Windows for now",
+        "keys": "Delete (macOS Cmd+Backspace)",
         "code": []
       },
       "back": {

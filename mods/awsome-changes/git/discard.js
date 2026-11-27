@@ -6,10 +6,19 @@ import { exec, window } from "herdr";
 
 const SNAPSHOTS = "refs/awsome-changes/discard";
 
-// Herdr has no Recycle Bin call, so each system's own: PowerShell's VisualBasic FileIO on Windows,
-// Finder on macOS, gio on Linux (§4.4's platform table). One call per file keeps quoting simple.
+// Herdr has no Recycle Bin call, so each system's own: PowerShell's VisualBasic FileIO on Windows
+// (the same guarded call as awsome-filetree's fileops.js: a fixed local drive only, and
+// 'AllDialogs' so Windows asks rather than deleting for good), Finder on macOS, gio on Linux
+// (§4.4's platform table). One call per file keeps quoting simple.
 export function trashCommand(platform, path) {
-  if (platform === "windows") return null; // Not yet verified (REQUIREMENTS §4.3c): no command.
+  if (platform === "windows") {
+    const q = "'" + path.replace(/['‘’‚‛]/g, "$&$&") + "'";
+    const FS = "[Microsoft.VisualBasic.FileIO.FileSystem]";
+    return ["powershell", ["-NoProfile", "-NonInteractive", "-Command",
+      `$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName Microsoft.VisualBasic; $p = [System.IO.Path]::GetFullPath(${q}); ` +
+      `$r = [System.IO.Path]::GetPathRoot($p); if ($r.Length -lt 2 -or $r[1] -ne ':' -or [System.IO.DriveInfo]::new($r).DriveType -ne 'Fixed') { throw 'Not on a local drive, so it has no Recycle Bin' }; ` +
+      `if (Test-Path -LiteralPath $p -PathType Container) { ${FS}::DeleteDirectory($p, 'AllDialogs', 'SendToRecycleBin') } else { ${FS}::DeleteFile($p, 'AllDialogs', 'SendToRecycleBin') }`]];
+  }
   if (platform === "macos") {
     const quoted = path.split(String.fromCharCode(92)).join(String.fromCharCode(92, 92)).split('"').join(String.fromCharCode(92) + '"');
     return ["osascript", ["-e", `tell application "Finder" to delete POSIX file "${quoted}"`]];
@@ -60,8 +69,6 @@ export const discardMethods = {
     const { restore, trash } = discardPlan(files);
     // A remote machine's system isn't known here; gio is the common one there.
     const platform = on ? "linux" : window()?.platform;
-    // Not yet verified on Windows (REQUIREMENTS §4.3c): refuse before anything is touched.
-    if (trash.length && platform === "windows") throw Error("Not yet verified on Windows");
     const git = (args) => exec("git", args, { cwd: root, on });
     if (restore.length && this.settings.discard?.snapshot !== false) {
       const snap = await git(["stash", "create", "awsome-changes discard"]);

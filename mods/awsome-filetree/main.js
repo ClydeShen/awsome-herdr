@@ -22,9 +22,8 @@ const NAME = "awsome-filetree";
 // Names, paths and branches are set in the terminal font so O/0 and I/l/1 stay apart (docs/REQUIREMENTS.md §2.2).
 const codeFont = () => settings().font_family ?? "JetBrains Mono";
 
-// Why Move to Trash can't run here, or null (docs/REQUIREMENTS.md §4.3c 5): another machine, or
-// Windows, where the Recycle Bin is not verified yet.
-const trashBlock = (platform, local) => (!local ? MESSAGES.remoteDisabled : platform === "windows" ? MESSAGES.windowsDisabled : null);
+// Why Move to Trash can't run here, or null (docs/REQUIREMENTS.md §4.3c 5): another machine.
+const trashBlock = (local) => (local ? null : MESSAGES.remoteDisabled);
 
 // The file tree's context menu (docs/REQUIREMENTS.md §4.3c 1, §2.6): a folder's new items first, then
 // open, organise, copy, and Rename and Move to Trash last. `self` is null when only sizing it.
@@ -34,7 +33,7 @@ function menuEntries(m, self) {
   const reveal = mac ? "Reveal in Finder" : platform === "windows" ? "Reveal in File Explorer" : "Open in file manager";
   const say = (title) => (e) => notify({ title, body: String(e?.message ?? e), level: "error" });
   const ask = (kind, extra) => setShared(`${NAME}.op`, { kind, root: m.root, n: Date.now(), ...extra });
-  const trash = trashBlock(platform, m.local), trashName = platform === "windows" ? "Recycle Bin" : "Trash";
+  const trash = trashBlock(m.local), trashName = platform === "windows" ? "Recycle Bin" : "Trash";
   // A dangerous action carries the ellipsis (docs/REQUIREMENTS.md §2.6).
   const dots = "…";
   // Several rows selected (docs/REQUIREMENTS.md section 4.3b): only what holds for all of them.
@@ -945,7 +944,7 @@ export default class FileTree extends View {
   // Move to Trash for these rows (paths relative to the root). Asks first while confirm.delete is on.
   trashRequest(rels, cx) {
     if (!rels.length || !this.root) return;
-    const why = trashBlock(window()?.platform, !this.on);
+    const why = trashBlock(!this.on);
     if (why) { notify({ title: why, level: "warning", timeout: 3000 }); return; }
     if (!this.confirmDelete) { cx.spawn(async (cx) => this.trashRun(rels, cx)); return; }
     openOverlay({ mod: NAME, kind: "dialog", frame: "none", width: CONFIRM.width, height: confirmHeight(trashAsk(rels)), props: { trash: { root: this.root, rels } } });
@@ -957,7 +956,6 @@ export default class FileTree extends View {
     const ctx = this.ctx, platform = window()?.platform, done = [];
     for (const rel of rels) {
       const plan = trashPlan(platform, join(ctx.root, rel));
-      if (plan.disabled) { notify({ title: plan.disabled, level: "warning", timeout: 3000 }); break; }
       let r;
       try { r = await exec(plan.program, plan.args, { on: ctx.on, timeout: 20000 }); }
       catch (e) { r = { code: 1, stdout: "", stderr: String(e?.message ?? e) }; }

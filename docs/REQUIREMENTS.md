@@ -562,7 +562,7 @@
 - **Send to agent**：默认发给当前 space 的主 agent，子菜单里可以换；复用 `awsome-viewer` 已有的发送机制，多个路径拼成一条消息。
 - **删除**：只进系统回收站，永不永久删除；确认对话框、命令、各系统的做法和 Windows 的限制见 §4.3c。设置项 `confirm.delete`（默认开）。
 
-### 4.3c 文件树右键菜单重排；新建、重命名、移到回收站（2026-11-27）⬜
+### 4.3c 文件树右键菜单重排；新建、重命名、移到回收站（2026-11-27；已实现并装好，交互待你试）🟡
 
 **决定的经过**（以后重读时不用再查）：用户要求在文件树右键加上删除、新建文件、新建文件夹、重命名，并按 VS Code 的行为重排菜单；又说"删除只进回收站，永远不永久删除"。用户已选：① 名字用**行内输入**（VS Code 做法）；② **F2** 重命名，全平台一样，只在文件树有焦点时生效；③ **只改文件树的菜单顺序**（Rename 和 Move to Trash 放在最后一组），§2.6 对别的菜单不变；④ **Windows 的回收站先禁用**，等在真机验证之后再开。
 
@@ -596,8 +596,8 @@ Move to Trash…  ⌘⌫ / Delete
 - 名字：macOS / Linux 写 `Move to Trash`，Windows 写 `Move to Recycle Bin`（和 VS Code 一样）。`Move to Trash…` 一律带 `…`（§2.6：危险动作带 `…`，不随 `confirm.delete` 变化，这样标签只有固定的几种）。`New file…`、`New folder…`、`Rename…` 的 `…` 表示还要输入名字（VS Code 也这么写）。
 - **没有** `Delete permanently`，也没有对应的键。**回收站失败时只报错，不提供"改为永久删除"**（VS Code 在这里会问是否永久删除，我们明确不这样做）。
 - 远程 space（`on` 不为空）：New file / New folder / Rename 用 POSIX `sh` 经 `exec` 执行，可用；`Move to Trash…` 变灰，tooltip 写 `The folder is on another machine`（远程系统不确定，不赌 `gio` 在不在）。
-- Windows：`Move to Recycle Bin…` 变灰，tooltip 写 `Not yet verified on Windows`。**原因**：微软的 `FileSystem.DeleteFile(..., 'OnlyErrorDialogs', 'SendToRecycleBin')` 会设 `FOF_SILENT | FOF_NOCONFIRMATION`（.NET `FileSystem.vb` 第 2040–2042 行），按 Windows 文档，回收站放不下（网络盘、U 盘、文件太大）时可能**静默永久删除**；进程不是交互式时 .NET 直接调 `IO.File.Delete`（同文件第 1235 行）。没有任何文档化的标志组合保证"进回收站，否则失败"。等在真机上验证后再开。
-- **连带影响**：`awsome-changes` 的 discard 对未跟踪文件也用了同一个 Windows 回收站调用（`git/discard.js` 的 `trashCommand`）。在 Windows 上，只要这一批 discard 里有**未跟踪文件**，整批在动手之前就被拒绝（不会只做一半），提示 `Not yet verified on Windows`；只含已跟踪文件的 discard（`git restore`）不受影响。
+- Windows（2026-11-27 已在真机验证）：调 .NET 的 `FileSystem.DeleteFile` / `DeleteDirectory(..., 'AllDialogs', 'SendToRecycleBin')`，并加两道保险。① **只允许本地固定盘**（`DriveInfo.DriveType -eq Fixed`；网络共享和 U 盘没有回收站，直接报 `Not on a local drive, so it has no Recycle Bin`，什么也不动）。② 用 `AllDialogs` 而不是 `OnlyErrorDialogs`：后者会设 `FOF_SILENT | FOF_NOCONFIRMATION`（.NET `FileSystem.vb` 第 2040–2042 行），回收站放不下时**静默永久删除**；前者不设，放不下时 Windows 自己弹出确认，不会悄悄删。已测：文件、文件夹、名字里有弯引号和 `[ ]` 的文件，在 Node 和 Herdr 的 `exec` 里都进了回收站，正常情况下没有弹窗；UNC 路径被拒绝。未测：回收站真放不下时 Windows 的那个确认窗（没有这样的环境），但它不是静默删除。
+- **连带**：`awsome-changes` 的 discard 对未跟踪文件用同一个调用（`git/discard.js` 的 `trashCommand`，是 `fileops.js` 那段的拷贝，mod 之间不能 import），Windows 上不再被拒绝。
 
 **2. 快捷键**（只在 Files 有焦点时生效，写在 `mod:awsome-filetree` 区；`F2` 在别处仍是 Herdr 的 `tab.rename`；全部能在 awsome-config 里重绑，`format: "key"` + `x-action`）：
 
