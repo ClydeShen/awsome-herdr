@@ -342,12 +342,29 @@ export const diffMethods = {
 
   // Shown in the pane's own header when the layout uses ours, so there's one row.
   publishHead() {
-    const pane = panes().find((p) => p.mod === "awsome-changes" && p.tab === this.diffTab())?.pane;
+    const pane = this.headPane();
     if (!pane) return;
     const head = this.head();
     const heads = shared("pane-heads") ?? {};
     if (JSON.stringify(heads[pane]) !== JSON.stringify(head))
       setShared("pane-heads", { ...heads, [pane]: head });
+  },
+
+  headPane() {
+    return panes().find((p) => p.mod === "awsome-changes" && p.tab === this.diffTab())?.pane;
+  },
+
+  // Read in render: whether publishHead would write. Only then does follow queue it.
+  headChanged() {
+    const pane = this.headPane();
+    if (!pane) return false;
+    return JSON.stringify((shared("pane-heads") ?? {})[pane]) !== JSON.stringify(this.head());
+  },
+
+  // Read in render: whether the picked file differs from the one shown. syncSelection applies it.
+  selectionChanged() {
+    const selected = (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.selection;
+    return Boolean(selected && selected.context === this.context && JSON.stringify(selected) !== this.selection);
   },
 
   layoutUsesOurHeader() {

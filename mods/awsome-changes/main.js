@@ -19,7 +19,6 @@ import { diffMethods } from "./views/diff.js";
 import { paneHeaderMethods } from "./views/pane-header.js";
 import { discardMethods } from "./git/discard.js";
 
-const CONTEXT_POLL_MS = 300;
 const STATUS_POLL_MS = 10000;
 // Preferences a person may change in the installed mod.json under `settings`.
 const DEFAULT_SETTINGS = {
@@ -109,7 +108,6 @@ class AwsomeChanges extends View {
       "awsome-changes": "mods/awsome-changes/icons/file.svg",
     });
     followFileIcons(this, cx);
-    cx.timer.every(CONTEXT_POLL_MS, (cx) => this.follow(cx));
     this.applySettings(cx);
     cx.spawn(async (cx) => {
       for (;;) this.command(await nextCommand(), cx);
@@ -251,29 +249,22 @@ class AwsomeChanges extends View {
     this.refresh(cx);
   }
 
+  // Runs first in render (views/sidebar.js), so every frame of a sidebar or diff copy follows
+  // Herdr's live data. It only compares and sets fields; any work it finds is queued with later().
+  // Each queued kind has a flag, so two renders before it runs queue it once.
   follow(cx) {
     const style = shared("awsome-changes.diff-layout");
     if (style && style !== this.diffLayout) {
       this.diffLayout = style;
-      localStorage.setItem("diff-layout", style);
-      cx.notify();
+      this.later(cx, () => localStorage.setItem("diff-layout", this.diffLayout), "layoutPending");
     }
-    if (this.contextKey() !== this.context) this.refresh(cx);
-    // A row menu's choice, made in the popup copy, runs here where the repository is.
+    if (this.contextKey() !== this.context) this.later(cx, (cx) => this.refresh(cx), "refreshPending");
+    // A row menu's choice, made in the popup copy, runs where the repository is.
     const action = shared("awsome-changes.row-action");
-    if (action && action.at !== this.rowActionAt && this.mode === "sidebar") {
+    if (action && action.at !== this.rowActionAt && this.mode === "sidebar" && !this.rowPending) {
       this.rowActionAt = action.at;
-      if (action.context === this.context && Date.now() - action.at < 10000) this.rowAction(action, cx);
-    }
-    // The graph asked for its next page while drawing; reading starts here, outside the draw.
-    if (this.wantMore) {
-      this.wantMore = false;
-      if (this.tab === "commit" && !this.commitsDone) this.loadCommits(cx, true);
-    }
-    if (this.mode === "diff") {
-      this.syncSelection(cx);
-      if (this.root && this.path && this.shownFull !== this.fullFile()) this.loadDiff(cx);
-      this.publishHead();
+      if (action.context === this.context && Date.now() - action.at < 10000)
+        this.later(cx, (cx) => this.rowAction(action, cx), "rowPending");
     }
     const reload = shared("awsome-changes.reload");
     if (
@@ -282,11 +273,44 @@ class AwsomeChanges extends View {
       reload.root === this.root &&
       reload.on === (this.on ?? null) &&
       !this.loading &&
-      !this.busy
+      !this.busy &&
+      !this.refreshPending
     ) {
       this.reload = reload.at;
-      this.refresh(cx);
+      this.later(cx, (cx) => this.refresh(cx), "refreshPending");
     }
+    if (this.mode === "diff") {
+      if (this.selectionChanged()) this.later(cx, (cx) => this.syncSelection(cx), "selectionPending");
+      // Checked again when it runs: syncSelection may have loaded the diff already.
+      if (this.root && this.path && this.shownFull !== this.fullFile())
+        this.later(
+          cx,
+          (cx) => {
+            if (this.root && this.path && this.shownFull !== this.fullFile()) this.loadDiff(cx);
+          },
+          "diffPending",
+        );
+      if (this.headChanged()) this.later(cx, () => this.publishHead(), "headPending");
+    }
+  }
+
+  // Queues fn to run in its own task after this frame, then redraws. Work never starts in render.
+  // With a flag name, a queued task is not queued again. The flag clears first, so fn reads what
+  // changed while the task waited, and a throw in fn cannot leave the flag set.
+  later(cx, fn, flag) {
+    if (flag) {
+      if (this[flag]) return;
+      this[flag] = true;
+    }
+    cx.spawn(async (cx) => {
+      await null;
+      if (flag) this[flag] = false;
+      try {
+        fn(cx);
+      } finally {
+        cx.notify();
+      }
+    });
   }
 }
 

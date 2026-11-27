@@ -169,12 +169,26 @@ export const sidebarMethods = {
 
   // ── Frame ─────────────────────────────────────────────────────────────────
 
-  render() {
+  render(cx) {
+    // Sidebar and diff copies follow Herdr's live data here, once per frame (no timer).
+    if (this.mode === "sidebar" || this.mode === "diff") this.follow(cx);
     if (this.mode === "panel-key") return div();
     if (this.mode === "pane-header") return this.renderPaneHeader();
     if (this.mode === "diff") return this.renderDiff();
     if (this.mode === "menu") return this.renderRowMenu();
     if (this.mode === "ask") return this.renderAsk();
+    // The graph asks for its next page while it draws (wantMore). Arm one check after this draw;
+    // it reads the flag and loads, outside the draw. It is armed only while history is unfinished.
+    if (this.mode === "sidebar" && this.tab === "commit" && !this.commitsDone && !this.moreArmed) {
+      this.moreArmed = true;
+      cx.timer.after(50, (cx) => {
+        this.moreArmed = false;
+        if (this.wantMore) {
+          this.wantMore = false;
+          this.loadCommits(cx, true);
+        }
+      });
+    }
     return Panel({ id: "awsome-changes" })
       .on_size_change((size, cx) => {
         // The width tells a tooltip whether a name is cut off (tipFor).
