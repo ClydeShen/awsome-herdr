@@ -87,3 +87,6 @@ export function parsePosixStat(stdout) {
 // during one command and say nothing new. `rel` is relative to the folder that holds .git.
 export const isGitStateChange = (rel) =>
   rel === ".git/index" || rel === ".git/HEAD" || (rel.startsWith(".git/refs/") && !rel.endsWith(".lock"));
+
+// The Git decorations setting: "auto" follows whether awsome-changes is installed; any unknown value counts as auto.
+export const gitDecorOn = (setting, changesInstalled) => setting === "on" ? true : setting === "off" ? false : Boolean(changesInstalled);

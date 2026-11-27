@@ -181,6 +181,22 @@
               "description": "A file's Git status as a letter after its name. Off: the name's color says it.",
               "type": "boolean",
               "default": false
+            },
+            "git": {
+              "title": "Git decorations",
+              "description": "Git colors and letters on rows, and the summary bar. Auto: only when Awsome Changes is installed. Off: the tree never reads Git.",
+              "type": "string",
+              "enum": [
+                "auto",
+                "on",
+                "off"
+              ],
+              "x-enum-labels": {
+                "auto": "Auto",
+                "on": "On",
+                "off": "Off"
+              },
+              "default": "auto"
             }
           }
         }

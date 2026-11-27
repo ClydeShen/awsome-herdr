@@ -12,7 +12,7 @@ import { menuView, menuHeight, menuWidth, menuKey, keyFor, tidy } from "./menu.j
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
 import { gitColor, GIT_WORD } from "./git-status.js";
 import { emptyGit } from "./gitread.js";
-import { collator, dirOf, baseOf, join, ancestors, relTo, formatSize, fullStamp, stamp, words } from "./util.js";
+import { collator, dirOf, baseOf, join, ancestors, relTo, formatSize, fullStamp, stamp, words, gitDecorOn } from "./util.js";
 import { entryMethods } from "./entries.js";
 import { dataMethods } from "./data.js";
 import { PER_FOLDER, windows, psQuote, buildIndex } from "./listing.js";
@@ -207,6 +207,7 @@ class FileTree extends View {
     this.menu = props()?.menu ?? null;
     this.ask = props()?.ask ?? null;
     this.trash = props()?.trash ?? null;
+    this.gitDecor = false;
     if (this.menu || this.ask || this.trash) { this.handle = cx.focus_handle(); this.handle.focus(); this.at = -1; return; }
     this.sel = new Set(); this.anchor = ""; this.lastDown = null;
     this.edit = null; this.undo = [];
@@ -244,6 +245,10 @@ class FileTree extends View {
       this.statusLetter = Boolean(JSON.parse(await readTextFile(`${appHome()}/mods/${NAME}/mod.json`)).settings?.row?.statusLetter);
       // Local patch: "open": "awsome-viewer" needs Awsome Viewer' viewer; without it, preview here.
       this.hasAwsomeViewer = Boolean(await readTextFile(`${appHome()}/mods/awsome-viewer/mod.json`).catch(() => null));
+      const changesInstalled = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
+      const gitSetting = JSON.parse(await readTextFile(`${appHome()}/mods/${NAME}/mod.json`)).settings?.row?.git;
+      this.gitDecor = gitDecorOn(gitSetting, changesInstalled);
+      this.refreshGit(cx);
       this.showSize ??= this.config.column === "size";
       this.confirmDelete = (await loadSettings(NAME, { confirm: { delete: true } })).settings.confirm.delete;
       cx.notify();
@@ -1090,7 +1095,7 @@ class FileTree extends View {
       : this.searching && !rows.length ? "Searching…" : this.hits ? (rows.length ? null : "No matches") : this.loading && !rows.length ? "Loading files…" : !rows.length ? "Empty folder" : null);
     return root
       .when(this.sel.size > 1, (el) => el.child(this.selectionBar(t)))
-      .child(this.summary(t))
+      .when(this.gitDecor, (el) => el.child(this.summary(t)))
       .child(h_flex().flex_none().mx(6).my(4).gap(2).items_center()
         .child(h_flex().flex_1().min_w(0).h(24).px(8).gap(6).items_center().rounded(R).bg(t.canvas ?? t.background).border_1().border_color(this.typing ? t.accent : t.input ?? t.border).cursor_text()
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())

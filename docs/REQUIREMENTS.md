@@ -705,6 +705,14 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 - 量过的结果（本仓库）：新建、改名、删除在界面上 0 毫秒；外部创建的文件 0.1–0.16 秒出现，30 个一批 0.12 秒；以前是 10 秒以上。
 - **不能做的**：mod.json 的 `capabilities.fs.read` 对 Herdr 的 mod 不起作用（试过：只能读写 app home），所以不能用 `fs/promises` 直接读项目文件夹。
 
+**8c. Git 装饰是可选的一层**（2026-11-27，用户："单独装 filetree 就只有文件操作；装了 changes 才有 modified 那条"，默认 `auto`；§4.0 的规矩 3）
+- **什么算"装饰"**：行的 Git 颜色和状态字母、被 `.gitignore` 的文件变灰、文件夹里的改动计数、头部下面的**汇总条**（`23 modified 11 new …` 加进度条，没有仓库时那行 `no git repo`）。它们都来自 filetree 的 `this.git`（只读，filetree 从不写 Git）。
+- **设置** `row.git`（awsome-config 里 `Git decorations`）：`auto`（默认）= `mods/awsome-changes/mod.json` 在才显示；`on` = 总是显示；`off` = 从不显示。
+- **关掉时**：不读 Git（不起 `git` 进程，不装 Git 的监视触发），`this.git` 保持空，不画汇总条；行没有颜色、字母、变灰。文件操作（新建、改名、移到回收站、撤销）和列表一点不受影响。
+- **判断"装没装"**只看文件在不在（和 `hasAwsomeViewer` 同一个做法），不看 changes 有没有在运行，所以不依赖它的启动顺序；设置里改了 `on` / `off` 就不再看。
+- **汇总条的点击**（打开 Changes）随汇总条一起隐藏。标签栏右上角的 Files / Changes 按钮属于 awsome-tabs，不在这一版里（它该不该在 changes 没装时隐藏，是 awsome-tabs 自己的边界，另议）。
+- **不做**：别的 mod 往文件树里"登记"装饰（运行时注册，§4.0 规矩 5：高频数据不走共享状态）；每种装饰单独开关。
+
 **9. 待定与已定**：
 1. ✅ 撤销新建的移除方式：仍为空才用 `rm` / `rmdir`（用户 2026-11-27 选定）。
 2. ✅ 输入行失焦：名字合法就生效，空或不合法就取消（用户 2026-11-27 改定；先前选的"取消"在查到 VS Code 源码和侧边栏现有惯例后作废）。

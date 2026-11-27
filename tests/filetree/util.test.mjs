@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat, isGitStateChange } from "../../mods/awsome-filetree/util.js";
+import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat, isGitStateChange, gitDecorOn } from "../../mods/awsome-filetree/util.js";
 
 const bs = String.fromCharCode(92);
 
@@ -75,4 +75,14 @@ test("parsePosixStat reads stat lines and skips the rest", () => {
 test("isGitStateChange knows what moves `git status` and what is noise", () => {
   for (const rel of [".git/index", ".git/HEAD", ".git/refs/heads/main", ".git/refs/remotes/origin/main"]) assert.equal(isGitStateChange(rel), true, rel);
   for (const rel of [".git", ".git/index.lock", ".git/HEAD.lock", ".git/refs/heads/main.lock", ".git/objects/ab/cdef", ".git/logs/HEAD", ".git/COMMIT_EDITMSG", ".git/packed-refs.lock", "src/.git/index", "index"]) assert.equal(isGitStateChange(rel), false, rel);
+});
+
+test("gitDecorOn: auto follows Awsome Changes, on and off win, unknown values count as auto", () => {
+  assert.equal(gitDecorOn("auto", true), true);
+  assert.equal(gitDecorOn("auto", false), false);
+  assert.equal(gitDecorOn(undefined, true), true);
+  assert.equal(gitDecorOn(undefined, false), false);
+  assert.equal(gitDecorOn("on", false), true);
+  assert.equal(gitDecorOn("off", true), false);
+  assert.equal(gitDecorOn("garbage", true), true);
 });

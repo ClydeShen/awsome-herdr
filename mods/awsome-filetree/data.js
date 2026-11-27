@@ -82,6 +82,7 @@ export const dataMethods = {
 
   // One Git read at a time; requests that come in meanwhile become one more read.
   refreshGit(cx) {
+    if (!this.gitDecor) { if (this.git?.top) { this.git = emptyGit(); cx.notify(); } return; }
     if (!this.root) return;
     if (this.gitBusy) { this.gitAgain = true; return; }
     const ctx = this.ctx;
