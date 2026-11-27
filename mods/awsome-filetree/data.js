@@ -3,11 +3,7 @@
 import { exec, watchFolder, window } from "herdr";
 import { dirOf, join, ancestors, relTo, isGitStateChange, nextPoll } from "./util.js";
 import { emptyGit, parseStatus, parseNumstat } from "./gitread.js";
-import { listDir } from "./listing.js";
-
-// Reads write nothing under .git (no index refresh or lock, no fsmonitor cookie): the folder
-// watch would see it, and every refresh would start the next one.
-const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
+import { listDir, READ } from "./listing.js";
 
 export const dataMethods = {
   // Reloads the listing and the Git state. `dirs`: only those folders (relative paths, "" is the root;

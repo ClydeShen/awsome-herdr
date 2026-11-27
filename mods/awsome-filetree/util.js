@@ -82,6 +82,21 @@ export function parsePosixStat(stdout) {
   return list;
 }
 
+// The file list of git, rg or fd (`-z` / `--null` / `--print0`): NUL-separated, relative to the root. Output
+// is normalised to "/" separators, with no leading "./" and no empty or repeated entries.
+const BACKSLASH = String.fromCharCode(92);
+export function parseNulList(stdout) {
+  const seen = new Set();
+  for (let p of stdout.split("\0")) {
+    p = p.split(BACKSLASH).join("/");
+    if (p.startsWith("./")) p = p.slice(2);
+    if (p) seen.add(p);
+  }
+  return [...seen];
+}
+// Every folder above a file of the list, once each: "a/b/c.txt" gives "a" and "a/b".
+export const dirsOf = (paths) => new Set(paths.flatMap(ancestors));
+
 // A change inside .git that alters what `git status` says: the index (stage, unstage, commit), HEAD
 // (a checkout) and the refs (a branch moved). Lock files, objects and logs change all the time
 // during one command and say nothing new. `rel` is relative to the folder that holds .git.

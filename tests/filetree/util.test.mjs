@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat, isGitStateChange, gitDecorOn, nextPoll } from "../../mods/awsome-filetree/util.js";
+import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat, parseNulList, dirsOf, isGitStateChange, gitDecorOn, nextPoll } from "../../mods/awsome-filetree/util.js";
 
 const bs = String.fromCharCode(92);
 
@@ -70,6 +70,25 @@ test("parsePosixStat reads stat lines and skips the rest", () => {
   assert.equal(list[2].link, true);
   assert.equal(list[2].dir, false);
   assert.equal(list[2].name, "ln");
+});
+
+test("parseNulList splits NUL output and normalises it", () => {
+  const nul = "\0";
+  assert.deepEqual(parseNulList(`a.txt${nul}src/b.js${nul}`), ["a.txt", "src/b.js"]);
+  // Windows-style separators from rg or fd become "/", and a leading "./" goes.
+  assert.deepEqual(parseNulList(`.${bs}src${bs}c.js${nul}./d.txt${nul}`), ["src/c.js", "d.txt"]);
+  // Empty entries are dropped, repeats kept once.
+  assert.deepEqual(parseNulList(`${nul}${nul}x${nul}${nul}./x${nul}`), ["x"]);
+  assert.deepEqual(parseNulList(""), []);
+  // Names keep their spaces and non-ASCII characters.
+  assert.deepEqual(parseNulList(`a b/ç.txt${nul}`), ["a b/ç.txt"]);
+});
+
+test("dirsOf lists every folder above the files, once each", () => {
+  assert.deepEqual([...dirsOf(["a/b/c.txt", "a/d.txt", "a/b/e.txt", "top.txt"])].sort(), ["a", "a/b"]);
+  assert.deepEqual([...dirsOf(["x/y/z/deep.txt"])].sort(), ["x", "x/y", "x/y/z"]);
+  assert.equal(dirsOf(["top.txt"]).size, 0);
+  assert.equal(dirsOf([]).size, 0);
 });
 
 test("isGitStateChange knows what moves `git status` and what is noise", () => {

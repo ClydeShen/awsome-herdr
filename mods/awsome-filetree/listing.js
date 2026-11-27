@@ -1,12 +1,17 @@
 // The Files tree's folder reads: one folder's entries (sh, or PowerShell on Windows) and the file
 // index that search walks. Reads only; the parsing is in util.js.
 import { exec, home, window } from "herdr";
-import { parsePosixStat, sortEntries, searchIndex } from "./util.js";
+import { parsePosixStat, parseNulList, dirsOf, sortEntries, searchIndex } from "./util.js";
 import { psQuote } from "./fileops.js";
 
 const NAME = "awsome-filetree";
 
 export const PER_FOLDER = 2000;
+const MAX_INDEX = 20000;
+// Read-only git flags: reads write nothing under .git (no index refresh or lock, no fsmonitor cookie). The
+// folder watch would see such writes, and every refresh would start the next one. Shared with data.js.
+export const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
+// Used by the fallback walk (walkIndex) only; git, rg and fd follow the ignore rules themselves.
 const PRUNE = [".git", "node_modules", "target", ".venv", "__pycache__", "dist", ".next"];
 const HOME_PRUNE = ["Library", "AppData", ".Trash"];
 
@@ -41,9 +46,57 @@ export async function listPosix(path, on) {
   return { entries: sortEntries(list.slice(0, PER_FOLDER)), more: list.length > PER_FOLDER };
 }
 
+// rg and fd are looked up once per target (this machine or a remote one), like hasSh.
+const tools = new Map();
+const hasTool = (name, on) => {
+  const key = `${on ?? ""} ${name}`;
+  if (!tools.has(key)) tools.set(key, exec(name, ["--version"], { on, timeout: 10000 }).then((r) => r.code === 0, () => false));
+  return tools.get(key);
+};
+
+// The file index, root-relative with "/" separators: git first (it follows .gitignore), then rg or fd
+// outside a repository, then the walk. Each step returns null when it does not apply.
 export async function buildIndex(root, on) {
   const atHome = root === home() || root === "/";
   const depth = atHome ? 5 : 12;
+  const files = (await gitFiles(root, on)) ?? (await toolFiles(root, on, depth, [...PRUNE, ...(atHome ? HOME_PRUNE : [])]));
+  if (!files) return walkIndex(root, on, atHome, depth);
+  const list = files.slice(0, MAX_INDEX);
+  return { dirs: dirsOf(list), ...searchIndex(list) };
+}
+
+// Tracked and untracked (not ignored) files, minus the tracked ones deleted from the work tree. Null outside
+// a repository. Paths come relative to root, also when root is a folder inside the repository.
+async function gitFiles(root, on) {
+  const git = (args) => exec("git", [...READ, ...args], { cwd: root, on, timeout: 30000 });
+  const [files, gone] = await Promise.all([
+    git(["-c", "core.quotepath=off", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]),
+    git(["ls-files", "-z", "--deleted"]),
+  ]);
+  if (files.code !== 0) return null;
+  const deleted = new Set(parseNulList(gone.stdout));
+  return parseNulList(files.stdout).filter((p) => !deleted.has(p));
+}
+
+// rg, else fd, outside a repository; null when neither runs. Outside a repository neither reads a
+// .gitignore, so the same folders the walk skips (node_modules, build output, the home's system
+// folders) are excluded here too, or they would fill the index's cap.
+async function toolFiles(root, on, depth, skip) {
+  if (await hasTool("rg", on)) {
+    const globs = skip.flatMap((n) => ["-g", `!${n}`]);
+    const r = await exec("rg", ["--files", "--hidden", ...globs, "--max-depth", String(depth), "--null"], { cwd: root, on, timeout: 30000 });
+    return parseNulList(r.stdout);
+  }
+  if (await hasTool("fd", on)) {
+    const excludes = skip.flatMap((n) => ["--exclude", n]);
+    const r = await exec("fd", ["--type", "f", "--hidden", ...excludes, "--max-depth", String(depth), "--print0", "."], { cwd: root, on, timeout: 30000 });
+    return parseNulList(r.stdout);
+  }
+  return null;
+}
+
+// The fallback walk: PowerShell on Windows without sh, else find. Keeps the PRUNE lists and the depth limit.
+async function walkIndex(root, on, atHome, depth) {
   if (windows(on)) {
     const r = await exec("powershell", ["-NoProfile", "-Command", `& { param($p) $b = (Resolve-Path -LiteralPath $p).Path.TrimEnd('\\'); Get-ChildItem -LiteralPath $b -Recurse -Force -Depth ${depth} -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '[\\\\/](\\.git|node_modules|target|\\.venv|__pycache__|dist|\\.next)([\\\\/]|$)' } | Select-Object -First 40000 | ForEach-Object { $(if ($_.PSIsContainer) {'d'} else {'f'}) + ($_.FullName.Substring($b.Length + 1) -replace '\\\\', '/') } } ${psQuote(root)}`], { timeout: 30000 });
     const dirs = new Set(), all = [];

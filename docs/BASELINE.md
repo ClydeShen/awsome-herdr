@@ -112,6 +112,7 @@
   - 待你看一眼：Changes 面板、设置对话框、预览和文件标签（拆分后我没法在不打扰你使用的情况下切过去截图）。
 - [x] P4-16 一个键一个写入者：filetree、changes 不再写 viewer 的 `slot` 和登记表，改为请求 `preview` / `show` / `keep`（新标签用 `tab.new` 自己登记）；menu 不再写 sidebar 的分组、外观、改名和 `space.colors`，也不再写 statusline 的 `click`，改为请求，计算搬进主人（sidebar `views/requests.js`，纯函数有测试）。新检查 **C18**：写别人前缀的共享键就拦下，只放过 `<owner>.requests` 和 sidebar 接替的 Herdr 原生键。live 同步无报错。**待你实测**（交互我测不了）：文件树单击预览、双击开标签、连点同一个文件（只应有一个标签）；Changes 里点文件预览；右键 space 的 Group / New group / Remove from group；分组的 Rename、Collapse、Ungroup、Appearance（颜色、图标、再点取消）；状态栏的缩进和行尾菜单。
 - [x] P4-17 / P4-18（`78aa725`）：`keyFor` 拆成共享的 `key-caption.js`，sidebar 和 tabs 不再带 165 行的 `menu.js`；filetree 的 `platformOf`、`psQuote` 各留一份；剩下 3 处模块级状态都是有意的跨副本缓存，已注释说明。
+- [x] P5 文件树索引改用现成工具（用户 2026-11-28 定，§4.7）：仓库里 `git ls-files`（按 `.gitignore`，去掉已删文件），仓库外 `rg` 或 `fd`（带同一份排除列表），都没有才退回原来的遍历；匹配仍是子串（和官方 picker 一样）。live 实测：本仓库 1538 个文件 58 毫秒，和 `git ls-files` 一致；仓库外的临时文件夹走 `fd`，`node_modules` 被排除。
 - [x] P5 性能第二批：
   - changes：diff 标签只读自己那一个文件（git 进程 6 → 2–4 个），sidebar 面板不变；9 个新测试。
   - filetree：搜索索引建一次时就预先算好小写，按键只做 `includes`；新词是旧词的延续时在旧结果里过滤（测试证明结果一致）；"大小"定时器只在显示大小列时运行。

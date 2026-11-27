@@ -1189,6 +1189,11 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 
 ### 4.7 awsome-filetree：内容搜索 ⬜
 
+**索引和搜索用现成工具**（2026-11-28 用户定，§4.0"mod 只消费外部工具"）
+- 文件名搜索的索引：在 Git 仓库里用 `git ls-files --cached --others --exclude-standard`（完全按项目的 `.gitignore`，被忽略的文件搜不到，和 VS Code 默认一样），去掉 `git ls-files --deleted`；不在仓库里有 `rg --files` 就用、再其次 `fd`；都没有才退回自己的遍历。实测（本机，约 1500 个文件的仓库）：git 40–90 毫秒，rg 50–70 毫秒；原来 Windows 上的遍历要先起 PowerShell（160–250 毫秒）。
+- 匹配：子串匹配，和 Herdr 官方 `picker` 一样（`picker/main.js:91`）；不做模糊匹配（用户 2026-11-28）。将来要模糊匹配，用现成的库（如 `@leeoniya/ufuzzy`），不自己写。
+- 内容搜索（本节）：用 `rg --json` 调用、呈现结果，不自己写 grep。
+
 像 VS Code 的搜索，搜文件内容。
 - **引擎**：`rg --json`（这台机器是 14.1.1）；没装 `rg` 就退回 `git grep`。三个平台都能用，默认遵守 `.gitignore`。
 - **界面**：文件树标题栏的第二个视图 **Search**（Tree | Search）；输入框下面是 `Aa`（大小写）、`ab`（整词）、`.*`（正则）三个开关，以及包含 / 排除的 glob；结果按文件分组，文件头是图标、名字、路径、匹配数徽标，下面是命中的行，匹配的字高亮；虚拟列表。
