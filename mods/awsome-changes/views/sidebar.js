@@ -486,12 +486,22 @@ export const sidebarMethods = {
     cx.timer.after(SPIN_MS, (cx) => this.stopSpinningWhenRead(cx));
   },
 
-  // Git usually answers at once, so the icon always makes a full turn to be seen.
+  // Git usually answers at once, so the icon always makes a full turn to be seen. One turn is
+  // a one-shot delay, not an animation; a read still running after it stops the spinner when
+  // it ends (finishRefreshSpin), so no timer re-arms while waiting.
   stopSpinningWhenRead(cx) {
     if (this.loading || this.commitsLoading) {
-      cx.timer.after(SPIN_MS, (cx) => this.stopSpinningWhenRead(cx));
+      this.spinHeld = true;
       return;
     }
+    this.refreshSpinning = false;
+    cx.notify();
+  },
+
+  // Called when a read ends: a spinner held past its turn stops now.
+  finishRefreshSpin(cx) {
+    if (!this.spinHeld || this.loading || this.commitsLoading) return;
+    this.spinHeld = false;
     this.refreshSpinning = false;
     cx.notify();
   },

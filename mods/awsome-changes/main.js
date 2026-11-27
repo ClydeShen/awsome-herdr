@@ -95,6 +95,9 @@ class AwsomeChanges extends View {
     this.rows = [];
     this.splitOffset = 0;
     this.diffToken = 0;
+    this.refreshToken = 0;
+    // Until the settings load, the status poll runs at the default pace.
+    this.pollBase = this.pollEvery = STATUS_POLL_MS;
     this.resetCommits();
     if (this.mode === "sidebar") this.initCommitBox(cx);
 
@@ -191,10 +194,12 @@ class AwsomeChanges extends View {
         this.diffLayout = settings.default.diff;
         setShared("awsome-changes.diff-layout", this.diffLayout);
       }
-      // A floor, so a bare number read as milliseconds cannot spin Git.
-      cx.timer.every(Math.max(1000, duration(settings.refresh.status, STATUS_POLL_MS)), (cx) =>
-        this.refresh(cx),
-      );
+      // A floor, so a bare number read as milliseconds cannot spin Git. The setting is the base
+      // pace; the timer only ticks, and pollIfDue starts a read when one is due.
+      this.pollBase = Math.max(1000, duration(settings.refresh.status, STATUS_POLL_MS));
+      this.pollEvery = this.pollBase;
+      this.pollAt = Date.now() + this.pollEvery;
+      cx.timer.every(500, (cx) => this.pollIfDue(cx));
       cx.notify();
     });
   }
@@ -230,6 +235,20 @@ class AwsomeChanges extends View {
       if (file)
         this.pick(file, file.conflict ? "conflict" : file.unstaged ? "unstaged" : "staged", cx);
     }
+  }
+
+  // The status poll. Paused while the window is inactive; once it is active again, one read
+  // catches up on what changed meanwhile (as the official changes mod does).
+  pollIfDue(cx) {
+    const active = window()?.active !== false;
+    const refocused = active && this.windowActive === false;
+    this.windowActive = active;
+    if (!active) return;
+    const now = Date.now();
+    if (!refocused && !this.changedAway && now < this.pollAt) return;
+    this.changedAway = false;
+    this.pollAt = now + this.pollEvery;
+    this.refresh(cx);
   }
 
   follow(cx) {

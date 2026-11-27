@@ -1,6 +1,6 @@
 // The mod's Git state: following the repository, changing the index, history,
 // commit and amend. The reads themselves are in git-reads.js.
-import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, window } from "herdr";
 import {
   readStatus,
   readBranchAndRepo,
@@ -70,12 +70,25 @@ export const gitMethods = {
   },
 
   refresh(cx) {
-    if (checking() || this.loading || this.busy) return;
+    if (checking()) return;
     const { cwd, on } = this.location();
     const context = this.contextKey();
-    if (context !== this.context) this.startNewContext(context);
+    // A folder switch starts at once, even over a read still running: that read's result is
+    // dropped by the context check, and only the newest read clears the loading flag.
+    const moved = context !== this.context;
+    if (moved) {
+      this.startNewContext(context);
+      this.refreshAgain = false;
+    }
     if (!cwd) return;
+    // A request during a read is kept, not lost: the read's end starts one more refresh.
+    if (!moved && (this.loading || this.busy)) {
+      if (this.loading) this.refreshAgain = true;
+      return;
+    }
 
+    const token = ++this.refreshToken;
+    const started = Date.now();
     this.loading = true;
     cx.notify();
     cx.spawn(async (cx) => {
@@ -84,8 +97,18 @@ export const gitMethods = {
       } catch (error) {
         if (this.isCurrent(context)) this.error = error.message;
       } finally {
-        this.loading = false;
+        // How long the Git work took sets the status poll's pace (main.js pollIfDue).
+        const took = Date.now() - started;
+        this.pollEvery = Math.max(this.pollBase, took < 500 ? 0 : Math.min(60000, 5 * took));
+        if (token === this.refreshToken) {
+          this.loading = false;
+          if (this.refreshAgain) {
+            this.refreshAgain = false;
+            this.refresh(cx);
+          }
+        }
         cx.notify();
+        this.finishRefreshSpin(cx);
       }
     });
   },
@@ -176,7 +199,10 @@ export const gitMethods = {
         while (this.watchState === state) {
           await state.request;
           if (this.watchState !== state) return;
-          this.refresh(cx);
+          // While the window is not active nothing is read (as Herdr's own Changes does): the change is
+          // remembered and read once when it is active again (main.js pollIfDue).
+          if (window()?.active === false) this.changedAway = true;
+          else this.refresh(cx);
           if (this.watchState !== state) return;
           state.request = watchFolder(root);
         }
@@ -312,6 +338,7 @@ export const gitMethods = {
         if (token === this.commitsToken) {
           this.commitsLoading = false;
           cx.notify();
+          this.finishRefreshSpin(cx);
         }
       }
     });
