@@ -49,6 +49,13 @@ function menuEntries(m, self) {
       !m.copyOnly && { id: "trash", label: `Move ${m.paths.length} items to ${trashName}${dots}`, icon: UI("trash"), danger: true, keys: keyFor(`${NAME}.trash`, mac), disabled: Boolean(trash), reason: trash, run: () => ask("trash", { paths: m.paths }) },
     ]);
   }
+  // Blank space in the tree (right-click below the last row): new items in the root, nothing else.
+  if (m.blank) {
+    return tidy([
+      { id: "newFile", label: "New file…", icon: UI("file-plus"), run: () => ask("newFile", { rel: "" }) },
+      { id: "newFolder", label: "New folder…", icon: UI("folder-plus"), run: () => ask("newFolder", { rel: "" }) },
+    ]);
+  }
   return tidy([
     m.dir && { id: "newFile", label: "New file…", icon: UI("file-plus"), run: () => ask("newFile", { rel: m.rel }) },
     m.dir && { id: "newFolder", label: "New folder…", icon: UI("folder-plus"), run: () => ask("newFolder", { rel: m.rel }) },
@@ -74,7 +81,6 @@ const UI = (name) => `mods/awsome-icons/ui/${name}.svg`; // Phosphor, shared by 
 const ic = (name) => svg(UI(name)).size(14);
 const ROW = 22; // VS Code's explorer row height
 const MSG = 22;
-const dbg = (m) => notify({ title: `ft-edit ${m}`, level: "info", timeout: 4000 }); // TEMPORARY debugging
 // docs/REQUIREMENTS.md §2.9: the frame Files and Changes share (design/tokens.json `panel`; C9).
 export const PANEL = { header: 30, px: 10, gap: 8, text: 12, icon: 14, pad: 3, radius: 4, groupGap: 2, separator: 12, inset: 4, rowPx: 6, tree: 22, indent: 12, chevron: 12, fileIcon: 16, treeGap: 4, list: 28, title: 28, titleText: 11, body: 13, secondary: 11, delta: 64, half: 32, box: 84, boxPx: 10, boxPy: 7, button: 32, buttonRadius: 8, trigger: 30, end: 12, section: 12, line: 20 };
 const P = PANEL;
@@ -395,7 +401,7 @@ export default class FileTree extends View {
       this.confirmDelete = (await loadSettings(NAME, { confirm: { delete: true } })).settings.confirm.delete;
       cx.notify();
     });
-    cx.timer.every(10000, (cx) => this.refresh(cx));
+    cx.timer.every(10000, (cx) => this.refresh(cx, this.on ? undefined : []));
     cx.timer.every(1000, (cx) => this.tick(cx));
   }
 
@@ -486,18 +492,28 @@ export default class FileTree extends View {
     this.refresh(cx);
   }
 
-  refresh(cx) {
+  // Reloads the listing and the Git state. `dirs`: only those folders (relative paths, "" is the root;
+  // [] reads Git alone); left out, every open folder. Folders are read side by side, since each read
+  // is a process of its own, and requests that arrive meanwhile are merged into one more pass.
+  refresh(cx, dirs) {
     if (!this.root) return;
+    this.pendDirs ??= new Set();
+    if (dirs === undefined) this.pendAll = true;
+    else for (const d of dirs) this.pendDirs.add(d);
     if (this.loading) { this.again = true; return; }
     const ctx = this.ctx;
-    this.loading = true; this.limited = false;
+    const all = Boolean(this.pendAll);
+    const todo = all ? ["", ...this.folders] : [...this.pendDirs].filter((d) => d === "" || this.folders.has(d));
+    this.pendAll = false; this.pendDirs.clear();
+    this.loading = true;
+    if (all) this.limited = false;
     cx.spawn(async (cx) => {
       try {
-        for (const path of ["", ...this.folders]) {
-          if (!this.current(ctx)) return;
+        await Promise.all(todo.map(async (path) => {
           try { await this.loadFolder(path, ctx); }
           catch (e) { if (!path) throw e; this.folders.delete(path); this.entries.delete(path); }
-        }
+        }));
+        if (!this.current(ctx)) return;
         await this.readGit(ctx);
         if (!this.current(ctx)) return;
         this.error = null;
@@ -507,7 +523,7 @@ export default class FileTree extends View {
       finally {
         if (this.current(ctx)) {
           this.loading = false;
-          if (this.again) { this.again = false; this.refresh(cx); }
+          if (this.again) { this.again = false; this.refresh(cx, this.pendAll ? undefined : []); }
         }
         cx.notify();
       }
@@ -556,14 +572,17 @@ export default class FileTree extends View {
 
   changed(paths, cx) {
     let structural = false;
+    const dirs = new Set();
     for (const abs of paths) {
       const rel = relTo(this.root, abs);
       if (rel === null || rel === ".git" || rel.startsWith(".git/")) continue;
       structural = true;
+      dirs.add(dirOf(rel));
+      if (this.folders.has(rel)) dirs.add(rel);
       for (const d of [...ancestors(rel), ""]) this.sizes.delete(d);
     }
     if (structural && !this.query) this.index = null;
-    this.refresh(cx);
+    this.refresh(cx, dirs);
   }
 
   toggle(path, cx) {
@@ -827,6 +846,13 @@ export default class FileTree extends View {
     openOverlay({ mod: NAME, kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { menu: m } });
   }
 
+  // The menu for blank space below the rows: New file and New folder in the root.
+  openBlankMenu() {
+    const m = { root: this.root, blank: true, local: !this.on };
+    const entries = menuEntries(m, null);
+    openOverlay({ mod: NAME, kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { menu: m } });
+  }
+
   // The menu for the selected rows. `copyOnly` is the selection bar's Copy path menu.
   openManyMenu(copyOnly = false) {
     const m = { root: this.root, paths: this.paths(), copyOnly, local: !this.on };
@@ -891,18 +917,19 @@ export default class FileTree extends View {
   handOff(op, cx) {
     if (op.kind === "trash") this.trashRequest(op.paths, cx);
     else if (op.kind === "trashNow") this.trashRun(op.paths, cx, op.forget);
-    else { dbg(`op ${op.kind}`); this.startEdit(op.kind, op.rel, cx); }
+    else this.startEdit(op.kind, op.rel, cx);
   }
 
   // Errors here would otherwise vanish (a rejected promise nobody awaits), so they are shown.
   async startEdit(kind, rel, cx) {
-    dbg(`start ${kind}`);
     try { await this.startEditNow(kind, rel, cx); }
     catch (e) { notify({ title: "Could not start the edit", body: String(e?.message ?? e), level: "error" }); }
   }
 
   async startEditNow(kind, rel, cx) {
-    if (!this.root || this.hits) { dbg("stop: no root or searching"); return; }
+    if (!this.root || this.hits) return;
+    // A menu request is picked up inside render, where InputState.new() is refused: wait for it to return.
+    await null;
     if (this.edit) { if (this.edit.busy) return; this.cancelEdit(cx); }
     if (kind === "rename" && rel === "") return;
     const folder = kind === "rename" ? dirOf(rel) : rel;
@@ -911,12 +938,23 @@ export default class FileTree extends View {
       await new Promise((done) => this.open([folder], cx, done));
     }
     const input = InputState.new({ value });
-    dbg("input made");
     this.edit = { kind, folder, orig: kind === "rename" ? rel : "", input, error: null, warning: null, touched: false, busy: false, focused: false };
     input.on("change", (_e, cx2) => this.onEditChange(cx2));
-    input.on("submit", (_e, cx2) => { dbg("submit"); commitEdit(this, cx2); });
+    input.on("submit", (_e, cx2) => { commitEdit(this, cx2); });
     input.on("blur", (_e, cx2) => this.onEditBlur(input, cx2));
     cx.notify();
+    // Focus and selection are an event's work, not render's. The short wait lets the row be drawn first.
+    cx.timer.after(60, (cx2) => {
+      const e = this.edit;
+      if (!e || e.input !== input) return;
+      e.focused = true; input.focus();
+      if (e.kind === "rename") {
+        const value = input.value(), isDir = Boolean(this.entries.get(e.folder)?.find((x) => x.name === baseOf(e.orig))?.dir);
+        const dot = value.lastIndexOf(".");
+        input.set_selected_range({ start: 0, end: dot > 0 && !isDir ? dot : value.length });
+      }
+      cx2.notify();
+    });
   }
 
   onEditChange(cx) {
@@ -932,14 +970,13 @@ export default class FileTree extends View {
 
   onEditBlur(input, cx) {
     const e = this.edit;
-    dbg(`blur edit=${Boolean(e)} focused=${e?.focused} busy=${e?.busy}`);
     if (!e || e.input !== input || e.busy || !e.focused) return;
     const name = input.value();
     if (!name.trim() || (e.kind === "rename" && name === baseOf(e.orig))) { this.cancelEdit(cx); return; }
     commitEdit(this, cx).then(() => { if (this.edit?.input === input && this.edit.error) this.cancelEdit(cx); });
   }
 
-  cancelEdit(cx) { dbg("cancel"); this.edit = null; this.handle.focus(); cx.notify(); }
+  cancelEdit(cx) { this.edit = null; this.handle.focus(); cx.notify(); }
 
   // Move to Trash for these rows (paths relative to the root). Asks first while confirm.delete is on.
   trashRequest(rels, cx) {
@@ -972,7 +1009,7 @@ export default class FileTree extends View {
       const slot = shared("awsome-viewer.slot")?.file?.path;
       if (slot && done.some((d) => { const p = join(ctx.root, d); return slot === p || slot.startsWith(p + "/"); })) this.hideSlot();
       this.index = null;
-      this.refresh(cx);
+      this.refresh(cx, done.map(dirOf));
       if (this.query) this.search(this.query, cx);
       else if (at >= 0) { this.cursor = next; this.anchor = next; }
     }
@@ -1213,15 +1250,6 @@ export default class FileTree extends View {
     if (this.trash) return this.renderTrash();
     if (this.menu) return this.renderMenu(cx);
     this.sync(cx);
-    if (this.edit && !this.edit.focused) {
-      const e = this.edit;
-      e.focused = true; e.input.focus(); dbg("focused");
-      if (e.kind === "rename") {
-        const value = e.input.value(), isDir = Boolean(this.entries.get(e.folder)?.find((x) => x.name === baseOf(e.orig))?.dir);
-        const dot = value.lastIndexOf(".");
-        e.input.set_selected_range({ start: 0, end: dot > 0 && !isDir ? dot : value.length });
-      }
-    }
     // The menu and the keys ask this tree for new items, renames and moves to the Trash (§4.3c).
     const op = shared(`${NAME}.op`);
     if (op && op.n !== this.seenOp) {
@@ -1308,6 +1336,11 @@ export default class FileTree extends View {
           this.lastDown = { mods: e.modifiers, count: e.click_count };
           // Below the last row only: with the list scrolled it is taller than the view, so this never fires.
           if (this.sel.size && e.local_position && e.local_position.y > this.rows().length * ROW + 4) { this.clearSelection(); cx.notify(); }
+        })
+        // Right-click on the blank space: New file / New folder in the root. A right-click on a row is
+        // the list's own (below), and the same "below the last row" test keeps the two apart.
+        .on_mouse_down("right", (e, cx) => {
+          if (this.root && !this.hits && !this.edit && e.local_position && e.local_position.y > this.rows().length * ROW + 4) { this.openBlankMenu(); cx.notify(); }
         })
         // One more item at the end: panel.end of space, so the last row isn't flush with the
         // panel's edge and the end reads as the end (§4.5b B4).

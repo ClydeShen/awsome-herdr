@@ -11,7 +11,12 @@ async function run(tree, plan) {
   catch (e) { return { code: 1, stdout: "", stderr: String(e?.message ?? e) }; }
 }
 
-export async function undoLast(tree, cx) {
+// Awaits exec, after which an event's `cx` is no longer valid: the work runs in a spawn of its own.
+export function undoLast(tree, cx) {
+  return new Promise((resolve) => cx.spawn(async (cx) => { await undoNow(tree, cx); resolve(); }));
+}
+
+async function undoNow(tree, cx) {
   if (tree.edit || !tree.undo?.length) return;
   const entry = tree.undo.pop();
   const platform = platformOf(tree);
@@ -30,7 +35,7 @@ export async function undoLast(tree, cx) {
       }
       if (tree.file === rel(entry.abs)) tree.closePreview();
       tree.index = null;
-      tree.refresh(cx);
+      tree.refresh(cx, [dirOf(rel(entry.abs))]);
       tree.cursor = tree.anchor = dirOf(rel(entry.abs));
     } else {
       const from = rel(entry.from), to = rel(entry.to);
@@ -41,9 +46,11 @@ export async function undoLast(tree, cx) {
           return cx.notify();
         }
       }
+      const moved = [];
       for (const f of [...tree.folders]) {
         if (f === to || f.startsWith(to + "/")) {
-          tree.folders.add(from + f.slice(to.length));
+          moved.push(from + f.slice(to.length));
+          tree.folders.add(moved[moved.length - 1]);
           tree.folders.delete(f);
         }
       }
@@ -52,7 +59,7 @@ export async function undoLast(tree, cx) {
         setShared("awsome-filetree.preview", { root: tree.root, rel: from, n: Date.now() });
       }
       tree.index = null;
-      tree.refresh(cx);
+      tree.refresh(cx, [dirOf(from), dirOf(to), ...moved]);
       tree.cursor = tree.anchor = from;
     }
   } catch (e) {

@@ -20,7 +20,13 @@ async function runPlans(tree, plans, fallback) {
   return null;
 }
 
-export async function commitEdit(tree, cx) {
+// The work awaits Herdr's exec, and an event's `cx` is no longer valid afterwards ("cx is no longer
+// valid": the refresh after a create never ran), so it runs inside a spawn that has a `cx` of its own.
+export function commitEdit(tree, cx) {
+  return new Promise((resolve) => cx.spawn(async (cx) => { await commitEditNow(tree, cx); resolve(); }));
+}
+
+async function commitEditNow(tree, cx) {
   const edit = tree.edit;
   if (!edit || edit.busy) return;
   try {
@@ -48,15 +54,17 @@ export async function commitEdit(tree, cx) {
         tree.closePreview();
         setShared("awsome-filetree.preview", { root: tree.root, rel: newRel, n: Date.now() });
       }
+      const moved = [];
       for (const f of [...tree.folders]) {
         if (f === edit.orig || f.startsWith(edit.orig + "/")) {
           tree.folders.delete(f);
           tree.entries.delete(f);
-          tree.folders.add(newRel + f.slice(edit.orig.length));
+          moved.push(newRel + f.slice(edit.orig.length));
+          tree.folders.add(moved[moved.length - 1]);
         }
       }
       tree.index = null;
-      tree.refresh(cx);
+      tree.refresh(cx, [edit.folder, ...moved]);
       tree.cursor = tree.anchor = newRel;
       tree.handle.focus();
       cx.notify();
@@ -75,7 +83,7 @@ export async function commitEdit(tree, cx) {
     tree.undo.push({ kind: "create", what: isDir ? "folder" : "file", abs });
     if (tree.undo.length > 20) tree.undo.shift();
     tree.index = null;
-    tree.refresh(cx);
+    tree.refresh(cx, [edit.folder]);
     const first = clean.split("/")[0];
     tree.cursor = tree.anchor = edit.folder ? `${edit.folder}/${first}` : first;
     if (!isDir && !name.includes("/")) setShared("awsome-filetree.preview", { root: tree.root, rel, n: Date.now() });

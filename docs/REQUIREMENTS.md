@@ -592,6 +592,7 @@ Move to Trash…  ⌘⌫ / Delete
 ```
 文件（单选）：第一组是 `Preview`（Space）、`Open in tab`（Enter）、`Open in default app`、`Reveal in …`；没有 New 和 Open as root；其余和文件夹一样。
 多选（≥2 项，§4.3b 的规则：只显示对全体成立的动作）：`Send to agent` ｜ `Copy relative path` / `Copy absolute path` ｜ `Move N items to Trash…`；New、Rename 不显示。
+空白处（最后一行下面，用户 2026-11-27）：只有 `New file…`、`New folder…`，建在当前根里。在文件夹上右键的 New 建在这个文件夹里面。
 
 - 名字：macOS / Linux 写 `Move to Trash`，Windows 写 `Move to Recycle Bin`（和 VS Code 一样）。`Move to Trash…` 一律带 `…`（§2.6：危险动作带 `…`，不随 `confirm.delete` 变化，这样标签只有固定的几种）。`New file…`、`New folder…`、`Rename…` 的 `…` 表示还要输入名字（VS Code 也这么写）。
 - **没有** `Delete permanently`，也没有对应的键。**回收站失败时只报错，不提供"改为永久删除"**（VS Code 在这里会问是否永久删除，我们明确不这样做）。
