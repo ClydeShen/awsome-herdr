@@ -50,6 +50,7 @@ import {
 } from "../files/edits.js";
 import { commentTokens } from "../files/comments.js";
 import detectIndent from "../files/detect-indent.js";
+import { flushStatus, planStatusWrite } from "../files/status.js";
 
 const CHAR_WIDTH = 0.62; // Of the code font's size, to size the sideways scroll.
 const LINE_COLUMNS = 6; // The number column and a margin, in the same units.
@@ -151,7 +152,7 @@ export const viewerMethods = {
     this.takeAnswer(cx);
     this.takeStatusClick(cx);
     this.keepDraft();
-    this.syncStatus();
+    this.syncStatus(cx);
     if (this.slot && !this.slotShown()) return;
     this.claimTab();
     const file = this.viewerEntry()?.file ?? this.viewerFile;
@@ -326,11 +327,11 @@ export const viewerMethods = {
 
   // Each tick: the active viewer lists its items while an editor shows, and clears them once it
   // shows no editor (an image, the preview, a problem).
-  syncStatus() {
+  syncStatus(cx) {
     if (!this.isActive()) return;
     if (this.editorShown()) {
       this.statusShown = true;
-      this.writeStatus([
+      this.writeStatus(cx, [
         { id: "pos", side: "left", order: 30, keep: 90, text: this.cursorText(), tip: "Go to line" },
         { id: "ind", side: "left", order: 40, keep: 60, icon: INDENT_ICON, text: this.indentText(), tip: "Indentation", choices: this.indentChoices() },
         { id: "enc", side: "left", order: 50, keep: 40, text: this.bom ? "UTF-8 BOM" : "UTF-8", tip: "Encoding" },
@@ -343,7 +344,7 @@ export const viewerMethods = {
       ]);
     } else if (this.statusShown) {
       this.statusShown = false;
-      this.writeStatus([]);
+      this.writeStatus(cx, []);
     }
   },
 
@@ -374,12 +375,26 @@ export const viewerMethods = {
     ];
   },
 
-  // Only written when it changed, and compared with the shared map itself: another viewer may have
-  // written its own items since this one last did.
-  writeStatus(items) {
+  // Written at most once per 150 ms, and not at all when unchanged (files/status.js). A burst of
+  // changes is written as its newest items at the end of the gap, through a one-shot timer armed
+  // from this call's cx. Clearing ([]) is written at once, so close() may call it without a cx.
+  writeStatus(cx, items) {
     const all = shared(STATUS) ?? {};
-    if (JSON.stringify(all["awsome-viewer"] ?? []) === JSON.stringify(items)) return;
-    setShared(STATUS, { ...all, "awsome-viewer": items });
+    // Another viewer may have written the bar since this one last did (e.g. after it was not
+    // active), so the comparison is with what is on the bar now.
+    if (!this.statusState) this.statusState = { last: null, lastAt: 0, pending: null, armed: false };
+    const onBar = JSON.stringify(all["awsome-viewer"] ?? []);
+    if (onBar !== this.statusState.last) this.statusState.last = onBar;
+    const { write, armMs } = planStatusWrite(this.statusState, items, Date.now());
+    if (armMs !== null) cx.timer.after(armMs, () => this.flushStatusWrite());
+    if (write) setShared(STATUS, { ...all, "awsome-viewer": write });
+  },
+
+  // The timer's write: a pending write is dropped when this copy closed or stopped being active.
+  flushStatusWrite() {
+    const items = flushStatus(this.statusState, Date.now());
+    if (!items || this.closed || !this.isActive()) return;
+    setShared(STATUS, { ...(shared(STATUS) ?? {}), "awsome-viewer": items });
   },
 
   // A click on one of this viewer's items, taken here because the status bar's clicks would

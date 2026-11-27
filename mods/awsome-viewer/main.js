@@ -291,7 +291,7 @@ class AwsomeViewer extends View {
       await this.draftWork(() => writeDraft(this.file, { raw: this.deleted ? null : raw, text: this.code.value(), eol }));
     }
     // Its items leave the status bar with it.
-    if (this.mode === "viewer" && this.isActive()) this.writeStatus([]);
+    if (this.mode === "viewer" && this.isActive()) this.writeStatus(null, []);
     this.closed = true;
     if (cleanupWorker?.owner === this) cleanupWorker = null;
     this.watchRequest?.cancel?.();
