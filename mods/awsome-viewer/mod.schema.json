@@ -227,6 +227,7 @@
             },
             "file": {
               "title": "File refresh",
+              "description": "How often a file on another machine, or one that can't be watched, is read again. A file on this machine follows its folder's changes, and is also read again every 10 seconds as a safety net.",
               "type": [
                 "string",
                 "integer"

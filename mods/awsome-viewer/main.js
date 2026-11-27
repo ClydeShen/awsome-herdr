@@ -16,7 +16,7 @@
 // colours: syntax.js colours the file view's code, and Awsome Changes has the same file.
 import { View } from "gpui-kit";
 import { InputState, ScrollHandle, TextareaState } from "gpui-base";
-import { appHome, checking, exec, nextCommand, props, setShared, shared, spaces, window } from "herdr";
+import { appHome, checking, exec, nextCommand, props, setShared, shared, spaces, watchFolder, window } from "herdr";
 import { zoomOut } from "./actions/zoom.js";
 import { loadSettings, duration } from "./settings.js";
 import { followFileIcons } from "./files/file-icons.js";
@@ -34,6 +34,7 @@ import { viewerMethods } from "./views/viewer.js";
 import { contextMenuMethods } from "./views/context-menu.js";
 import { askMethods, ANSWER } from "./views/ask.js";
 import { pruneDrafts, writeDraft } from "./files/drafts.js";
+import { folderOf, samePath } from "./files/paths.js";
 
 const DEFAULT_SETTINGS = {
   refresh: { tree: "10s", file: "2s" },
@@ -112,6 +113,11 @@ class AwsomeViewer extends View {
     if (this.slot) zoomOut();
     this.syncViewer(cx);
     cx.timer.every(SYNC_MS, (cx) => this.syncViewer(cx));
+    // The file is re-read when its folder changes (watchFiles), on refocus, and as a safety net
+    // (refreshFileIfDue). filePollMs is the refresh setting, set once the settings are read.
+    this.filePollMs = 2000;
+    this.watchFiles(cx);
+    cx.timer.every(500, (cx) => this.refreshFileIfDue(cx));
     // Keys from keys.json's "mod:awsome-viewer" section (docs/REQUIREMENTS.md section 4.8). Every
     // shown viewer hears them; the one whose editor has the keyboard acts.
     cx.spawn(async (cx) => {
@@ -146,12 +152,72 @@ class AwsomeViewer extends View {
         this.text = undefined;
         this.readFile(cx);
       }
-      cx.timer.every(Math.max(500, duration(settings.refresh.file, 2000)), (cx) => {
-        if (this.slot && !this.slotShown()) return;
-        this.readFile(cx);
-        this.readHunks(cx);
-      });
+      this.filePollMs = Math.max(500, duration(settings.refresh.file, 2000));
     });
+  }
+
+  // Local files are watched by folder, as Files does (docs/MOD-STANDARDS.md R4.1-R4.4): one loop
+  // waits on the folder of the shown file, and re-checks which folder that is after each result.
+  // With no local file, or a folder that can't be watched, the loop waits for fileWakeUp().
+  watchFiles(cx) {
+    cx.spawn(async () => {
+      for (;;) {
+        if (this.closed) return;
+        const folder = this.fileWatchFolder();
+        if (!folder || this.fileWatchFailed) {
+          await new Promise((resolve) => {
+            this.fileWakeUp = resolve;
+          });
+          continue;
+        }
+        this.watchedFolder = folder;
+        const pending = (this.fileWatch = watchFolder(folder));
+        let paths;
+        try {
+          paths = await pending;
+        } catch {
+          this.fileWatchFailed = true;
+          continue;
+        }
+        if (this.file && paths.some((p) => samePath(p, this.file.path))) this.fileDirty = true;
+      }
+    });
+  }
+
+  fileWatchFolder() {
+    return this.file && !this.file.on ? folderOf(this.file.path) : "";
+  }
+
+  // The shown file moved to another folder, or stopped being local: the pending watch lets go
+  // (cancel resolves it with []), and the loop starts on the new folder.
+  syncFileWatch() {
+    const folder = this.fileWatchFolder();
+    if (folder === this.watchedFolder) return;
+    this.watchedFolder = folder;
+    this.fileWatch?.cancel?.();
+    this.fileWakeUp?.();
+  }
+
+  // Every 500 ms. An inactive window is left alone (R3.5, R3.8). Coming back to it, a change in the
+  // watched folder, or a poll that is due, reads the file again. A local file that is watched is
+  // polled only as a safety net (10 s); a remote one, or one that can't be watched, every filePollMs.
+  refreshFileIfDue(cx) {
+    const active = window()?.active !== false;
+    const refocused = active && this.windowActive === false;
+    this.windowActive = active;
+    this.syncFileWatch();
+    if (refocused) this.fileDirty = true;
+    if (!active) return;
+    if (this.slot && !this.slotShown()) return;
+    // A read still in flight keeps the mark, so the change is picked up on the next tick.
+    if (this.reading || this.diffing) return;
+    const now = Date.now();
+    const poll = this.file?.on || this.fileWatchFailed ? this.filePollMs : 10000;
+    if (!this.fileDirty && now < (this.filePollAt ?? 0)) return;
+    this.fileDirty = false;
+    this.filePollAt = now + poll;
+    this.readFile(cx);
+    this.readHunks(cx);
   }
 
   initSidebar(cx, checkingOnly = false) {
@@ -230,6 +296,9 @@ class AwsomeViewer extends View {
     if (cleanupWorker?.owner === this) cleanupWorker = null;
     this.watchRequest?.cancel?.();
     this.watchRequest = null;
+    this.fileWatch?.cancel?.();
+    this.fileWatch = null;
+    this.fileWakeUp?.();
     if (this.imageReading || this.markdownLocalPending?.size) this.markCleanupPending(true);
     cacheOwners.delete(this.viewerId);
     if (cleanupProtectedOwners.delete(this.viewerId)) this.markCleanupPending(false);

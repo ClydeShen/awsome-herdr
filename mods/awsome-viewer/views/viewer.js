@@ -224,6 +224,8 @@ export const viewerMethods = {
     if (!file || this.reading) return;
     this.reading = file;
     cx.spawn(async (cx) => {
+      // Only a visible change re-draws the preview's images and the view (the file is read every tick).
+      let changed = false;
       let raw;
       let shown;
       try {
@@ -256,18 +258,22 @@ export const viewerMethods = {
         }
         return;
       }
+      if (this.deleted) changed = true;
       this.deleted = false;
       if (shown.problem) {
+        if (this.problem !== shown.problem || this.text !== undefined || this.code) changed = true;
         this.problem = shown.problem;
         this.text = undefined;
         this.code?.release();
         this.code = null;
       } else if (this.gutterOn) {
         if (shown.text !== this.text) {
+          changed = true;
           this.problem = null;
           this.text = shown.text;
         }
       } else if (raw !== this.raw && !this.dirty()) {
+        changed = true;
         this.problem = null;
         const truncated = Boolean(shown.truncated);
         const { text, eol, bom } = truncated ? { text: shown.text, eol: "\n", bom: false } : splitText(raw);
@@ -284,8 +290,10 @@ export const viewerMethods = {
           this.code.set_selected_range({ start: Math.min(start, text.length), end: Math.min(end, text.length) });
         } else this.code = this.newCode(file, text);
       }
-      this.readMarkdownImages(cx);
-      cx.notify();
+      if (changed) {
+        this.readMarkdownImages(cx);
+        cx.notify();
+      }
     });
   },
 
