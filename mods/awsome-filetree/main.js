@@ -253,7 +253,7 @@ class FileTree extends View {
       this.confirmDelete = (await loadSettings(NAME, { confirm: { delete: true } })).settings.confirm.delete;
       cx.notify();
     });
-    cx.timer.every(10000, (cx) => this.refresh(cx, this.on ? undefined : []));
+    cx.timer.every(500, (cx) => this.pollIfDue(cx));
     cx.timer.every(1000, (cx) => this.tick(cx));
   }
 
@@ -331,6 +331,7 @@ class FileTree extends View {
     this.cursor = s?.cursor ?? ""; this.git = emptyGit(); this.index = null; this.hits = null;
     this.sizes = new Map(); this.sizing = new Set(); this.error = null; this.limited = false;
     this.loading = false; this.again = false; this.gitBusy = false; this.gitAgain = false; this.holds = new Map(); this.watched = null; this.scrollTo = this.cursor || null;
+    this.pollAt = 0; this.pollEvery = this.listEvery = this.gitEvery = 10000; this.awayDirs = null;
     if (this.query) { this.query = ""; this.input?.set_value(""); }
     this.closePreview();
   }

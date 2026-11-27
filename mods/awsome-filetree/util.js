@@ -90,3 +90,6 @@ export const isGitStateChange = (rel) =>
 
 // The Git decorations setting: "auto" follows whether awsome-changes is installed; any unknown value counts as auto.
 export const gitDecorOn = (setting, changesInstalled) => setting === "on" ? true : setting === "off" ? false : Boolean(changesInstalled);
+// Next poll gap after a read that took durationMs (the official Files mod's rule): at least 10 s, and
+// 5 times a slow read, capped at 60 s.
+export const nextPoll = (durationMs) => Math.max(10000, durationMs < 500 ? 0 : Math.min(60000, 5 * durationMs));

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat, isGitStateChange, gitDecorOn } from "../../mods/awsome-filetree/util.js";
+import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat, isGitStateChange, gitDecorOn, nextPoll } from "../../mods/awsome-filetree/util.js";
 
 const bs = String.fromCharCode(92);
 
@@ -85,4 +85,11 @@ test("gitDecorOn: auto follows Awsome Changes, on and off win, unknown values co
   assert.equal(gitDecorOn("on", false), true);
   assert.equal(gitDecorOn("off", true), false);
   assert.equal(gitDecorOn("garbage", true), true);
+});
+
+test("nextPoll backs the Git and listing poll off after slow reads", () => {
+  assert.equal(nextPoll(40), 10000);
+  assert.equal(nextPoll(499), 10000);
+  assert.equal(nextPoll(3000), 15000);
+  assert.equal(nextPoll(20000), 60000);
 });

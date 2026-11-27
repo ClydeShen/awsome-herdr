@@ -1,7 +1,7 @@
 // The Files tree's data reads: the folder listing, Git's state and the folder watch. Mixed into
 // FileTree.prototype (see main.js); `this` is the tree.
-import { exec, watchFolder } from "herdr";
-import { dirOf, join, ancestors, relTo, isGitStateChange } from "./util.js";
+import { exec, watchFolder, window } from "herdr";
+import { dirOf, join, ancestors, relTo, isGitStateChange, nextPoll } from "./util.js";
 import { emptyGit, parseStatus, parseNumstat } from "./gitread.js";
 import { listDir } from "./listing.js";
 
@@ -13,6 +13,7 @@ export const dataMethods = {
   // Reloads the listing and the Git state. `dirs`: only those folders (relative paths, "" is the root;
   // [] reads Git alone); left out, every open folder. Folders are read side by side, since each read
   // is a process of its own, and requests that arrive meanwhile are merged into one more pass.
+  // Timed like the official Files mod: a slow listing backs the next poll off (pollIfDue, nextPoll).
   refresh(cx, dirs) {
     if (!this.root) return;
     this.pendDirs ??= new Set();
@@ -28,6 +29,7 @@ export const dataMethods = {
     this.loading = true;
     if (all) this.limited = false;
     cx.spawn(async (cx) => {
+      const started = Date.now();
       try {
         await Promise.all(todo.map(async (path) => {
           try { await this.loadFolder(path, ctx); }
@@ -35,7 +37,9 @@ export const dataMethods = {
           if (this.current(ctx)) cx.notify();
         }));
         if (!this.current(ctx)) return;
-        if (!this.current(ctx)) return;
+        // The listing and the Git read are timed apart (Git runs on its own track); the slower one sets the pace.
+        this.listEvery = nextPoll(Date.now() - started);
+        this.pollEvery = Math.max(this.listEvery, this.gitEvery ?? 10000);
         this.error = null;
         this.pruneSelection();
         this.watch(cx);
@@ -48,6 +52,22 @@ export const dataMethods = {
         cx.notify();
       }
     });
+  },
+
+  // Runs every 500 ms (main.js). Paused while the window is inactive; on refocus, one catch-up read.
+  pollIfDue(cx) {
+    const active = window()?.active !== false;
+    const refocused = active && this.windowActive === false;
+    this.windowActive = active;
+    if (!active || !this.root) return;
+    const now = Date.now();
+    if (refocused || now >= (this.pollAt ?? 0)) {
+      this.pollAt = now + (this.pollEvery ?? 10000);
+      // Catching up: the folders that changed while away, then Git (refresh always reads Git).
+      const away = [...(this.awayDirs ?? [])];
+      this.awayDirs = null;
+      this.refresh(cx, this.on ? undefined : away);
+    }
   },
 
   async loadFolder(path, ctx) {
@@ -88,8 +108,11 @@ export const dataMethods = {
     const ctx = this.ctx;
     this.gitBusy = true;
     cx.spawn(async (cx) => {
+      const started = Date.now();
       try { await this.readGit(ctx); } catch { /* no Git here: the tree has no status colours */ }
       if (!this.current(ctx)) return;
+      this.gitEvery = nextPoll(Date.now() - started);
+      this.pollEvery = Math.max(this.gitEvery, this.listEvery ?? 10000);
       this.gitBusy = false;
       cx.notify();
       if (this.gitAgain) { this.gitAgain = false; this.refreshGit(cx); }
@@ -126,6 +149,13 @@ export const dataMethods = {
     if (structural && !this.query) this.index = null;
     // A stage, a commit or a checkout in Awsome Changes (or in a terminal) only moves Git; the
     // listing is read again only when files themselves changed.
+    // While the window is not active nothing is read (as Herdr's own Files does): the folders are
+    // remembered and read once when it is active again (pollIfDue).
+    if (window()?.active === false) {
+      this.awayDirs ??= new Set();
+      for (const d of dirs) this.awayDirs.add(d);
+      return;
+    }
     if (structural) this.refresh(cx, dirs);
     else if (gitMoved) this.refreshGit(cx);
   },
