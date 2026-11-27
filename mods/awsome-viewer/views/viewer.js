@@ -27,7 +27,7 @@ import {
   viewable,
 } from "../files/model.js";
 import { WHOLE_FILE_LINES, fenceLanguage, languageOf as lexerLanguage, syntaxColors, tokenizeLine } from "../syntax.js";
-import { viewerEntries } from "../actions/open.js";
+import { OPENING_MS, PRUNE_AFTER_MS, viewerEntries } from "../actions/open.js";
 import { BUSY, pickCopyImage, pickFetchImage, pickRm } from "../files/shell.js";
 import { editorId, foundEditors } from "../actions/outside.js";
 import { fileIcon, isLight } from "../files/file-icons.js";
@@ -59,6 +59,7 @@ const REMOVED_ROW = 8;
 const COLOR_CHARS = 4000;
 const COLOR_TICK_MS = 16;
 const DRAFT_MS = 1000;
+const CURSOR_MS = 250;
 // The operation bar: Herdr's changes mod commit bar (p 10, gap 8, 32px input radius 8, text 12), label as its prompt's (11.5 dim); docs/REQUIREMENTS.md section 4.8.
 const LINE_BAR = { pad: 10, gap: 8, input: 32, radius: 8, text: 12, label: 11.5, button: 14 };
 
@@ -146,16 +147,111 @@ export const viewerMethods = {
     });
   },
 
-  syncViewer(cx) {
-    if (this.slot) this.syncSlotFrame(cx);
-    this.retryCleanup(cx);
-    this.pruneViewers();
-    this.takeAnswer(cx);
-    this.takeStatusClick(cx);
-    this.keepDraft();
-    this.syncStatus(cx);
+  // Runs first in render (main.js), so every frame of a viewer copy follows Herdr's live data and
+  // the shared state. It only compares what it reads with what it last acted on; the work it finds
+  // is queued with later(), and what waits for a clock arms a one-shot timer with wakeIn().
+  follow(cx) {
+    if (this.closed || this.startedAt === undefined) return;
+    if (this.slot) this.followSlotFrame(cx);
+    this.followCleanup(cx);
+    this.followPrune(cx);
+    if (this.answerWaiting()) this.later(cx, (cx) => this.takeAnswer(cx), "answerPending");
+    if (this.clickWaiting()) this.later(cx, (cx) => this.takeStatusClick(cx), "clickPending");
+    this.watch(cx, "status", () => JSON.stringify(this.statusItems()), (cx) => this.syncStatus(cx));
     if (this.slot && !this.slotShown()) return;
-    this.claimTab();
+    this.followClaim(cx);
+    this.watch(cx, "file", () => this.fileKey() ?? "", (cx) => this.syncFile(cx));
+    this.watch(cx, "head", () => JSON.stringify(this.headTarget()), () => this.publishHead());
+  },
+
+  // Queues fn as a task of its own, after this frame, then redraws. Work never starts in render.
+  // The flag keeps one such task queued at a time; it clears first, so fn reads what changed meanwhile.
+  later(cx, fn, flag) {
+    if (this[flag]) return;
+    this[flag] = true;
+    cx.spawn(async (cx) => {
+      await null;
+      this[flag] = false;
+      try {
+        fn(cx);
+      } finally {
+        cx.notify();
+      }
+    });
+  },
+
+  // Queues fn when key() differs from what it was when fn last ran. The key is taken again after
+  // fn, so what fn writes doesn't queue it again, and a throw in fn can't queue it forever.
+  watch(cx, name, key, fn) {
+    this.seen ??= {};
+    if (key() === this.seen[name]) return;
+    this.later(cx, (cx) => {
+      try {
+        fn(cx);
+      } finally {
+        this.seen[name] = key();
+      }
+    }, `${name}Pending`);
+  },
+
+  // A one-shot timer for something that waits for a clock: armed once per name, dropped on close.
+  wakeIn(cx, name, ms, fn) {
+    this.wakes ??= {};
+    if (this.wakes[name]) return;
+    this.wakes[name] = cx.timer.after(ms, (cx) => {
+      this.wakes[name] = null;
+      if (!this.closed) fn(cx);
+    });
+  },
+
+  stopWakes() {
+    for (const task of Object.values(this.wakes ?? {})) task?.cancel();
+    this.wakes = {};
+  },
+
+  // Pruning waits out the start (PRUNE_AFTER_MS), so a restart keeps its tabs, and then runs when
+  // the registry changes.
+  followPrune(cx) {
+    const wait = this.startedAt + PRUNE_AFTER_MS - Date.now();
+    if (wait > 0) {
+      this.wakeIn(cx, "prune", wait, (cx) => this.later(cx, () => this.pruneViewers(), "prunePending"));
+      return;
+    }
+    this.watch(cx, "prune", () => JSON.stringify(viewerEntries()), () => this.pruneViewers());
+  },
+
+  // Each cleanup retry follows its own state (cleanupDue): a cooldown is a timer, work is a task.
+  followCleanup(cx) {
+    const due = this.cleanupDue();
+    if (typeof due === "number") this.wakeIn(cx, "cleanup", due, (cx) => this.later(cx, (cx) => this.retryCleanup(cx), "cleanupPending"));
+    else if (due === "now") this.later(cx, (cx) => this.retryCleanup(cx), "cleanupPending");
+  },
+
+  // A claim is asked again when what it depends on changes: the focused tab, the panes and spaces,
+  // and the registry. A tab still opening blocks claims for OPENING_MS, and that ends with no change
+  // Herdr reports, so its end is a timer.
+  followClaim(cx) {
+    if (this.slot) return;
+    this.watch(cx, "claim", () => this.claimKey(), () => this.claimTab());
+    const ends = Object.values(viewerEntries())
+      .filter((entry) => !entry.tab && Date.now() - (entry.at ?? 0) < OPENING_MS)
+      .map((entry) => (entry.at ?? 0) + OPENING_MS);
+    if (ends.length) this.wakeIn(cx, "claim", Math.min(...ends) - Date.now(), (cx) => this.later(cx, () => this.claimTab(), "claimPending"));
+  },
+
+  claimKey() {
+    return JSON.stringify([this.viewerId, focused()?.tab ?? null, [...this.tabSpaces()], panes().map((p) => [p.tab, p.mod]), viewerEntries()]);
+  },
+
+  // The file this copy should show, as a key, or null when it shows that file already. The preview
+  // column asks before it lets go of edited text, so the edits' state is in the key too.
+  fileKey() {
+    const file = this.viewerEntry()?.file ?? this.viewerFile;
+    if (!file || (file.path === this.file?.path && file.root === this.file?.root && file.on === this.file?.on)) return null;
+    return JSON.stringify([file, this.slot ? this.dirty() : false]);
+  },
+
+  syncFile(cx) {
     const file = this.viewerEntry()?.file ?? this.viewerFile;
     if (!file) return;
     if (file.path !== this.file?.path || file.root !== this.file?.root || file.on !== this.file?.on) {
@@ -186,8 +282,6 @@ export const viewerMethods = {
       this.readHunks(cx);
       cx.notify();
     }
-    this.publishHead();
-    this.colorStep(cx);
   },
 
   // Asked on every check, not just when the text changes: a commit clears marks without
@@ -326,13 +420,12 @@ export const viewerMethods = {
     return shared(ACTIVE) === this.viewerId;
   },
 
-  // Each tick: the active viewer lists its items while an editor shows, and clears them once it
-  // shows no editor (an image, the preview, a problem).
-  syncStatus(cx) {
-    if (!this.isActive()) return;
-    if (this.editorShown()) {
-      this.statusShown = true;
-      this.writeStatus(cx, [
+  // The active viewer lists its items while an editor shows, and clears them once it shows no
+  // editor (an image, the preview, a problem). null: nothing to write.
+  statusItems() {
+    if (!this.isActive()) return null;
+    if (!this.editorShown()) return this.statusShown ? [] : null;
+    return [
         { id: "pos", side: "left", order: 30, keep: 90, text: this.cursorText(), tip: "Go to line" },
         { id: "ind", side: "left", order: 40, keep: 60, icon: INDENT_ICON, text: this.indentText(), tip: "Indentation", choices: this.indentChoices() },
         { id: "enc", side: "left", order: 50, keep: 40, text: this.bom ? "UTF-8 BOM" : "UTF-8", tip: "Encoding" },
@@ -342,16 +435,50 @@ export const viewerMethods = {
         ] },
         { id: "wrap", side: "left", order: 70, keep: 30, icon: WRAP_ICON, tip: "Wrap lines", active: this.wrapped },
         ...(this.editable() ? [] : [{ id: "ro", side: "left", order: 80, keep: 20, icon: READ_ONLY_ICON, tip: this.readOnlyReason() }]),
-      ]);
-    } else if (this.statusShown) {
-      this.statusShown = false;
-      this.writeStatus(cx, []);
-    }
+    ];
   },
 
+  syncStatus(cx) {
+    const items = this.statusItems();
+    if (!items) return;
+    this.statusShown = items.length > 0;
+    this.writeStatus(cx, items);
+  },
+
+  // The caret's line and column on the status bar. Herdr's editor emits no event for the caret, so
+  // while this copy's editor has the focus a timer looks at it (a change makes the copy redraw, and
+  // the bar follows in follow). It stops on blur and on close, and by itself once no editor has focus.
+  startCursorWatch(cx) {
+    if (this.cursorWatch) return;
+    this.cursorSeen = null;
+    this.cursorWatch = cx.timer.every(CURSOR_MS, (cx) => this.checkCursor(cx));
+  },
+
+  stopCursorWatch() {
+    this.cursorWatch?.cancel();
+    this.cursorWatch = null;
+  },
+
+  checkCursor(cx) {
+    if (!this.code || !this.editorFocused || this.closed) return this.stopCursorWatch();
+    const { start, end } = this.code.selected_range();
+    const at = `${start}:${end}`;
+    if (at === this.cursorSeen) return;
+    this.cursorSeen = at;
+    cx.notify();
+  },
+
+  // Runs every frame of the active copy (status items) and every 250 ms while the editor has focus:
+  // it reuses the text the change event keeps (this.text) and its last answer while neither the
+  // text nor the selection moved, instead of copying the whole text out of the editor each time.
   cursorText() {
-    const { line, column, selected } = cursorAt(this.code.value(), this.code.selected_range());
-    return `${line}:${column}${selected ? ` (${selected})` : ""}`;
+    const range = this.code.selected_range(), text = this.text ?? this.code.value();
+    const memo = this.cursorMemo;
+    if (memo && memo.text === text && memo.start === range.start && memo.end === range.end) return memo.out;
+    const { line, column, selected } = cursorAt(text, range);
+    const out = `${line}:${column}${selected ? ` (${selected})` : ""}`;
+    this.cursorMemo = { text, start: range.start, end: range.end, out };
+    return out;
   },
 
   // Without a type the file has no indentation found: spaces, 2, as Herdr's default.
@@ -400,6 +527,11 @@ export const viewerMethods = {
 
   // A click on one of this viewer's items, taken here because the status bar's clicks would
   // otherwise be refused: a click moves focus off the editor.
+  clickWaiting() {
+    const click = shared(CLICK);
+    return Boolean(click?.item?.startsWith(ITEM_PREFIX) && this.isActive() && this.code);
+  },
+
   takeStatusClick(cx) {
     const click = shared(CLICK);
     if (!click?.item?.startsWith(ITEM_PREFIX) || !this.isActive() || !this.code) return;
@@ -412,7 +544,11 @@ export const viewerMethods = {
     if (id === "pos") this.openLineBar(cx);
     else if (id === "wrap") this.toggleWrap();
     else if (id === "ind") this.setIndent(click.choice);
-    else if (id === "eol") this.eol = click.choice === "crlf" ? "\r\n" : "\n";
+    else if (id === "eol") {
+      this.eol = click.choice === "crlf" ? "\r\n" : "\n";
+      // Line endings are part of what's unsaved, and no text change reports them.
+      this.armDraft(cx);
+    }
     cx.notify();
   },
 
@@ -512,6 +648,16 @@ export const viewerMethods = {
 
   // Unsaved edits are copied to a draft as you type, not only when the viewer closes: at quit,
   // Herdr gives close() too little time to be sure a write finishes.
+  // A change (or a line-ending change) arms one write, DRAFT_MS later, and a write that is already
+  // armed takes the change too, since it reads the text when it runs.
+  armDraft(cx) {
+    if (this.draftTimer) return;
+    this.draftTimer = cx.timer.after(DRAFT_MS, () => {
+      this.draftTimer = null;
+      if (!this.closed) this.keepDraft();
+    });
+  },
+
   keepDraft() {
     if (!this.code || !this.editable()) return;
     const file = this.file;
@@ -565,13 +711,17 @@ export const viewerMethods = {
 
   // The preview column draws its own focus border (a layout block's `focus` only follows panes)
   // and ends a zoom that no longer fits; nothing else tells it when focus leaves the column.
-  syncSlotFrame(cx) {
-    zoomStillFits(this.slotShown());
-    const keyboard = this.hasKeyboard();
-    if (keyboard !== this.hadKeyboard) {
-      this.hadKeyboard = keyboard;
-      cx.notify();
-    }
+  followSlotFrame(cx) {
+    if (this.zoomEnds()) this.later(cx, () => zoomStillFits(this.slotShown()), "zoomPending");
+    if (this.hasKeyboard() !== this.hadKeyboard) this.later(cx, () => { this.hadKeyboard = this.hasKeyboard(); }, "keyboardPending");
+  },
+
+  // Whether the column's zoom no longer fits what it zoomed (zoomStillFits, actions/zoom.js).
+  zoomEnds() {
+    const state = zoomState();
+    if (!state) return false;
+    const at = focused();
+    return !this.slotShown() || at?.tab !== state.tab || at?.pane !== state.pane;
   },
 
   // pane.go moved onto the column (mod.json "focusable"): the editor takes the keyboard, or the
@@ -813,17 +963,20 @@ export const viewerMethods = {
     code.on("change", (_e, cx) => {
       if (this.code !== code) return;
       this.text = code.value();
+      this.armDraft(cx);
       cx.notify();
     });
     code.on("focus", (_e, cx) => {
       if (this.code !== code) return;
       this.editorFocused = true;
       setShared(ACTIVE, this.viewerId);
+      this.startCursorWatch(cx);
       cx.notify();
     });
     code.on("blur", (_e, cx) => {
       if (this.code !== code) return;
       this.editorFocused = false;
+      this.stopCursorWatch();
       cx.notify();
     });
     return code;
@@ -846,16 +999,22 @@ export const viewerMethods = {
     };
   },
 
-  publishHead() {
+  // The pane this copy's header goes to, and the header, or null when there's none to publish.
+  headTarget() {
     // Never onto a tab in another space: that one has its own viewer.
     const entry = this.viewerEntry();
     const tab = entry && !this.wrongTab(entry) ? entry.tab : null;
     const pane = tab && panes().find((p) => p.mod === "awsome-viewer" && p.tab === tab)?.pane;
     const head = this.viewerHead();
-    if (!pane || !head) return;
+    return pane && head ? { pane, head } : null;
+  },
+
+  publishHead() {
+    const target = this.headTarget();
+    if (!target) return;
     const heads = shared("pane-heads") ?? {};
-    if (JSON.stringify(heads[pane]) !== JSON.stringify(head))
-      setShared("pane-heads", { ...heads, [pane]: head });
+    if (JSON.stringify(heads[target.pane]) !== JSON.stringify(target.head))
+      setShared("pane-heads", { ...heads, [target.pane]: target.head });
   },
 
   // Awsome Changes' pane header shows a published title. With any other header, the file
@@ -868,9 +1027,9 @@ export const viewerMethods = {
 
   // The file as rows, the way Awsome Changes draws a diff. Herdr's editor can't mark a line,
   // and marks laid over it slid as it scrolled, but here a line's colour is part of its row.
-  linesView() {
+  linesView(cx) {
     const lines = this.fileLines();
-    const runs = this.lineRuns(lines);
+    const runs = this.lineRuns(lines, cx);
     const rows = buildRows(lines, this.hunks ?? [], this.openHunks);
     const height = rowHeight();
     const sized = rows.some((row) => row.type === "removed")
@@ -934,7 +1093,7 @@ export const viewerMethods = {
   // huge file or one the lexer fails on, there are no runs here: rows are coloured one at a
   // time as they're drawn (`rowRuns`). The runs are kept only once they're complete, so a row
   // never shows another file's text.
-  lineRuns(lines) {
+  lineRuns(lines, cx) {
     // Keyed on the path too: two files with the same text share `lines`, not a language.
     if (this.runsFor !== lines || this.runsPath !== this.file.path) {
       const path = this.file.path;
@@ -945,13 +1104,15 @@ export const viewerMethods = {
         this.colorLater(lines, lexerLanguage(path), {
           live: () => this.runsFor === lines && this.runsPath === path,
           done: (runs) => (this.runs = runs),
-        });
+        }, cx);
     }
     return this.runs;
   },
 
-  colorLater(lines, language, { live, done }) {
+  // Called from render with its cx: the job is queued, and a task of its own starts the colour steps.
+  colorLater(lines, language, { live, done }, cx) {
     (this.colorJobs ??= []).push({ lines, language, live, done, runs: [], state: null });
+    this.later(cx, (cx) => this.colorStep(cx), "colorPending");
   },
 
   colorStep(cx) {
@@ -1291,7 +1452,7 @@ export const viewerMethods = {
 
   // A fenced block, drawn here rather than by TextView: the code font at the terminals' size,
   // the lexer's colours, the language at the top left and a copy button at the top right.
-  previewCode(block, i) {
+  previewCode(block, i, cx) {
     const t = theme();
     const SYNTAX = syntaxColors(t);
     const lines = block.text.split("\n");
@@ -1301,7 +1462,7 @@ export const viewerMethods = {
         this.colorLater(lines, fenceLanguage(block.lang), {
           live: () => this.blocks?.includes(block),
           done: (runs) => (block.runs = runs),
-        });
+        }, cx);
     }
     const blockRuns = block.runs ?? lines.map((line) => [{ text: line, kind: null }]);
     const widest = lines.reduce((n, line) => Math.max(n, line.length), 0);
@@ -1375,7 +1536,7 @@ export const viewerMethods = {
       );
   },
 
-  previewView() {
+  previewView(cx) {
     // `#anchor` links scroll to their heading's block, a direct child of this list.
     return v_flex()
       .id("viewer-preview")
@@ -1391,7 +1552,7 @@ export const viewerMethods = {
         this.previewBlocks().map((block, i) => {
           if (block.type === "image") return this.previewImage(block, `viewer-image-${i}`);
           if (block.type === "images") return this.previewImages(block, i);
-          if (block.type === "code") return this.previewCode(block, i);
+          if (block.type === "code") return this.previewCode(block, i, cx);
 
           const id = `viewer-md-${this.viewerId}-${i}`;
           const markdown = (key, text) => Markdown(key, text).on_link_click((url, cx) => this.followLink(url, cx));
@@ -1497,7 +1658,7 @@ export const viewerMethods = {
       );
   },
 
-  viewerView() {
+  viewerView(cx) {
     const t = theme();
     if (this.slot && !this.slotShown()) return this.slotFrame(v_flex().id("awsome-viewer-viewer").size_full().bg(t.background), t);
     const head = this.viewerHead();
@@ -1547,8 +1708,8 @@ export const viewerMethods = {
     if (this.file && isImage(this.file.path)) root.child(this.imageView());
     else if (this.problem) root.child(Message(this.problem));
     else if (this.text === undefined) root.child(Message(head ? "Loading…" : "This tab has no file."));
-    else if (this.showsPreview()) root.child(this.previewView());
-    else if (this.gutterOn) root.child(this.linesView());
+    else if (this.showsPreview()) root.child(this.previewView(cx));
+    else if (this.gutterOn) root.child(this.linesView(cx));
     else root.child(v_flex().flex_1().min_h(0).child(Editor.new(this.code).flex_1().min_h(0)));
     // There's no row of its own to sit in, so the actions float over the file's corner, under the
     // operation bar when it shows. On the file's own colour, nearly opaque, so the text under it

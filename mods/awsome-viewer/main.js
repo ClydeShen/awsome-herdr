@@ -36,7 +36,6 @@ const DEFAULT_SETTINGS = {
   trimTrailingWhitespace: false,
   insertFinalNewline: false,
 };
-const SYNC_MS = 300;
 const CLEANUP_KEY = "awsome-viewer.cleanup";
 const CLEANUP_OVERFLOW = "awsome-viewer.cleanupOverflow";
 const CLEANUP_GENERATION = "awsome-viewer.cleanupGeneration";
@@ -97,8 +96,6 @@ class AwsomeViewer extends View {
     // A zoom doesn't outlive the column: after a restart, a layout switch or a reload the blocks
     // it hid come back.
     if (this.slot) zoomOut();
-    this.syncViewer(cx);
-    cx.timer.every(SYNC_MS, (cx) => this.syncViewer(cx));
     // The file is re-read when its folder changes (watchFiles), on refocus, and as a safety net
     // (refreshFileIfDue). filePollMs is the refresh setting, set once the settings are read.
     this.filePollMs = 2000;
@@ -239,6 +236,10 @@ class AwsomeViewer extends View {
     // Its items leave the status bar with it.
     if (this.mode === "viewer" && this.isActive()) this.writeStatus(null, []);
     this.closed = true;
+    this.stopCursorWatch();
+    this.draftTimer?.cancel();
+    this.draftTimer = null;
+    this.stopWakes();
     if (cleanupWorker?.owner === this) cleanupWorker = null;
     this.watchRequest?.cancel?.();
     this.watchRequest = null;
@@ -276,6 +277,29 @@ class AwsomeViewer extends View {
     cacheOwners.delete(this.viewerId);
   }
 
+  // The owners that keep their copies, and the copies of the queue that may go now.
+  cleanupWork(queue) {
+    const viewers = shared("awsome-viewer.viewers") ?? {};
+    const active = [...Object.keys(viewers), ...cacheOwners];
+    if (this.mode === "viewer" && this.viewerId) active.push(this.viewerId);
+    const batch = (Array.isArray(queue) ? queue : []).filter(path => typeof path === "string" && CACHE_COPY.test(path) &&
+      !active.some(id => path.startsWith(`mods/awsome-viewer/.cache/${id}-`))).slice(0, CLEANUP_BATCH);
+    return { active, batch };
+  }
+
+  // What retryCleanup would do now, without doing it: null when nothing (a finishing worker
+  // notifies, so this is asked again), "now", or the ms to wait out its cooldowns (a one-shot timer).
+  cleanupDue() {
+    if (this.closed || cleanupWorker) return null;
+    const queue = shared(CLEANUP_KEY);
+    if (Array.isArray(queue) && queue.length > CLEANUP_LIMIT) return "now";
+    const overflow = shared(CLEANUP_OVERFLOW) === true;
+    if (!Array.isArray(queue) && !overflow) return null;
+    if (!overflow && !this.cleanupWork(queue).batch.length) return null;
+    const gate = Math.max(this.cleanupNext ?? 0, Number(shared("awsome-viewer.cleanupNotBefore")) || 0);
+    return Date.now() < gate ? gate - Date.now() : "now";
+  }
+
   retryCleanup(cx) {
     if (this.closed) return;
     let queue = shared(CLEANUP_KEY);
@@ -283,19 +307,14 @@ class AwsomeViewer extends View {
       this.queueCleanup([]);
       queue = shared(CLEANUP_KEY);
     }
+    if (this.cleanupDue() !== "now") return;
     const overflow = shared(CLEANUP_OVERFLOW) === true;
-    if (cleanupWorker || Date.now() < (this.cleanupNext ?? 0) || (!Array.isArray(queue) && !overflow)) return;
-    if (Date.now() < (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)) return;
-    const viewers = shared("awsome-viewer.viewers") ?? {};
-    const active = [...Object.keys(viewers), ...cacheOwners];
-    if (this.mode === "viewer" && this.viewerId) active.push(this.viewerId);
-    const batch = (Array.isArray(queue) ? queue : []).filter(path => typeof path === "string" && CACHE_COPY.test(path) &&
-      !active.some(id => path.startsWith(`mods/awsome-viewer/.cache/${id}-`))).slice(0, CLEANUP_BATCH);
+    const { active, batch } = this.cleanupWork(queue);
     if (!batch.length && !overflow) return;
     this.cleanupNext = Date.now() + CLEANUP_DELAY_MS;
     const worker = { owner: this };
     cleanupWorker = worker;
-    cx.spawn(async () => {
+    cx.spawn(async (cx) => {
       try {
         if (batch.length) {
           const failed = [];
@@ -314,6 +333,8 @@ class AwsomeViewer extends View {
         if (overflow && Date.now() >= (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)) await this.sweepCleanup(active, worker);
       } finally {
         if (cleanupWorker === worker) cleanupWorker = null;
+        // A queue left over (a cooldown, or more than one batch) is asked for again on this redraw.
+        cx.notify();
       }
     });
   }
@@ -378,9 +399,10 @@ class AwsomeViewer extends View {
     }
   }
 
-  render() {
+  render(cx) {
     if (this.mode === "ask") return this.askView();
-    return this.viewerView();
+    this.follow(cx);
+    return this.viewerView(cx);
   }
 }
 

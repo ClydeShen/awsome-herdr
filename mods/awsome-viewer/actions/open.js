@@ -6,8 +6,8 @@ import { baseName } from "../files/model.js";
 import { hideSlot } from "./zoom.js";
 
 const VIEWERS = "awsome-viewer.viewers";
-const OPENING_MS = 1500;
-const PRUNE_AFTER_MS = 15000;
+export const OPENING_MS = 1500;
+export const PRUNE_AFTER_MS = 15000;
 
 export const viewerEntries = () => shared(VIEWERS) ?? {};
 

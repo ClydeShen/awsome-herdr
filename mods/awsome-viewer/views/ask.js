@@ -44,7 +44,13 @@ export const askMethods = {
     });
   },
 
-  // In the viewer, on each sync: the answer to this viewer's question, once.
+  // In the viewer, on each frame: whether the answer to this viewer's question is waiting.
+  answerWaiting() {
+    const answer = shared(ANSWER);
+    return Boolean(this.asking && answer && answer.viewer === this.viewerId && answer.at === this.asking.at);
+  },
+
+  // In the viewer, from follow: the answer to this viewer's question, once.
   takeAnswer(cx) {
     const answer = shared(ANSWER);
     const asking = this.asking;
