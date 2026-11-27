@@ -10,7 +10,9 @@ import { v_flex, h_flex, Editor, EditorState, InputState, Input, Scrollbar, v_vi
 import { fileIcon as packIcon, followFileIcons } from "./file-icons.js";
 import { menuView, menuHeight, menuWidth, menuKey, keyFor, tidy } from "./menu.js"; // shared awsome-* menu (identical copies in each mod) // identical copy of awsome-icons' loader (mods cannot import across folders)
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
-import { gitLetter, gitColor, GIT_WORD, weightier, gitBucket } from "./git-status.js";
+import { gitColor, GIT_WORD } from "./git-status.js";
+import { emptyGit, parseStatus, parseNumstat } from "./gitread.js";
+import { collator, dirOf, baseOf, join, ancestors, relTo, formatSize, fullStamp, stamp, words, sortEntries, parsePosixStat } from "./util.js";
 import { trashPlan, MESSAGES, validateName } from "./fileops.js";
 import { editRow } from "./editrow.js";
 import { commitEdit } from "./editcommit.js";
@@ -106,75 +108,10 @@ const DEFAULTS = { follow: true, column: "date", open: "preview" };
 // watch would see it, and every refresh would start the next one.
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", htm: "html", sh: "bash", zsh: "bash" };
-// Natural order, case-insensitive ("file2" before "file10"); this runtime has no Intl.
-const collator = {
-  compare(a, b) {
-    const x = a.toLowerCase().match(/\d+|\D+/g) ?? [], y = b.toLowerCase().match(/\d+|\D+/g) ?? [];
-    for (let i = 0; i < Math.min(x.length, y.length); i++) {
-      if (x[i] === y[i]) continue;
-      const nx = /^\d/.test(x[i]), ny = /^\d/.test(y[i]);
-      if (nx && ny) return Number(x[i]) - Number(y[i]) || x[i].length - y[i].length;
-      return x[i] < y[i] ? -1 : 1;
-    }
-    return x.length - y.length || (a < b ? -1 : a > b ? 1 : 0);
-  },
-};
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // ── paths ──────────────────────────────────────────────────────────────────────────────
-const dirOf = (rel) => (rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
-const baseOf = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
-const join = (root, rel) => (rel ? (/[\\/]$/.test(root) ? root + rel : `${root}/${rel}`) : root);
 const platformOf = (tree) => (tree.on ? "linux" : window()?.platform);
-function ancestors(rel) {
-  const out = [];
-  for (let d = dirOf(rel); d; d = dirOf(d)) out.push(d);
-  return out;
-}
-function relTo(root, abs) {
-  if (!root || !abs) return null;
-  // On Windows the watcher reports paths with the verbatim prefix (\\?\D:\...), and a drive letter may differ in case.
-  const norm = (s) => s.replace(/\\/g, "/").replace(/^\/\/\?\//, "");
-  let a = norm(abs);
-  const r = norm(root).replace(/\/+$/, "");
-  if (/^[a-z]:(\/|$)/i.test(a) && /^[a-z]:(\/|$)/i.test(r) && a[0].toLowerCase() === r[0].toLowerCase()) a = r[0] + a.slice(1);
-  if (a === r) return "";
-  return a.startsWith(r + "/") ? a.slice(r.length + 1) : null;
-}
 
-// ── formatting ─────────────────────────────────────────────────────────────────────────
-function formatSize(bytes) {
-  if (bytes == null || bytes < 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["K", "M", "G", "T"];
-  let v = bytes / 1024, i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return `${v < 100 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
-}
-// "2026-11-26 14:03": the full time, for a tooltip when the row shows no date.
-function fullStamp(ms) {
-  const d = new Date(ms), p = (v) => String(v).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-function stamp(ms) {
-  if (!ms) return "";
-  const d = new Date(ms), now = new Date(), p = (v) => String(v).padStart(2, "0");
-  if (d.toDateString() === now.toDateString()) return `${p(d.getHours())}:${p(d.getMinutes())}`;
-  const month = MONTHS[d.getMonth()];
-  return d.getFullYear() === now.getFullYear() ? `${month} ${d.getDate()}` : `${month} ${d.getFullYear()}`;
-}
-function words(command) {
-  const out = [];
-  let word = null, quote = "";
-  for (const ch of command) {
-    if (quote) { if (ch === quote) quote = ""; else word = (word ?? "") + ch; }
-    else if (ch === '"' || ch === "'") { quote = ch; word ??= ""; }
-    else if (/\s/.test(ch)) { if (word !== null) out.push(word); word = null; }
-    else word = (word ?? "") + ch;
-  }
-  if (word !== null) out.push(word);
-  return out;
-}
 
 // ── the active setup's look ────────────────────────────────────────────────────────────
 // Corners and header height follow the shown layout's pane frame, so the tree sits in
@@ -238,16 +175,9 @@ async function listPosix(path, on) {
   const script = `cd "$1" 2>/dev/null || exit 3; set --; for p in * .[!.]* ..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; [ "$p" = .git ] && continue; set -- "$@" "$p"; [ $# -gt ${PER_FOLDER} ] && break; done; [ $# -eq 0 ] && exit 0; if stat -c %s . >/dev/null 2>&1; then stat -c '%F/%s/%Y/%n' -- "$@"; else stat -f '%HT/%z/%m/%N' -- "$@"; fi; exit 0`;
   const r = await exec("sh", ["-c", script, NAME, path], { on });
   if (r.code === 3) throw new Error("Cannot open this folder");
-  const list = [];
-  for (const line of r.stdout.split("\n")) {
-    const m = /^([^/]*)\/(\d+)\/(\d+)\/(.+)$/.exec(line);
-    if (!m) continue;
-    const kind = m[1].toLowerCase();
-    list.push({ name: m[4], dir: kind === "directory", link: kind.includes("link"), size: Number(m[2]), mtime: Number(m[3]) * 1000 });
-  }
+  const list = parsePosixStat(r.stdout);
   return { entries: sortEntries(list.slice(0, PER_FOLDER)), more: list.length > PER_FOLDER };
 }
-const sortEntries = (list) => list.sort((a, b) => Number(b.dir) - Number(a.dir) || collator.compare(a.name, b.name));
 
 async function buildIndex(root, on) {
   const atHome = root === home() || root === "/";
@@ -271,49 +201,6 @@ async function buildIndex(root, on) {
     if (inDirs) dirs.add(rel);
   }
   return { dirs, all };
-}
-
-// ── git ────────────────────────────────────────────────────────────────────────────────
-const emptyGit = () => ({ top: "", prefix: "", branch: null, status: new Map(), files: new Map(), ignored: new Set(), untracked: new Set(), diff: new Map(), counts: new Map() });
-
-function parseBranch(record) {
-  const body = record.replace(/^## /, "");
-  if (body.startsWith("HEAD (no branch)")) return { head: "detached", upstream: "", ahead: 0, behind: 0 };
-  return {
-    head: body.match(/^(?:No commits yet on |Initial commit on )?(.+?)(?:\.\.\.|\s|$)/)?.[1] ?? body,
-    upstream: body.match(/\.\.\.(\S+)/)?.[1] ?? "",
-    ahead: Number(body.match(/ahead (\d+)/)?.[1] ?? 0),
-    behind: Number(body.match(/behind (\d+)/)?.[1] ?? 0),
-  };
-}
-
-function parseStatus(stdout, git) {
-  const map = (p) => (p.startsWith(git.prefix) ? p.slice(git.prefix.length).replace(/\/$/, "") : null);
-  const up = (rel, fn) => { for (const d of [...ancestors(rel), ""]) fn(d); };
-  for (const rec of stdout.split("\0")) {
-    if (rec.startsWith("## ")) { git.branch = parseBranch(rec); continue; }
-    if (rec.length < 4) continue;
-    const xy = rec.slice(0, 2), raw = rec.slice(3), rel = map(raw);
-    if (!rel) continue;
-    if (xy === "!!") { if (git.ignored.size < 5000) git.ignored.add(rel); continue; }
-    const letter = gitLetter(xy);
-    if (!letter) continue;
-    const change = gitBucket(letter);
-    if (xy === "??" && raw.endsWith("/")) git.untracked.add(rel);
-    else git.files.set(rel, change);
-    up(rel, (d) => { const c = git.counts.get(d) ?? [0, 0, 0]; c[change]++; git.counts.set(d, c); });
-    git.status.set(rel, weightier(git.status.get(rel), letter));
-    up(rel, (d) => git.status.set(d, weightier(git.status.get(d), letter)));
-  }
-}
-
-function parseNumstat(stdout, git) {
-  for (const rec of stdout.split("\0")) {
-    const m = /^(-|\d+)\t(-|\d+)\t(.+)$/s.exec(rec);
-    if (!m || !m[3].startsWith(git.prefix)) continue;
-    const rel = m[3].slice(git.prefix.length), add = Number(m[1]) || 0, del = Number(m[2]) || 0;
-    for (const d of [rel, ...ancestors(rel), ""]) { const v = git.diff.get(d) ?? [0, 0]; git.diff.set(d, [v[0] + add, v[1] + del]); }
-  }
 }
 
 // ── opening files ──────────────────────────────────────────────────────────────────────

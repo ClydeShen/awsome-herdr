@@ -7,3 +7,14 @@ if ! "$py" "$root/scripts/ui-check.py"; then
   echo "pre-commit: ui-check failed; commit refused. Fix the problems above (or see docs/UI-LESSONS.md)." >&2
   exit 1
 fi
+# Names used but not defined (the split of a big file leaves them behind) and the Node tests.
+if command -v node >/dev/null 2>&1; then
+  if ! sh "$root/scripts/lint.sh"; then
+    echo "pre-commit: lint failed; commit refused (a name is used but not defined or imported)." >&2
+    exit 1
+  fi
+  if [ -d "$root/tests" ] && ! node --test "$root/tests/" >/dev/null 2>&1; then
+    echo "pre-commit: tests failed; run: node --test tests/" >&2
+    exit 1
+  fi
+fi

@@ -2,8 +2,8 @@
 // (docs/REQUIREMENTS.md §4.3c 6).
 import { exec, notify, setShared, window } from "herdr";
 import { removeEmptyPlan, renamePlan, MESSAGES } from "./fileops.js";
+import { dirOf } from "./util.js";
 
-const dirOf = (rel) => (rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
 const platformOf = (tree) => (tree.on ? "linux" : window()?.platform);
 
 async function run(tree, plan) {

@@ -1,0 +1,83 @@
+// Pure helpers of the Files tree: paths, formatting, sorting, parsing. No Herdr API, no I/O.
+// Kept apart from main.js so the Node tests can import it (tests/filetree). No imports here.
+// Natural order, case-insensitive ("file2" before "file10"); this runtime has no Intl.
+export const collator = {
+  compare(a, b) {
+    const x = a.toLowerCase().match(/\d+|\D+/g) ?? [], y = b.toLowerCase().match(/\d+|\D+/g) ?? [];
+    for (let i = 0; i < Math.min(x.length, y.length); i++) {
+      if (x[i] === y[i]) continue;
+      const nx = /^\d/.test(x[i]), ny = /^\d/.test(y[i]);
+      if (nx && ny) return Number(x[i]) - Number(y[i]) || x[i].length - y[i].length;
+      return x[i] < y[i] ? -1 : 1;
+    }
+    return x.length - y.length || (a < b ? -1 : a > b ? 1 : 0);
+  },
+};
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export const dirOf = (rel) => (rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
+export const baseOf = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
+export const join = (root, rel) => (rel ? (/[\\/]$/.test(root) ? root + rel : `${root}/${rel}`) : root);
+export function ancestors(rel) {
+  const out = [];
+  for (let d = dirOf(rel); d; d = dirOf(d)) out.push(d);
+  return out;
+}
+export function relTo(root, abs) {
+  if (!root || !abs) return null;
+  // On Windows the watcher reports paths with the verbatim prefix (\\?\D:\...), and a drive letter may differ in case.
+  const norm = (s) => s.replace(/\\/g, "/").replace(/^\/\/\?\//, "");
+  let a = norm(abs);
+  const r = norm(root).replace(/\/+$/, "");
+  if (/^[a-z]:(\/|$)/i.test(a) && /^[a-z]:(\/|$)/i.test(r) && a[0].toLowerCase() === r[0].toLowerCase()) a = r[0] + a.slice(1);
+  if (a === r) return "";
+  return a.startsWith(r + "/") ? a.slice(r.length + 1) : null;
+}
+
+export function formatSize(bytes) {
+  if (bytes == null || bytes < 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["K", "M", "G", "T"];
+  let v = bytes / 1024, i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v < 100 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+}
+// "2026-11-26 14:03": the full time, for a tooltip when the row shows no date.
+export function fullStamp(ms) {
+  const d = new Date(ms), p = (v) => String(v).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+export function stamp(ms) {
+  if (!ms) return "";
+  const d = new Date(ms), now = new Date(), p = (v) => String(v).padStart(2, "0");
+  if (d.toDateString() === now.toDateString()) return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  const month = MONTHS[d.getMonth()];
+  return d.getFullYear() === now.getFullYear() ? `${month} ${d.getDate()}` : `${month} ${d.getFullYear()}`;
+}
+export function words(command) {
+  const out = [];
+  let word = null, quote = "";
+  for (const ch of command) {
+    if (quote) { if (ch === quote) quote = ""; else word = (word ?? "") + ch; }
+    else if (ch === '"' || ch === "'") { quote = ch; word ??= ""; }
+    else if (/\s/.test(ch)) { if (word !== null) out.push(word); word = null; }
+    else word = (word ?? "") + ch;
+  }
+  if (word !== null) out.push(word);
+  return out;
+}
+
+export const sortEntries = (list) => list.sort((a, b) => Number(b.dir) - Number(a.dir) || collator.compare(a.name, b.name));
+
+// One stat line per entry: "<type>/<size>/<mtime in seconds>/<name>", GNU or BSD (see listPosix).
+// Lines that do not fit are skipped; the caller sorts and cuts the list.
+export function parsePosixStat(stdout) {
+  const list = [];
+  for (const line of stdout.split("\n")) {
+    const m = /^([^/]*)\/(\d+)\/(\d+)\/(.+)$/.exec(line);
+    if (!m) continue;
+    const kind = m[1].toLowerCase();
+    list.push({ name: m[4], dir: kind === "directory", link: kind.includes("link"), size: Number(m[2]), mtime: Number(m[3]) * 1000 });
+  }
+  return list;
+}

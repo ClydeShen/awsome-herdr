@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat } from "../../mods/awsome-filetree/util.js";
+
+const bs = String.fromCharCode(92);
+
+test("relTo maps absolute paths under the root to relative ones", () => {
+  assert.equal(relTo(`D:${bs}Repos${bs}x`, `${bs}${bs}?${bs}D:${bs}Repos${bs}x${bs}a${bs}b.txt`), "a/b.txt");
+  assert.equal(relTo("D:/Repos/x", "d:/Repos/x/a.txt"), "a.txt");
+  assert.equal(relTo("D:/Repos/x", `${bs}${bs}?${bs}D:${bs}Repos${bs}x`), "");
+  assert.equal(relTo("D:/Repos/x", `${bs}${bs}?${bs}D:${bs}Repos${bs}xy${bs}a`), null);
+  assert.equal(relTo("/home/u/p", "/home/u/p/src/a.js"), "src/a.js");
+  assert.equal(relTo("/home/u/p", "/home/u/q/a.js"), null);
+  assert.equal(relTo("", "x"), null);
+});
+
+test("dirOf and baseOf", () => {
+  assert.equal(dirOf("a/b/c.txt"), "a/b");
+  assert.equal(dirOf("c.txt"), "");
+  assert.equal(baseOf("a/b/c.txt"), "c.txt");
+  assert.equal(baseOf("a/b/"), "b");
+});
+
+test("join", () => {
+  assert.equal(join("/r", "a"), "/r/a");
+  assert.equal(join("/r/", "a"), "/r/a");
+  assert.equal(join("/r", ""), "/r");
+});
+
+test("ancestors lists the folders above a path, nearest first", () => {
+  assert.deepEqual(ancestors("a/b/c.txt"), ["a/b", "a"]);
+  assert.deepEqual(ancestors("x"), []);
+});
+
+test("formatSize", () => {
+  assert.equal(formatSize(null), "");
+  assert.equal(formatSize(0), "0 B");
+  assert.equal(formatSize(1023), "1023 B");
+  assert.equal(formatSize(1024), "1.0 K");
+  assert.equal(formatSize(1536), "1.5 K");
+  assert.equal(formatSize(1048576), "1.0 M");
+});
+
+test("words splits on spaces and keeps quoted runs together", () => {
+  assert.deepEqual(words(`a 'b c' "d e" f`), ["a", "b c", "d e", "f"]);
+});
+
+test("sortEntries puts folders first, then natural name order", () => {
+  const list = [
+    { name: "b.txt", dir: false },
+    { name: "a", dir: true },
+    { name: "a.txt", dir: false },
+    { name: "B", dir: true },
+  ];
+  assert.deepEqual(sortEntries(list).map((e) => e.name), ["a", "B", "a.txt", "b.txt"]);
+});
+
+test("parsePosixStat reads stat lines and skips the rest", () => {
+  const out = [
+    "regular file/12/1700000000/a b.txt",
+    "directory/4096/1700000100/src",
+    "symbolic link/3/1700000200/ln",
+    "garbage line",
+  ].join("\n");
+  const list = parsePosixStat(out);
+  assert.equal(list.length, 3);
+  assert.deepEqual(list[0], { name: "a b.txt", dir: false, link: false, size: 12, mtime: 1700000000000 });
+  assert.equal(list[1].dir, true);
+  assert.equal(list[1].name, "src");
+  assert.equal(list[2].link, true);
+  assert.equal(list[2].dir, false);
+  assert.equal(list[2].name, "ln");
+});

@@ -3,9 +3,8 @@
 
 import { exec, notify, setShared, window } from "herdr";
 import { validateName, createPlan, renamePlan } from "./fileops.js";
+import { baseOf, join } from "./util.js";
 
-const baseOf = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
-const join = (root, rel) => (rel ? (/[\\/]$/.test(root) ? root + rel : `${root}/${rel}`) : root);
 const platformOf = (tree) => (tree.on ? "linux" : window()?.platform);
 
 const firstLine = (r) => (r.stderr || r.stdout || "").split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 60);
