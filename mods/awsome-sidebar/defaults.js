@@ -3,7 +3,7 @@
 // `agent_name` is read by the agents view: "tab" names a row after its tab, "title" after
 // the terminal's live title.
 export const DEFAULT_SETTINGS = {
-  git: { retry_after: "15s" },
+  git: { retry_after: "60s" },
   pull_request_status: true,
   combined: true,
   agent_name: "tab",

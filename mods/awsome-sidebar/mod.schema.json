@@ -73,7 +73,7 @@
               ],
               "format": "duration",
               "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
-              "default": "15s"
+              "default": "60s"
             }
           },
           "title": "Git"

@@ -25,7 +25,14 @@ export class Lists {
     cx.notify();
   }
 
-  render() {
+  render(cx) {
+    this.spaces.follow(cx);
+    const el = this.draw(cx);
+    this.spaces.settle(cx);
+    return el;
+  }
+
+  draw(cx) {
     const t = theme();
     const collapsed = this.spaces.collapsed();
     const root = v_flex()
@@ -48,11 +55,11 @@ export class Lists {
             .child(this.spaces.header(t, collapsed))
             .child(this.spaces.body(t, collapsed)),
         )
-        .child(v_flex().flex_1().min_h(0).child(this.agents.render()));
+        .child(v_flex().flex_1().min_h(0).child(this.agents.render(cx)));
 
     const view = this.agents.readView();
     root.child(this.tabBar(t, view));
-    if (this.tab !== "spaces") return root.child(this.agents.render({ view, heading: false }));
+    if (this.tab !== "spaces") return root.child(this.agents.render(cx, { view, heading: false }));
 
     // Spaces, each with its tabs and agents beneath in tab order, so rows don't move as
     // their state changes; next-agent keys follow that order.

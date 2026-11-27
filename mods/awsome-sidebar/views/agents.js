@@ -18,6 +18,7 @@ import {
   layout,
 } from "herdr";
 import { findNode } from "./find-node.js";
+import { later } from "./later.js";
 import { loadSettings } from "../settings.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { TEXT, Icon, IconButton, GroupHeader, Menu, MenuLabel, MenuOption } from "./ui.js";
@@ -181,7 +182,10 @@ export class Agents {
     if (!Array.isArray(this.pendingPins)) this.pendingPins = [];
     this.migratingPins = new Set();
     this.nameBy = DEFAULT_SETTINGS.agent_name;
-    cx.timer.every(30000, (cx) => cx.notify());
+    // The "changed N min ago" labels: a redraw every 30 s, paused while the window is in the background.
+    cx.timer.every(30000, (cx) => {
+      if (window()?.active !== false) cx.notify();
+    });
     // The spaces view reports problems with the settings; this one only needs the name.
     cx.spawn(async (cx) => {
       const { settings } = await loadSettings("awsome-sidebar", DEFAULT_SETTINGS);
@@ -206,6 +210,24 @@ export class Agents {
     for (const [k, c] of Object.entries(this.changed))
       if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
     localStorage.setItem("changed", JSON.stringify(this.changed));
+  }
+
+  // Runs first in render. Compares what Herdr reports with what is kept, and queues the writes and
+  // the pin command with later(). Nothing is written or run here.
+  follow(cx) {
+    const changed = agents().some((a) => this.changed[a.address]?.s !== (a.status === "done" ? "idle" : a.status));
+    if (changed) later(this, cx, () => this.track(agents(), Date.now()), "trackPending");
+    if (this.pinsDue(terminals())) later(this, cx, () => this.migratePins(terminals()), "pinsPending");
+  }
+
+  // Whether migratePins would change something: a pending pin whose terminal is listed and is
+  // already pinned by the core (it is dropped), or not yet handed over.
+  pinsDue(all) {
+    const live = new Map(all.filter((t) => t.state === "live").map((t) => [t.address, t]));
+    return this.pendingPins.some((address) => {
+      const terminal = live.get(address);
+      return Boolean(terminal) && (Boolean(terminal.labels?.["herdr.pinned"]) || !this.migratingPins.has(address));
+    });
   }
 
   // Hands the pins this mod kept over to the core, which keeps them with the
@@ -353,7 +375,8 @@ export class Agents {
   }
 
   // opts, from the lists view: `view` already read, `heading: false` under its tabs.
-  render(opts = {}) {
+  render(cx, opts = {}) {
+    this.follow(cx);
     const t = theme();
     const view = opts.view ?? this.readView();
     setAgentOrder(view.list.map((a) => a.address));
@@ -392,8 +415,6 @@ export class Agents {
     const now = Date.now();
     const unordered = agents();
     this.listed = new Map(unordered.map((a) => [a.address, a.status]));
-    this.track(unordered, now);
-    this.migratePins(all);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
     const nested = new Set(unordered.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));

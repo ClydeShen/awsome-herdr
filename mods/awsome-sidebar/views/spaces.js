@@ -24,6 +24,7 @@ import { DEFAULT_SETTINGS } from "../defaults.js";
 import { findNode } from "./find-node.js";
 import { TEXT, Icon, IconButton, Badge, Rail, Menu, MenuLabel, MenuOption } from "./ui.js";
 import { groupMethods, RENAME } from "./groups.js";
+import { later } from "./later.js";
 
 // How the spaces list is ordered, picked from the menu beside New space and kept in shared
 // state like the agents' sort. Manual is Herdr's own order, the one dragging changes.
@@ -37,9 +38,16 @@ const spaceSortOf = () => SPACE_SORTS.find((s) => s.id === shared("spaces.sort")
 const USUAL_BRANCHES = new Set(["main", "master"]);
 const rowHeight = () => 28; // SidebarMenuButton sm (docs/REQUIREMENTS.md 4.2.6)
 
+// The timers pause while the window is in the background, as the official mods' Git polls do
+// (window()?.active; null during herdr-app check reads as in front). The first tick back catches up.
+const inFront = () => window()?.active !== false;
+
+// The state of a tab for Recent: done and idle count as one.
+const stateOf = (tab) => (tab.status === "done" ? "idle" : (tab.status ?? null));
+
 // Watches and terminal events handle most changes. Poll visible repositories
-// occasionally to catch edits and commits made outside Herdr.
-const GIT_FALLBACK_MS = 15000;
+// occasionally to catch edits and commits made outside Herdr (as the official spaces mod does).
+const GIT_FALLBACK_MS = 60000;
 // Places looked at together. All at once, a few hundred spaces run out of the
 // app's open files, or past a machine core's 16 running execs.
 const AT_ONCE = 6;
@@ -61,6 +69,8 @@ const AVATAR_COLORS = {
 // A space's look (Appearance, docs/REQUIREMENTS.md §4.2.2), kept by folder and machine in shared
 // state by awsome-menu's picker: { color: an AVATAR_COLORS name, icon: an awsome-icons/ui name }.
 const LOOKS = "awsome-sidebar.looks";
+// Which main space each space belongs to, for the agents block (see parentsOf).
+const PARENTS = "awsome-sidebar.space-parents";
 const lookKey = (w) => `${w.machine ?? ""}|${w.folder ?? ""}`;
 const lookOf = (w) => (shared(LOOKS) ?? {})[lookKey(w)] ?? {};
 // A colored space's row: its color at label.tint in design/tokens.json (8% dark, 4% light).
@@ -135,6 +145,8 @@ export class Spaces {
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
     this.frozen = null;
     this.ordering = null; // the last batch of space moves, and when it was made
+    this.moves = []; // the space.move commands render planned, run after the frame (settle)
+    this.revealAt = null; // the row to scroll to, found by render, scrolled after the frame (settle)
     this.machines = [];
     this.folded = new Set();
     try {
@@ -157,9 +169,11 @@ export class Spaces {
     // The colors the Appearance picker offers, from the one table that draws them.
     if (JSON.stringify(shared("awsome-sidebar.hues")) !== JSON.stringify(AVATAR_COLORS)) setShared("awsome-sidebar.hues", AVATAR_COLORS);
     this.refreshMachines(cx);
-    cx.timer.every(15000, (cx) => this.refreshMachines(cx));
-    // A Git read runs on another machine a process there: only when its answer
-    // could have changed (see `due`).
+    cx.timer.every(15000, (cx) => {
+      if (inFront()) this.refreshMachines(cx);
+    });
+    // Only what the official spaces mod runs here (see checkNew): a cheap gate, since Herdr does
+    // not report Git.
     cx.timer.every(250, (cx) => this.checkNew(cx));
   }
 
@@ -173,22 +187,53 @@ export class Spaces {
     });
   }
 
+  // The 250 ms tick: only the official steps (spaces/main.js checkNew). Git is read only while the
+  // window is in front; while it is not, nothing is kept up, and the first tick back runs one due
+  // pass that compares with what the last one saw, so it catches up in one go.
   checkNew(cx) {
     const now = Date.now();
     const sp = spaces();
-    this.updateColors(sp);
-    // Groups: a name to edit that the menu asked for, and a folded group that its space opens.
-    const wanted = shared(RENAME);
-    if (wanted) {
-      setShared(RENAME, null);
-      this.startRename(wanted, cx);
-    }
-    this.tickRename(cx);
-    this.unfoldShown();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
-    const ps = panes();
-    this.publishParents(sp, ps);
-    const places = sp.map((s) => {
+    if (inFront()) {
+      const ps = panes();
+      if (this.settings.pull_request_status) this.prObserver.refresh(this.placesOf(sp, ps), cx);
+      const due = this.due(now, sp, ps);
+      if (due.size) this.refreshGit(due, cx);
+    }
+    if (sp.some((s) => !this.shown.has(s.id))) cx.notify();
+  }
+
+  // Runs first in render. It compares what Herdr reports and the shared state with what is kept,
+  // and queues every write and command with later(). Nothing is written or run here.
+  follow(cx) {
+    const sp = spaces();
+    if (this.colorsNext(sp)) later(this, cx, () => this.updateColors(spaces()), "colorsPending");
+    // A rename the menu asked for (its setShared re-renders this copy).
+    if (shared(RENAME) && !this.renamePending) later(this, cx, (cx) => this.takeRename(cx), "renamePending");
+    // A folded group opens when its space is shown: once per change of the shown space.
+    const shown = sp.find((s) => s.active);
+    if (shown && shown.id !== this.unfolded && !this.unfoldPending)
+      later(this, cx, () => this.unfoldShown(), "unfoldPending");
+    const parents = this.parentsOf(sp, panes());
+    if (JSON.stringify(parents) !== JSON.stringify(shared(PARENTS) ?? null))
+      later(this, cx, () => setShared(PARENTS, this.parentsOf(spaces(), panes())), "parentsPending");
+    if (this.stampsDue(sp)) later(this, cx, () => this.track(spaces(), Date.now()), "stampPending");
+  }
+
+  // Runs last in render, for what the build itself found: the moves that nest worktrees, and the
+  // row to reveal. Each is queued once and run after the frame.
+  settle(cx) {
+    if (this.moves.length && !this.movePending) later(this, cx, () => this.runMoves(), "movePending");
+    if (this.revealAt !== null) {
+      const at = this.revealAt;
+      this.revealAt = null;
+      later(this, cx, () => this.listScroll.scroll_to_item(at));
+    }
+  }
+
+  // The places the PR observer looks at (only asked for when pull-request status is on).
+  placesOf(sp, ps) {
+    return sp.map((s) => {
       const tabs = new Set((s.tabs ?? []).map((tab) => tab.id));
       const folder = spaceFolder(s, ps);
       return {
@@ -199,10 +244,21 @@ export class Spaces {
           this.git[prPlaceKey(s.machine, folder)]?.branch,
       };
     });
-    if (this.settings.pull_request_status) this.prObserver.refresh(places, cx);
-    const due = this.due(now, sp, ps);
-    if (due.size) this.refreshGit(due, cx);
-    if (sp.some((s) => !this.shown.has(s.id))) cx.notify();
+  }
+
+  // A rename the menu asked for: taken once, then its field opens (groups.js startRename).
+  takeRename(cx) {
+    const wanted = shared(RENAME);
+    if (!wanted) return;
+    setShared(RENAME, null);
+    this.startRename(wanted, cx);
+  }
+
+  // Runs the space.move commands render planned (see nest).
+  runMoves() {
+    const moves = this.moves;
+    this.moves = [];
+    for (const m of moves) run("space.move", { id: m.id, index: m.index });
   }
 
   // Places whose git could have changed: new ones (a new space, a cd), where a
@@ -280,7 +336,6 @@ export class Spaces {
   }
 
   addFallbacks(due, now, used) {
-    if (!window().active) return;
     const every = duration(this.settings.git.retry_after, GIT_FALLBACK_MS);
     for (const key of used) {
       const watched = this.git[key] || this.unsure.has(key);
@@ -394,7 +449,8 @@ export class Spaces {
 
   // Tells the agents block, a separate copy, which main space each space belongs
   // to: the repository's open main checkout, else the repository's folder name.
-  publishParents(sp, ps) {
+  // follow() publishes it when it differs from the shared copy.
+  parentsOf(sp, ps) {
     const known = sp.map((w) => ({ w, g: this.git[checkoutKey(w, ps)] })).filter((r) => r.g);
     const parents = {};
     for (const { w, g } of known) {
@@ -405,10 +461,7 @@ export class Spaces {
         .pop();
       parents[w.id] = { key: g.repo, label: main?.w.name || folder };
     }
-    const text = JSON.stringify(parents);
-    if (text === this.parentsText) return;
-    this.parentsText = text;
-    setShared("awsome-sidebar.space-parents", parents);
+    return parents;
   }
 
   menu(w) {
@@ -485,41 +538,48 @@ export class Spaces {
     // and the list agree and the number keys pick the space the row shows.
     const gathered = this.gatherGroups(out);
     this.nest(sp, gathered);
-    this.track(sp, Date.now());
     return this.sorted(gathered.filter((r) => this.shown.has(r.w.id)));
   }
 
   // Move Herdr's spaces so each worktree sits under its main checkout, as
-  // Herdr's own sidebar does. The batch is simulated, so later indexes include
-  // the earlier moves. A write that lost a race is tried again once the
-  // machines answer.
+  // Herdr's own sidebar does. The batch is planned here and run after the frame
+  // (settle, runMoves): render never runs a command. A write that lost a race is
+  // tried again once the machines answer.
   nest(sp, out) {
     const order = sp.map((w) => w.id);
     const target = out.map((r) => r.w.id);
     const key = JSON.stringify([order, target, machines()]);
     if (order.every((id, i) => id === target[i])) {
       this.ordering = null;
+      this.moves = [];
       return;
     }
     if (this.ordering?.key === key && !this.orderingDue(Date.now())) return;
-    this.ordering = { key, at: Date.now(), machines: [] };
-    const moved = this.applyOrder(order, target);
-    this.ordering.machines = [...new Set(moved.map((id) => sp.find((s) => s.id === id)?.machine ?? null))];
+    this.moves = this.planOrder(order, target);
+    this.ordering = {
+      key,
+      at: Date.now(),
+      machines: [...new Set(this.moves.map((m) => sp.find((s) => s.id === m.id)?.machine ?? null))],
+    };
   }
 
-  // Moves Herdr's spaces from `order` to `target`, one `space.move` each, simulated so every later
-  // index counts the earlier moves. Returns the ids that were moved.
-  applyOrder(order, target) {
+  // The space.move commands that turn `order` into `target`, simulated so every later index counts
+  // the earlier moves.
+  planOrder(order, target) {
     const now = [...order];
-    const moved = [];
+    const moves = [];
     for (let i = 0; i < target.length; i++) {
       const from = now.indexOf(target[i]);
       if (from === i || from === -1) continue;
-      run("space.move", { id: target[i], index: i + 1 });
-      moved.push(target[i]);
+      moves.push({ id: target[i], index: i + 1 });
       now.splice(i, 0, now.splice(from, 1)[0]);
     }
-    return moved;
+    return moves;
+  }
+
+  // Runs the moves now. Only for an event (a drop in groups.js), never from render.
+  applyOrder(order, target) {
+    for (const m of this.planOrder(order, target)) run("space.move", { id: m.id, index: m.index });
   }
 
   // The last batch is tried again when the machines that hold the spaces can
@@ -535,17 +595,27 @@ export class Spaces {
     );
   }
 
+  // Whether track would stamp something: a tab not seen before, or whose state changed.
+  stampsDue(sp) {
+    return sp.some((w) =>
+      (w.tabs ?? []).some((tab) => {
+        const was = this.changed[tab.id];
+        return !(was && was.s === stateOf(tab));
+      }),
+    );
+  }
+
   // Stamps tabs whose state changed. Done and idle count as one: looking at a space whose
   // agent finished turns done into idle, and looking isn't anything happening in it. A tab
   // seen for the first time starts at Herdr's own stamp (0 when nothing has changed since
-  // Herdr started).
+  // Herdr started). Run from follow() through later(), never from render.
   track(sp, now) {
     let dirty = false;
     const listed = new Set();
     for (const w of sp)
       for (const tab of w.tabs ?? []) {
         listed.add(tab.id);
-        const s = tab.status === "done" ? "idle" : (tab.status ?? null);
+        const s = stateOf(tab);
         const was = this.changed[tab.id];
         if (was && was.s === s) continue;
         const at = was ? now : Math.max(0, tab.changed_at ?? 0, tab.working_since ?? 0);
@@ -955,14 +1025,14 @@ export class Spaces {
   // Keep ordinary clicks available to the enclosing space row. Modified link
   // presses must stop both mouse events: the row selects on mouse-up, not click.
   isPRLinkClick(event) {
-    return window().platform === "macos"
+    return window()?.platform === "macos"
       ? Boolean(event.modifiers?.platform)
       : Boolean(event.modifiers?.control || event.modifiers?.platform);
   }
 
   prNumber(w, pr, status) {
     const url = pr.url || `https://github.com/${pr.repository}/pull/${pr.number}`;
-    const shortcut = window().platform === "macos" ? "Cmd" : "Ctrl";
+    const shortcut = window()?.platform === "macos" ? "Cmd" : "Ctrl";
     return div()
       .id(`space-pr-link-${w.id}-${pr.repository}-${pr.number}`)
       .text_size(TEXT.caption)
@@ -1136,22 +1206,25 @@ export class Spaces {
       .when(!badge, (el) => el.child(div().text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
-  // Share avatar colors with Herdr's own space menus. Do this during data
-  // synchronization, never render: setShared itself schedules a redraw.
-  updateColors(sp) {
+  // The avatar colors every space should have, for Herdr's own space menus: kept ones stay, a new
+  // one takes the least used. Null when the shared map already has them.
+  colorsNext(sp) {
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
+    const current = shared("space.colors") ?? {};
     const ids = new Set(sp.map((p) => p.id));
-    const kept = Object.fromEntries(
-      Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)),
-    );
-    let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
+    const kept = Object.fromEntries(Object.entries(current).filter(([id]) => ids.has(id)));
     for (const p of sp) {
       if (kept[p.id] || p.name === "~") continue;
       const uses = (c) => Object.values(kept).filter((v) => v === c).length;
       kept[p.id] = palette.reduce((best, c) => (uses(c) < uses(best) ? c : best));
-      changed = true;
     }
-    if (changed) setShared("space.colors", kept);
+    return JSON.stringify(kept) === JSON.stringify(current) ? null : kept;
+  }
+
+  // Run from follow() through later(): setShared itself schedules a redraw, so it is never in render.
+  updateColors(sp) {
+    const next = this.colorsNext(sp);
+    if (next) setShared("space.colors", next);
   }
 
   // A color name from Appearance as its hex, and a hex as the tint behind a row or block.
@@ -1167,10 +1240,11 @@ export class Spaces {
     return (this.width ?? findNode(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
   }
 
-  render() {
+  render(cx) {
+    this.follow(cx);
     const t = theme();
     const collapsed = this.collapsed();
-    return v_flex()
+    const root = v_flex()
       .id("awsome-sidebar-root")
       .size_full()
       .min_h(0)
@@ -1179,6 +1253,8 @@ export class Spaces {
       .on_size_change((size, cx) => this.resized(size, cx))
       .child(this.header(t, collapsed))
       .child(this.body(t, collapsed));
+    this.settle(cx);
+    return root;
   }
 
   resized(size, cx) {
@@ -1309,7 +1385,7 @@ export class Spaces {
     const at = rows.indexOf(this.shownGroup);
     if (at === -1) return;
     this.revealing = false;
-    this.listScroll.scroll_to_item(at);
+    this.revealAt = at; // scrolled after the frame (settle)
   }
 }
 

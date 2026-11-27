@@ -241,9 +241,11 @@ export const groupMethods = {
     input.on("submit", (_e, cx2) => this.finishRename(true, cx2));
     input.on("blur", (_e, cx2) => this.renaming?.armed && this.finishRename(true, cx2));
     cx.notify();
+    // One shot, armed only now: the field is drawn well within this.
+    cx.timer.after(250, (cx) => this.tickRename(cx));
   },
 
-  // Once the field is on screen: focus it and select its text.
+  // Once the field is on screen: focus it and select its text. Runs once per rename (armed).
   tickRename(cx) {
     const r = this.renaming;
     if (!r || r.armed) return;
