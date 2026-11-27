@@ -14,7 +14,8 @@
 
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, keys as boundKeys } from "herdr";
+import { theme } from "herdr";
+import { keyFor } from "./key-caption.js";
 
 // Spacing after shadcn/ui's ContextMenu (new-york-v4): content p-1, rounded-md, border,
 // shadow-md; item px-2 py-1.5 gap-2 rounded-sm, 16px muted icons; separator -mx-1 my-1.
@@ -70,14 +71,7 @@ export function tidy(entries) {
   return out;
 }
 
-// The key bound to an action, as people read it ("Ctrl+Alt+Enter", "⌘⇧G" on macOS).
-export function keyFor(action, mac) {
-  const hit = (boundKeys() ?? []).find((k) => k.action === action);
-  if (!hit) return null;
-  const words = { ctrl: mac ? "⌃" : "Ctrl", alt: mac ? "⌥" : "Alt", shift: mac ? "⇧" : "Shift", cmd: "⌘", super: "Super", enter: "Enter", backspace: "Backspace", delete: "Delete", escape: "Esc", tab: "Tab", space: "Space" };
-  const parts = hit.keys.split("-").map((p) => words[p] ?? (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)));
-  return mac ? parts.join("") : parts.join("+");
-}
+export { keyFor };
 
 // ↑/↓ move between enabled items, Enter runs, Esc closes. Returns the new cursor, or
 // null when the key isn't a menu key.

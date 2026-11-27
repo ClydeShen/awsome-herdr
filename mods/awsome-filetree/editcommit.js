@@ -1,11 +1,10 @@
 // Commits the inline name edit of the Files tree: creates the file or folder, or renames the item
 // (docs/REQUIREMENTS.md §4.3c 3, 4). Every command comes from fileops.js.
 
-import { exec, notify, setShared, window } from "herdr";
+import { exec, notify, setShared } from "herdr";
 import { validateName, createPlan, renamePlan } from "./fileops.js";
 import { baseOf, join } from "./util.js";
-
-const platformOf = (tree) => (tree.on ? "linux" : window()?.platform);
+import { platformOf } from "./platform.js";
 
 const firstLine = (r) => (r.stderr || r.stdout || "").split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 60);
 

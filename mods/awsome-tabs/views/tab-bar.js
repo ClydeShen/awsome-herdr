@@ -2,7 +2,7 @@
 import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
-import { keyFor } from "../menu.js"; // shared awsome-* menu helpers (identical copies in each mod)
+import { keyFor } from "../key-caption.js"; // shared key captions (identical copies in each mod)
 import { find } from "../actions/engine.js";
 import { TEXT, Icon, IconButton, DropLine } from "./ui.js";
 

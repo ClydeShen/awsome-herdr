@@ -1,6 +1,6 @@
-import { appHome, exec, readTextFile, writeTextFile, window } from "herdr";
+import { mkdir } from "fs/promises";
+import { appHome, readTextFile, writeTextFile } from "herdr";
 import { changedValues, equal, fieldsOf, editManifest, rebind } from "../model.js";
-import { pickMkdir } from "../shell.js";
 
 export const changesMethods = {
   // Writes the copy of this mod's changed values, when it differs.
@@ -9,10 +9,7 @@ export const changesMethods = {
     if (mod.kept && equal(mod.kept, next)) return;
     const text = `${JSON.stringify(next, null, 2)}\n`;
     try {
-      if (mod.keptRaw === null) {
-        const { program, args } = pickMkdir(this.keptFolder(), window()?.platform);
-        await exec(program, args, { timeout: 10000 });
-      }
+      if (mod.keptRaw === null) await mkdir(this.keptFolder(), { recursive: true });
       await writeTextFile(mod.keptPath, text, mod.keptRaw);
       mod.kept = next;
       mod.keptRaw = text;
@@ -66,10 +63,7 @@ export const changesMethods = {
       await writeTextFile(path, `${JSON.stringify(next.keys, null, 2)}\n`, raw);
       const kept = `${JSON.stringify(next.displaced, null, 2)}\n`;
       if (kept !== (keptRaw ?? "{}\n")) {
-        if (keptRaw === null) {
-          const { program, args } = pickMkdir(this.keptFolder(), window()?.platform);
-          await exec(program, args, { timeout: 10000 });
-        }
+        if (keptRaw === null) await mkdir(this.keptFolder(), { recursive: true });
         await writeTextFile(keptPath, kept, keptRaw);
       }
       delete this.notes[note];

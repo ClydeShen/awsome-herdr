@@ -1,10 +1,9 @@
 // Undo for the Files tree: the last created item (only while it is still empty) or the last rename
 // (docs/REQUIREMENTS.md §4.3c 6).
-import { exec, notify, setShared, window } from "herdr";
+import { exec, notify, setShared } from "herdr";
 import { removeEmptyPlan, renamePlan, MESSAGES } from "./fileops.js";
 import { dirOf } from "./util.js";
-
-const platformOf = (tree) => (tree.on ? "linux" : window()?.platform);
+import { platformOf } from "./platform.js";
 
 async function run(tree, plan) {
   try { return await exec(plan.program, plan.args, { on: tree.on, timeout: 20000 }); }

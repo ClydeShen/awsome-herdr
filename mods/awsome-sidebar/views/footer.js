@@ -4,7 +4,7 @@
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, run, updates, readTextFile, appHome, window, checking } from "herdr";
-import { keyFor } from "../menu.js"; // shared awsome-* menu helpers (identical copies in each mod)
+import { keyFor } from "../key-caption.js"; // shared key captions (identical copies in each mod)
 
 // A button's tooltip, with its key when one is bound (docs/REQUIREMENTS.md 2.5).
 const withKey = (label, action) => {

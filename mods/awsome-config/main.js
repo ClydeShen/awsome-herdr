@@ -2,10 +2,11 @@
 // Herdr's own Settings. Values stay in each mod's mod.json `settings` block,
 // where the mod (and any helper beside it) already reads them, and Herdr
 // reloads a mod when that file is saved. A copy of what the person changed is
-// kept in ~/.config/herdr-mods/awsome-config/, outside every mod, so values an
+// kept in data/awsome-config/ under the app home, outside every mod, so values an
 // update wiped can be put back.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState } from "gpui-base";
+import { mkdir, readdir } from "fs/promises";
 import { appHome, home, exec, readTextFile, writeTextFile, theme, props, closeOverlay, run, window, layout, nextCommand, watchFolder, checking } from "herdr";
 import { fieldsOf, lostValues, installedRows, shippedMods, modTitle } from "./model.js";
 import { pickListMods } from "./shell.js";
@@ -18,6 +19,9 @@ import { settingsMethods } from "./views/settings.js";
 import { installedMethods } from "./views/installed.js";
 
 const POLL_MS = 3000;
+
+// The move of the kept copies from their old folder: started at most once per Herdr start.
+let migration = null;
 
 class AwsomeConfig extends View {
   init(_props, cx) {
@@ -94,8 +98,30 @@ class AwsomeConfig extends View {
     });
   }
 
+  // The copies live under the app home: a mod writes only there.
   keptFolder() {
-    return `${home()}/.config/herdr-mods/awsome-config`;
+    return `${appHome()}/data/awsome-config`;
+  }
+
+  // Copies the kept folder of earlier versions (~/.config/herdr-mods/awsome-config) into keptFolder(),
+  // once, and only while keptFolder() has no copies yet. The old folder is read and never changed.
+  migrateKept() {
+    if (!migration) migration = this.copyOldKept();
+    return migration;
+  }
+
+  async copyOldKept() {
+    const dir = this.keptFolder();
+    const old = `${home()}/.config/herdr-mods/awsome-config`;
+    const jsonIn = async (folder) => (await readdir(folder).catch(() => [])).filter((n) => n.endsWith(".json"));
+    if ((await jsonIn(dir)).length) return;
+    const names = await jsonIn(old);
+    if (!names.length) return;
+    await mkdir(dir, { recursive: true });
+    for (const name of names) {
+      const text = await readTextFile(`${old}/${name}`);
+      if (text !== null) await writeTextFile(`${dir}/${name}`, text, null);
+    }
   }
 
   // Every installed mod with settings: described by its mod.schema.json, or set in its mod.json. Returns whether anything changed.
@@ -107,6 +133,7 @@ class AwsomeConfig extends View {
     }
     this.loading = true;
     try {
+      if (!checking()) await this.migrateKept().catch(() => {});
       let changed = false;
       do {
         this.loadAgain = false;

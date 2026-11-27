@@ -15,11 +15,12 @@ import { emptyGit } from "./gitread.js";
 import { collator, dirOf, baseOf, join, ancestors, relTo, formatSize, fullStamp, stamp, words, gitDecorOn } from "./util.js";
 import { entryMethods } from "./entries.js";
 import { dataMethods } from "./data.js";
-import { PER_FOLDER, windows, psQuote, buildIndex } from "./listing.js";
-import { trashPlan, MESSAGES, validateName } from "./fileops.js";
+import { PER_FOLDER, windows, buildIndex } from "./listing.js";
+import { trashPlan, MESSAGES, validateName, psQuote } from "./fileops.js";
 import { editRow } from "./editrow.js";
 import { commitEdit } from "./editcommit.js";
 import { undoLast } from "./editundo.js";
+import { platformOf } from "./platform.js";
 import { loadSettings } from "./settings.js"; // identical copy of awsome-viewer's settings reader
 import { spaces, panes, agents, focused, exec, readTextFile, writeTextFile, theme, settings, window, layout, appHome, props, run, notify, openOverlay, closeOverlay, shared, setShared, nextCommand, checking } from "herdr";
 
@@ -108,10 +109,6 @@ function summaryFit(parts, totalTexts, avail) {
 const FIND_LIMIT = 200;
 const DEFAULTS = { follow: true, column: "date", open: "preview" };
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", htm: "html", sh: "bash", zsh: "bash" };
-
-// ── paths ──────────────────────────────────────────────────────────────────────────────
-const platformOf = (tree) => (tree.on ? "linux" : window()?.platform);
-
 
 // ── the active setup's look ────────────────────────────────────────────────────────────
 // Corners and header height follow the shown layout's pane frame, so the tree sits in

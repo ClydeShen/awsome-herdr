@@ -1,6 +1,6 @@
-// Platform seam for the two shell-outs in this mod: the installed-mod listing
-// and the kept-folder mkdir. macOS/POSIX branches are byte-for-byte identical
-// to the original calls; Windows uses powershell.exe with the PS 5.1
+// Platform seam for the one shell-out in this mod: the installed-mod listing.
+// macOS/POSIX branches are byte-for-byte identical to the original calls;
+// Windows uses powershell.exe with the PS 5.1
 // `& { ... } '<arg>'` scriptblock wrapper (required on 5.1, where bare trailing
 // -Command args are appended to the command text). PS listing output is one
 // directory name per LF line (no trailing slash — the JS-side `/` strip is a
@@ -22,19 +22,4 @@ export function pickListMods(modsDir, platform) {
     };
   }
   return { program: "/bin/sh", args: ["-c", 'cd "$1" && ls -d */ 2>/dev/null', "sh", modsDir] };
-}
-
-export function pickMkdir(dir, platform) {
-  if (platform === "windows") {
-    return {
-      program: "powershell.exe",
-      args: [
-        "-NoProfile",
-        "-NoLogo",
-        "-Command",
-        `& { New-Item -ItemType Directory -Force -Path $args[0] -ErrorAction SilentlyContinue | Out-Null } ${psQuote(dir)}`,
-      ],
-    };
-  }
-  return { program: "mkdir", args: ["-p", dir] };
 }

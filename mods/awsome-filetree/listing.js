@@ -2,6 +2,7 @@
 // index that search walks. Reads only; the parsing is in util.js.
 import { exec, home, window } from "herdr";
 import { parsePosixStat, sortEntries } from "./util.js";
+import { psQuote } from "./fileops.js";
 
 const NAME = "awsome-filetree";
 
@@ -10,7 +11,6 @@ const PRUNE = [".git", "node_modules", "target", ".venv", "__pycache__", "dist",
 const HOME_PRUNE = ["Library", "AppData", ".Trash"];
 
 export const windows = (on) => !on && window()?.platform === "windows";
-export const psQuote = (s) => "'" + s.replace(/['\u2018-\u201B]/g, (c) => c + c) + "'";
 
 // Windows lists with `sh` when it is there (Git for Windows brings it; about 30 ms a call) and with
 // PowerShell otherwise (about 200 ms: a PowerShell process takes that long to start).

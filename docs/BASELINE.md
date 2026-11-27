@@ -102,7 +102,7 @@
   - 图标包的表从模块级改为每个副本各一份（四份共享拷贝一起改）。
   - tabs：快捷键设置 `keys.space_menu` 以前读不进来，修好；命令循环出错不再整个停掉。sidebar 若干小规则（R1.6、R9.2、R5.10）。
   - 验证：9 个 mod 全部 `check passed`，live 无报错；菜单真实打开布局正常；设置对话框打开、内容完整、关掉无残留；整体截图正常。
-- [ ] D4 待你决定：awsome-config 的备份放在 Herdr 的 app home 之外（`~/.config/herdr-mods/awsome-config`）。要搬进 `data/awsome-config/` 需要迁移已有文件。
+- [x] D4 已做：awsome-config 的备份现在放在 `data/awsome-config/`（app home 之内）。旧文件夹 `~/.config/herdr-mods/awsome-config` 在 Herdr 每次启动时最多复制一次到新位置，之后不改动、不删除（你可以自己删）。
 - [x] P4-19 拆超大文件（行为不变，逐行搬运，方法名无重复，lint、测试、ui-check、`herdr-app check` 全过，live 同步无报错）：
   - changes `views/sidebar.js` 1241 行 → 8 个文件（最大 292 行）
   - sidebar `views/spaces.js` 1316 行 → 8 个文件（最大 257 行）
