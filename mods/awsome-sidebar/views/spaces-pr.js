@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, window } from "herdr";
 import { prPlaceKey, prAppearance } from "../git/pr-status.js";
-import { spaceFolder } from "../git/checkouts.js";
+import { checkoutFacts } from "../git/checkouts.js";
 import { TEXT, Icon, Badge } from "./ui.js";
 
 const USUAL_BRANCHES = new Set(["main", "master"]);
@@ -32,8 +32,8 @@ export const prMethods = {
   },
 
   // At the right: the checkout's pull request, and ahead/behind on the selected space.
-  gitTail(g, active, t, w) {
-    const pr = w ? this.prBadge(w, t) : null;
+  gitTail(g, active, t, w, facts) {
+    const pr = w ? this.prBadge(w, t, false, facts) : null;
     return h_flex()
       .flex_none()
       .gap(4)
@@ -47,19 +47,16 @@ export const prMethods = {
 
   // The branch and PR must describe the same checkout: the space's first
   // terminal, matching Herdr's space naming and worktree grouping semantics.
-  checkoutStatus(w) {
-    const ps = panes();
-    const folder = spaceFolder(w, ps);
-    const tabs = new Set((w.tabs ?? []).map((tab) => tab.id));
-    const branch =
-      ps.find((pane) => tabs.has(pane.tab) && pane.cwd === folder)?.branch ??
-      this.git[prPlaceKey(w.machine, folder)]?.branch;
+  // `facts` is a render pass's checkoutFacts; a caller outside render reads its own.
+  checkoutStatus(w, facts = checkoutFacts([w], panes())) {
+    const { folder, branch: own } = facts.get(w.id);
+    const branch = own ?? this.git[prPlaceKey(w.machine, folder)]?.branch;
     const status = this.prObserver.entries.get(prPlaceKey(w.machine, folder));
     return status?.branch === branch ? status : null;
   },
 
-  checkoutPRs(w) {
-    return this.checkoutStatus(w)?.prs ?? [];
+  checkoutPRs(w, facts) {
+    return this.checkoutStatus(w, facts)?.prs ?? [];
   },
 
   // Keep ordinary clicks available to the enclosing space row. Modified link
@@ -97,8 +94,8 @@ export const prMethods = {
       .child(status.ready ? `#${pr.number} ✓` : `#${pr.number}`);
   },
 
-  prBadge(w, t, compact = false) {
-    const prs = this.checkoutPRs(w);
+  prBadge(w, t, compact = false, facts) {
+    const prs = this.checkoutPRs(w, facts);
     if (!prs.length) return null;
     const badge = h_flex().gap(5).flex_none().items_center();
     // Keep the sidebar width bounded when a branch targets several base repos.
@@ -132,8 +129,8 @@ export const prMethods = {
   },
 
   // Under the row only when the PR lookup failed; the PR itself sits at the row's right.
-  prLine(w, t, tree) {
-    const status = this.checkoutStatus(w);
+  prLine(w, t, tree, facts) {
+    const status = this.checkoutStatus(w, facts);
     return h_flex()
       .id(`space-pr-line-${w.id}`)
       .h(20)

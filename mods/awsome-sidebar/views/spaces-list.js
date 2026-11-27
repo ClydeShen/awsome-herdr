@@ -126,9 +126,9 @@ export const listMethods = {
       .child(this.headerButtons(collapsed));
   },
 
-  body(t, collapsed) {
-    const rows = [...(this.above?.() ?? []), ...this.grouped(t, collapsed)];
-    this.revealShown(rows);
+  body(t, collapsed, snap = this.snapshot()) {
+    const rows = [...(this.above?.() ?? []), ...this.grouped(t, collapsed, snap)];
+    this.revealShown(rows, snap.sp);
     return v_flex()
       .id("spaces-list")
       .flex_1()
@@ -168,8 +168,8 @@ export const listMethods = {
   // the space's row at the top and one below with its last row at the bottom; a group already
   // on screen stays put. A change from a press in the list doesn't scroll. A space that isn't
   // listed, as in a folded machine, waits until it is.
-  revealShown(rows) {
-    const shown = spaces().find((s) => s.active)?.id ?? null;
+  revealShown(rows, sp) {
+    const shown = sp.find((s) => s.active)?.id ?? null;
     if (shown !== this.lastShown) {
       this.lastShown = shown;
       this.revealing = shown !== null && Date.now() - this.clickedAt > CLICK_MS;

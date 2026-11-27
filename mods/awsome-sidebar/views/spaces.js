@@ -3,7 +3,7 @@
 import { v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, theme, shared, setShared, window, layout, checking } from "herdr";
 import { PRStatusObserver, prPlaceKey } from "../git/pr-status.js";
-import { spaceFolder } from "../git/checkouts.js";
+import { checkoutFacts } from "../git/checkouts.js";
 import { loadSettings } from "../settings.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { findNode } from "./find-node.js";
@@ -137,27 +137,37 @@ export class Spaces {
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
     if (inFront()) {
-      const ps = panes();
-      if (this.settings.pull_request_status) this.prObserver.refresh(this.placesOf(sp, ps), cx);
-      const due = this.due(now, sp, ps);
+      const snap = this.snapshot(sp);
+      if (this.settings.pull_request_status) this.prObserver.refresh(this.placesOf(snap), cx);
+      const due = this.due(now, snap);
       if (due.size) this.refreshGit(due, cx);
     }
     if (sp.some((s) => !this.shown.has(s.id))) cx.notify();
   }
 
+  // One pass's reads: the spaces, one panes() copy, and each space's checkout facts (checkoutFacts).
+  // render takes one and passes it down; a caller outside render takes none and gets a fresh one.
+  snapshot(sp = spaces()) {
+    const ps = panes();
+    return { sp, ps, facts: checkoutFacts(sp, ps) };
+  }
+
   // Runs first in render. It compares what Herdr reports and the shared state with what is kept,
   // and queues every write and command with later(). Nothing is written or run here.
-  follow(cx) {
-    const sp = spaces();
+  follow(cx, snap = this.snapshot()) {
+    const { sp, facts } = snap;
     if (this.colorsNext(sp)) later(this, cx, () => this.updateColors(spaces()), "colorsPending");
     this.queueRequests(cx);
     // A folded group opens when its space is shown: once per change of the shown space.
     const shown = sp.find((s) => s.active);
     if (shown && shown.id !== this.unfolded && !this.unfoldPending)
       later(this, cx, () => this.unfoldShown(), "unfoldPending");
-    const parents = this.parentsOf(sp, panes());
+    const parents = this.parentsOf(sp, facts);
     if (JSON.stringify(parents) !== JSON.stringify(shared(PARENTS) ?? null))
-      later(this, cx, () => setShared(PARENTS, this.parentsOf(spaces(), panes())), "parentsPending");
+      later(this, cx, () => {
+        const fresh = this.snapshot();
+        setShared(PARENTS, this.parentsOf(fresh.sp, fresh.facts));
+      }, "parentsPending");
     if (this.stampsDue(sp)) later(this, cx, () => this.track(spaces(), Date.now()), "stampPending");
   }
 
@@ -173,16 +183,13 @@ export class Spaces {
   }
 
   // The places the PR observer looks at (only asked for when pull-request status is on).
-  placesOf(sp, ps) {
+  placesOf({ sp, facts }) {
     return sp.map((s) => {
-      const tabs = new Set((s.tabs ?? []).map((tab) => tab.id));
-      const folder = spaceFolder(s, ps);
+      const { folder, branch } = facts.get(s.id);
       return {
         folder,
         machine: s.machine,
-        branch:
-          ps.find((p) => tabs.has(p.tab) && p.cwd === folder)?.branch ??
-          this.git[prPlaceKey(s.machine, folder)]?.branch,
+        branch: branch ?? this.git[prPlaceKey(s.machine, folder)]?.branch,
       };
     });
   }
@@ -199,7 +206,8 @@ export class Spaces {
   }
 
   render(cx) {
-    this.follow(cx);
+    const snap = this.snapshot();
+    this.follow(cx, snap);
     const t = theme();
     const collapsed = this.collapsed();
     const root = v_flex()
@@ -210,7 +218,7 @@ export class Spaces {
       .text_size(TEXT.body)
       .on_size_change((size, cx) => this.resized(size, cx))
       .child(this.header(t, collapsed))
-      .child(this.body(t, collapsed));
+      .child(this.body(t, collapsed, snap));
     this.settle(cx);
     return root;
   }

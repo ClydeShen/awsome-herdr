@@ -3,6 +3,7 @@
 import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, window } from "herdr";
 import {
   readStatus,
+  readFileStatus,
   readBranchAndRepo,
   readCommitted,
   readRemoteHead,
@@ -151,6 +152,21 @@ export const gitMethods = {
 
     const root = top.stdout.trim();
     const git = (args) => this.git(args, root, on);
+
+    if (this.mode === "diff") {
+      // A diff copy shows one file, so it reads only that file. The commit scopes show data
+      // from the commit, not the worktree, so they read no status at all.
+      const { path, scope } = this.shownFile();
+      const commitScope = ["commit", "committed", "patch"].includes(scope);
+      const file = path && !commitScope ? await readFileStatus(git, path, scope) : null;
+      if (!this.isCurrent(context)) return;
+      this.storeFileStatus(root, on, file);
+      this.watch(root, cx);
+      this.syncSelection(cx);
+      if (this.path && !this.diffLoading) this.loadDiff(cx);
+      return;
+    }
+
     const status = await readStatus(git);
     if (!this.isCurrent(context)) return;
     this.storeStatus(root, on, status);
@@ -162,6 +178,21 @@ export const gitMethods = {
       this.syncSelection(cx);
       if (this.path && !this.diffLoading) this.loadDiff(cx);
     }
+  },
+
+  // The file and scope a diff copy shows, as syncSelection will set them next.
+  shownFile() {
+    const selected = (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.selection;
+    if (selected && selected.context === this.context) return { path: selected.path, scope: selected.scope };
+    return { path: this.path ?? null, scope: this.scope };
+  },
+
+  // A diff copy keeps the one file it shows; `files` holds that file, or nothing.
+  storeFileStatus(root, on, file) {
+    this.root = root;
+    this.on = on;
+    this.files = file ? [file] : [];
+    this.error = null;
   },
 
   storeStatus(root, on, { files, hasHead }) {

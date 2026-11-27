@@ -49,9 +49,33 @@ const clean = (s) =>
     .replace(/^\[ [!.] \] /, "")
     .trim();
 
-function lead(tab, all) {
-  const mine = all.filter((p) => p.tab === tab.id && p.terminal);
-  return mine.find((p) => p.program?.agent) ?? mine.find((p) => p.focused) ?? mine[0];
+// A tab's panes from one panes() snapshot, in Herdr's order, so each tab reads its own list.
+function panesByTab(all) {
+  const byTab = new Map();
+  for (const p of all) {
+    const list = byTab.get(p.tab);
+    if (list) list.push(p);
+    else byTab.set(p.tab, [p]);
+  }
+  return byTab;
+}
+
+// A tab's lead pane, from its panes (panesByTab): its agent, else the focused one, else its first.
+function lead(mine = []) {
+  const terminals = mine.filter((p) => p.terminal);
+  return terminals.find((p) => p.program?.agent) ?? terminals.find((p) => p.focused) ?? terminals[0];
+}
+
+// Live terminals by their parent's address, in Herdr's order: one pass for every tree lookup.
+function childrenByParent(all) {
+  const kids = new Map();
+  for (const k of all) {
+    if (k.state !== "live") continue;
+    const list = kids.get(k.parent);
+    if (list) list.push(k);
+    else kids.set(k.parent, [k]);
+  }
+  return kids;
 }
 
 function title(tab, l) {
@@ -137,8 +161,7 @@ function icon(p, size, color) {
 }
 
 // What a row calls an agent: its tab's title, or failing that its own.
-function agentLabel(paneByTab = new Map(), tabCounts = new Map()) {
-  const tabs = spaces().flatMap((s) => s.tabs);
+function agentLabel(tabs, paneByTab = new Map(), tabCounts = new Map()) {
   return (a) => {
     const tab = tabs.find((candidate) => candidate.id === a.tab);
     if (!tab) return a.title || a.program?.name || "";
@@ -217,10 +240,10 @@ export class Agents {
 
   // Runs first in render. Compares what Herdr reports with what is kept, and queues the writes and
   // the pin command with later(). Nothing is written or run here.
-  follow(cx) {
-    const changed = agents().some((a) => this.changed[a.address]?.s !== (a.status === "done" ? "idle" : a.status));
+  follow(cx, view) {
+    const changed = view.agents.some((a) => this.changed[a.address]?.s !== (a.status === "done" ? "idle" : a.status));
     if (changed) later(this, cx, () => this.track(agents(), Date.now()), "trackPending");
-    if (this.pinsDue(terminals())) later(this, cx, () => this.migratePins(terminals()), "pinsPending");
+    if (this.pinsDue(view.all)) later(this, cx, () => this.migratePins(terminals()), "pinsPending");
   }
 
   // Whether migratePins would change something: a pending pin whose terminal is listed and is
@@ -308,13 +331,14 @@ export class Agents {
   }
 
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
-  tree(all, addr, lead = []) {
-    const kids = all.filter((k) => k.parent === addr && k.state === "live");
-    return kids.flatMap((k, i) => {
-      const last = i === kids.length - 1;
+  // `kids` is childrenByParent(terminals) from the same pass.
+  tree(kids, addr, lead = []) {
+    const list = kids.get(addr) ?? [];
+    return list.flatMap((k, i) => {
+      const last = i === list.length - 1;
       return [
         { t: k, lines: [...lead, last ? "└" : "├"] },
-        ...this.tree(all, k.address, [...lead, last ? "" : "│"]),
+        ...this.tree(kids, k.address, [...lead, last ? "" : "│"]),
       ];
     });
   }
@@ -379,9 +403,9 @@ export class Agents {
 
   // opts, from the lists view: `view` already read, `heading: false` under its tabs.
   render(cx, opts = {}) {
-    this.follow(cx);
-    const t = theme();
     const view = opts.view ?? this.readView();
+    this.follow(cx, view);
+    const t = theme();
     setAgentOrder(view.list.map((a) => a.address));
     const rows = view.collapsed
       ? view.list.flatMap((a, i) => this.agentWithSubs(a, i, view, t))
@@ -412,39 +436,47 @@ export class Agents {
   // ── What to show ──────────────────────────────────────────────────────────
 
   // Everything one render needs: the agents in order, in their groups.
+  // One pass's reads (render takes this view and passes it down): the terminals, the agents, the
+  // spaces' tabs and the panes, each read once, with the indexes the rows look up.
   readView() {
     const sort = sortOf();
     const all = terminals();
     const now = Date.now();
     const unordered = agents();
+    const tabs = spaces().flatMap((s) => s.tabs);
     this.listed = new Map(unordered.map((a) => [a.address, a.status]));
+    const kids = childrenByParent(all);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
-    const nested = new Set(unordered.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
+    const nested = new Set(unordered.flatMap((a) => this.tree(kids, a.address).map((s) => s.t.address)));
     const shown = unordered.filter((a) => a.pinned || !nested.has(a.address));
 
     const byPriority = sort.id === "priority";
-    const urgency = this.urgencies(shown, all);
+    const urgency = this.urgencies(shown, kids);
     const ordered = byPriority ? this.byUrgency(shown, urgency) : shown;
     const pinned = ordered.filter((a) => a.pinned);
     const unpinned = ordered.filter((a) => !a.pinned);
 
     const allPanes = panes();
+    const tabPanes = panesByTab(allPanes);
     const paneByTab = new Map();
-    for (const tab of spaces().flatMap((s) => s.tabs)) {
-      const p = lead(tab, allPanes);
+    for (const tab of tabs) {
+      const p = lead(tabPanes.get(tab.id));
       if (p) paneByTab.set(tab.id, p);
     }
     const tabCounts = new Map();
     for (const a of shown) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
-    const label = agentLabel(paneByTab, tabCounts);
+    const label = agentLabel(tabs, paneByTab, tabCounts);
     const groupOf = grouping(sort.id, label);
     const rest = groupOf ? gatherGroups(unpinned, groupOf, sort.id) : unpinned;
     const list = [...pinned, ...rest];
     return {
       sort,
       count: shown.length,
+      agents: unordered,
       all,
+      kids,
+      tabPanes,
       model: shown,
       now,
       byPriority,
@@ -457,10 +489,10 @@ export class Agents {
   }
 
   // An agent's urgency is its own or its most urgent sub-agent's.
-  urgencies(list, all) {
-    const kids = (a) =>
-      this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0);
-    return new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...kids(a))]));
+  urgencies(list, kids) {
+    const ranks = (a) =>
+      this.tree(kids, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0);
+    return new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...ranks(a))]));
   }
 
   byUrgency(list, urgency) {
@@ -550,7 +582,7 @@ export class Agents {
 
   agentWithSubs(a, i, view, t) {
     if (view.collapsed) return [this.railRow(a, i, t)];
-    const subs = this.tree(view.all, a.address);
+    const subs = this.tree(view.kids, a.address);
     const row = this.agentRow(a, subs, view, t);
     if (this.folded.has(a.address)) return [row];
     return [row, ...subs.map((s) => this.subRow(t, s, view.shown, view.byPriority))];
@@ -621,15 +653,16 @@ export class Agents {
   }
 
   // A tab with no agent, under its space in the lists view: its program and its name.
-  tabRow(w, tab, lit, t) {
-    const all = panes();
-    const l = lead(tab, all);
+  // `tabPanes` is the pass's panesByTab (readView); a caller outside render reads its own.
+  tabRow(w, tab, lit, t, tabPanes = panesByTab(panes())) {
+    const mine = tabPanes.get(tab.id) ?? [];
+    const l = lead(mine);
     // The tab's title, as Herdr's tab bar shows it.
     const name = tab.name;
     const prog = l?.program?.name;
     // A mod's pane runs no program, but any of them may publish its own icon in
     // shared("pane-heads"), as a file tab does, else the mod may publish one, as Awsome Tabs reads them.
-    const mods = all.filter((p) => p.tab === tab.id && p.mod);
+    const mods = mine.filter((p) => p.mod);
     const heads = shared("pane-heads") ?? {};
     const head = heads[mods.find((p) => heads[p.pane]?.icon)?.pane];
     const pub = head

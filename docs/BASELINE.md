@@ -85,7 +85,7 @@
 - [x] P1-3 viewer 状态栏（`2882f82`）：光标和按键不再每次都写共享状态（每次写都让所有 mod 重绘）；停顿后第一次立即写，连续移动最多每 150 毫秒写一次。
 - [x] P1-3 menu：打开时先用缓存显示，后台每 10 分钟最多重查一次 shell 和 agent；仓库判断按文件夹缓存（"是仓库"的答案）；缓存只在变化时写；`exec` 都有超时。用 `ui-open-check` 真实打开两次，都布局在 548×747。
 - [x] 新的自动检查 C17：定时器回调不能是 `async`（它的 `cx` 在第一个 `await` 之后失效，MOD-STANDARDS R1.6）；这次 config 的改动里出现过一次，被我审出来后加了检查。
-- [ ] P1-4 viewer 着色每 16 毫秒重绘一次（只在打开大文件时；先量再定）
+- [x] P1-4 viewer 着色：**核实后不是问题，不改**。`colorStep` 已经按字符预算（`COLOR_CHARS`）分步处理，而且只在整个任务完成时 `notify` 一次；审计把"每 16 毫秒起一次定时器"当成了"每 16 毫秒重绘一次"。定时器唤醒本身每次不到 1 毫秒（§4.0 定时器审计）。
 - [x] P2-5 changes `follow`：去掉 300 毫秒定时器，照官方 `changes` 在 `render(cx)` 开头比较；有副作用的动作（刷新、行菜单动作、加载提交和 diff、写标题和存储）都经 `later` 推迟到渲染之后，每种都有守卫条件和进行中标记；历史图谱翻页在画完未加载完的历史后用一次性定时器检查。实测：Changes 显示时空闲 20 秒 0 次渲染（原来每秒唤醒 3.3 次）；diff 布局变化 32 毫秒跟上、重新加载请求 30 毫秒处理（原来最多 300 毫秒）；处理完 5 秒内 0 次渲染，没有循环。待你试：换到另一个仓库的终端时 Changes 跟着换；历史图谱往下滚能继续加载。
 - [x] P2-6 sidebar：250 毫秒的 `checkNew` 只留官方 `spaces` 的那几步（新 space 记时、Git 到期检查、新 space 出现才重绘），Git 部分在窗口不活跃时暂停；我们加的步骤（颜色、分组改名请求、展开当前分组、父子关系、"最近"时间戳、置顶迁移）移到 `render` 开头比较、经 `later` 推迟执行，共享状态只在值变化时写；渲染里不再发 `space.move` 命令、不再写 `localStorage`；Git 兜底 15 秒改为官方的 60 秒；`window()` 加了 `?.`。实测：空闲时新旧版本都不带动其他 mod 重绘（filetree 加载后 40 秒 0 次渲染），这一项收益在于结构和正确性。待你试：分组改名（菜单里 Rename）、工作树嵌套、拖放、置顶、"最近"排序。
 - [x] P2-7 tabs：去掉 300 毫秒定时器；面板记忆、标签自动命名在 `render` 开头比较，命令和存储写入经 `later` 推迟；改名重试、面板恢复等待、拖拽超时、已关标签的命名记录过期改为需要时才启动的一次性定时器；标签栏高度的 `layout.resize` 不再在尺寸回调里直接发。live 检查：标签栏正常显示，切换面板后状态正确，无报错。待你试：切 space 时恢复各自的 Files / Changes 面板；新标签自动命名；拖动标签。
@@ -111,4 +111,9 @@
   - 拆分中发现：lint（no-undef）抓不到"导入了一个不存在的导出名"，`herdr-app check` 能抓到，所以每次改动都要跑 check。
   - 待你看一眼：Changes 面板、设置对话框、预览和文件标签（拆分后我没法在不打扰你使用的情况下切过去截图）。
 - [x] P4-16 一个键一个写入者：filetree、changes 不再写 viewer 的 `slot` 和登记表，改为请求 `preview` / `show` / `keep`（新标签用 `tab.new` 自己登记）；menu 不再写 sidebar 的分组、外观、改名和 `space.colors`，也不再写 statusline 的 `click`，改为请求，计算搬进主人（sidebar `views/requests.js`，纯函数有测试）。新检查 **C18**：写别人前缀的共享键就拦下，只放过 `<owner>.requests` 和 sidebar 接替的 Herdr 原生键。live 同步无报错。**待你实测**（交互我测不了）：文件树单击预览、双击开标签、连点同一个文件（只应有一个标签）；Changes 里点文件预览；右键 space 的 Group / New group / Remove from group；分组的 Rename、Collapse、Ungroup、Appearance（颜色、图标、再点取消）；状态栏的缩进和行尾菜单。
-- [ ] P4-17 / P4-18 模块级状态、去重（`menu.js` 拷贝只为一个 `keyFor` 等）
+- [x] P4-17 / P4-18（`78aa725`）：`keyFor` 拆成共享的 `key-caption.js`，sidebar 和 tabs 不再带 165 行的 `menu.js`；filetree 的 `platformOf`、`psQuote` 各留一份；剩下 3 处模块级状态都是有意的跨副本缓存，已注释说明。
+- [x] P5 性能第二批：
+  - changes：diff 标签只读自己那一个文件（git 进程 6 → 2–4 个），sidebar 面板不变；9 个新测试。
+  - filetree：搜索索引建一次时就预先算好小写，按键只做 `includes`；新词是旧词的延续时在旧结果里过滤（测试证明结果一致）；"大小"定时器只在显示大小列时运行。
+  - sidebar：每次渲染只读一次 `spaces()` / `panes()`，agent 树和标签窗格先建索引再查，不再逐行复制。
+  - 全部 `check passed`，live 同步无报错。待你试：Changes 里打开 diff 标签，标题的增删数和内容和以前一样；文件树搜索；sidebar 显示。

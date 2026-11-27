@@ -32,8 +32,8 @@ function tone(t, status) {
 
 export const rowMethods = {
   // The rows, under a header per machine once one isn't this computer.
-  grouped(t, collapsed) {
-    const rows = this.ordered();
+  grouped(t, collapsed, snap = this.snapshot()) {
+    const rows = this.ordered(snap);
     this.order = rows.map((r) => r.w.id);
     // Where each row stands among its family and group, for dragging (groups.js, layoutRows).
     this.headOf = {};
@@ -48,10 +48,10 @@ export const rowMethods = {
     // and its rows are one child of the list, so scrolling to it brings in all of them.
     const draw = (r) => {
       const group = collapsed
-        ? this.compact(r, t)
+        ? this.compact(r, t, snap.facts)
         : v_flex()
             .flex_none()
-            .child(this.row(r, t))
+            .child(this.row(r, t, snap.facts))
             .children(this.under?.(r) ?? []);
       if (r.w.active) this.shownGroup = group;
       return [group];
@@ -64,7 +64,7 @@ export const rowMethods = {
       ]),
     ].sort();
     if (!remote.length) {
-      return this.machineLoading(null) && !rows.length
+      return this.machineLoading(null, snap.sp) && !rows.length
         ? [this.loadingRow(null, t, collapsed)]
         : this.layoutRows(rows, draw, t, collapsed);
     }
@@ -75,7 +75,7 @@ export const rowMethods = {
       if (this.folded.has(m)) return items;
       const mine = rows.filter((r) => (r.w.machine ?? null) === m);
       if (mine.length) return [...items, ...this.layoutRows(mine, draw, t, collapsed)];
-      const placeholder = this.machineLoading(m)
+      const placeholder = this.machineLoading(m, snap.sp)
         ? this.loadingRow(m, t, collapsed)
         : this.newSpaceRow(m, t, collapsed);
       return [...items, placeholder];
@@ -84,8 +84,8 @@ export const rowMethods = {
 
   // ── Expanded/compact rows and sidebar rendering ──────────────────────────
 
-  row({ w, i, g, tree }, t) {
-    const status = this.checkoutStatus(w);
+  row({ w, i, g, tree }, t, facts) {
+    const status = this.checkoutStatus(w, facts);
     const hasPRLine = Boolean(status?.error);
     // One row is lit: under the lists view, the focused agent beneath takes it.
     const lit = w.active && !this.quiet?.(w);
@@ -103,8 +103,8 @@ export const rowMethods = {
       .when(!lit && !this.isSelected(w.id), (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.drag?.active && this.dragged(w), (el) => el.opacity(0.5))
       .on_mouse_down("right", () => this.menu(w))
-      .child(this.rowTitle(w, g, tree, t))
-      .when(hasPRLine, (el) => el.child(this.prLine(w, t, Boolean(tree))));
+      .child(this.rowTitle(w, g, tree, t, facts))
+      .when(hasPRLine, (el) => el.child(this.prLine(w, t, Boolean(tree), facts)));
     // The current space: Primer's current-item indicator (TreeView/NavList aria-current), 4×24px, accent.
     if (lit) row.child(div().absolute().left(0).top(Math.max(0, (height - 24) / 2)).w(4).h(Math.min(24, height)).rounded(6).bg(t.accent));
     const line = this.lineOn(w, t);
@@ -139,7 +139,7 @@ export const rowMethods = {
 
   // A space: a 16px slot with an 8px dot (colors and icons come with Appearance, P1b), the name in
   // the code font, a dot when an agent needs you, and at the right the branch and ahead/behind.
-  rowTitle(w, g, tree, t) {
+  rowTitle(w, g, tree, t, facts) {
     return h_flex()
       .gap(8)
       .items_center()
@@ -151,7 +151,7 @@ export const rowMethods = {
       )
       .when(w.status === "blocked", (el) => el.child(div().id(`needs-${w.id}`).size(8).flex_none().rounded_full().bg(t.blocked).tooltip("An agent needs you")))
       .child(this.branchName(g, w.name, t))
-      .child(this.gitTail(g, w.active, t, w));
+      .child(this.gitTail(g, w.active, t, w, facts));
   },
 
   // Its icon from Appearance, else an 8px dot.
@@ -161,8 +161,8 @@ export const rowMethods = {
     return h_flex().size(16).flex_none().items_center().justify_center().child(div().size(8).rounded_full().bg(t.muted));
   },
 
-  compact({ w, i }, t) {
-    const badge = this.prBadge(w, t, true);
+  compact({ w, i }, t, facts) {
+    const badge = this.prBadge(w, t, true, facts);
     return h_flex()
       .id(`space-${w.id}`)
       .h(26)

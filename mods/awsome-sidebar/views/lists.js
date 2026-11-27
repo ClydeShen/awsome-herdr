@@ -31,13 +31,14 @@ export class Lists {
   }
 
   render(cx) {
-    this.spaces.follow(cx);
-    const el = this.draw(cx);
+    const snap = this.spaces.snapshot();
+    this.spaces.follow(cx, snap);
+    const el = this.draw(cx, snap);
     this.spaces.settle(cx);
     return el;
   }
 
-  draw(cx) {
+  draw(cx, snap) {
     const t = theme();
     const collapsed = this.spaces.collapsed();
     const root = v_flex()
@@ -58,7 +59,7 @@ export class Lists {
             .flex_1()
             .min_h(0)
             .child(this.spaces.header(t, collapsed))
-            .child(this.spaces.body(t, collapsed)),
+            .child(this.spaces.body(t, collapsed, snap)),
         )
         .child(v_flex().flex_1().min_h(0).child(this.agents.render(cx)));
 
@@ -96,14 +97,14 @@ export class Lists {
         const last = i === items.length - 1 && !kids;
         const [row, ...subs] = x.a
           ? this.agents.agentWithSubs(x.a, i, nested, t)
-          : [this.agents.tabRow(w, x.tab, x.tab.id === shownTab, t)];
+          : [this.agents.tabRow(w, x.tab, x.tab.id === shownTab, t, view.tabPanes)];
         return [nest([...before, last ? "└" : "├"], row), ...subs.map((s) => nest([...before, last ? "" : "│"], s))];
       });
     };
     // One row lit: a space whose focused agent or tab shows beneath it leaves it to that row.
     this.spaces.quiet = (w) =>
       all.some((a) => a.space === w.id && a.focused) || w.tabs.some((tab) => tab.id === shownTab && plain(tab));
-    const body = this.spaces.body(t, false);
+    const body = this.spaces.body(t, false, snap);
     setAgentOrder(order);
     return root.child(body);
   }

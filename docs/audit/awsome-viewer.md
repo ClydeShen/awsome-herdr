@@ -1,5 +1,7 @@
 > 原始审计记录（英文，haiku 子代理 2026-11-28 生成，Opus 抽查）。汇总、优先级和已核实 / 不采纳的结论见 `docs/BASELINE.md`。
 
+> 2026-11-28 更正（Opus 核实代码）：第 4 项"着色每 16 毫秒重绘"不成立。`colorStep` 按字符预算分步，只在一个任务完成时 `notify`；16 毫秒只是下一步的定时器，不是重绘。见 `docs/BASELINE.md` P1-4。
+
 # Audit: awsome-viewer (read-only)
 
 Date: 2026-11-28. Mod: `mods/awsome-viewer`. Standards: `docs/MOD-STANDARDS.md` (R1.1-R12.8), `docs/REQUIREMENTS.md` section 4.0 (rows B1-B5 and P1-P8 below). Reference: `herdr-app/defaults/AGENTS.md` and `~\.config\herdr-app\{AGENTS.md,herdr.d.ts,gpui-kit.d.ts}`.

@@ -7,14 +7,24 @@ const basename = (path) => path.replace(/\/+$/, "").split("/").pop();
 const GIT_TIMEOUT_MS = 10000;
 
 // The first terminal defines a space's checkout, not whichever pane is focused.
-// Pass a panes() snapshot: each API call copies the full pane list.
-export function spaceFolder(space, paneList) {
+function spaceFolder(space, paneList) {
   const tabIDs = new Set((space.tabs ?? []).map((tab) => tab.id));
   return paneList.find((pane) => tabIDs.has(pane.tab) && pane.cwd)?.cwd || space.folder;
 }
 
-export const checkoutKey = (space, paneList) =>
-  JSON.stringify([space.machine ?? null, spaceFolder(space, paneList)]);
+// One pass's view of every space's checkout, from one spaces() list and one panes() snapshot
+// (each Herdr call copies its list, so a pass takes each once): the folder, the Git key, and the
+// branch the checkout's own pane reports (undefined when none does). Keyed by space ID.
+export function checkoutFacts(spaceList, paneList) {
+  const facts = new Map();
+  for (const space of spaceList) {
+    const tabIDs = new Set((space.tabs ?? []).map((tab) => tab.id));
+    const folder = spaceFolder(space, paneList);
+    const branch = paneList.find((pane) => tabIDs.has(pane.tab) && pane.cwd === folder)?.branch;
+    facts.set(space.id, { folder, key: JSON.stringify([space.machine ?? null, folder]), branch });
+  }
+  return facts;
+}
 
 // Both runs, finished: a read isn't done while one of its pair still holds a slot.
 async function both(a, b) {

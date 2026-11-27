@@ -30,6 +30,45 @@ export async function readStatus(git) {
   };
 }
 
+// One file's status, for a diff copy (which shows one file, not the repository). Its line counts
+// come only from the side the diff shows: scope "staged" reads the index, "unstaged" the worktree.
+// Untracked and conflicted files have nothing to count, so they cost one process. Returns null
+// when the file has no changes.
+export async function readFileStatus(git, path, scope) {
+  const status = await git([
+    "--literal-pathspecs",
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+    "--",
+    path,
+  ]);
+  if (status.code !== 0) throw Error(status.stderr || "Cannot read changes");
+
+  const [found] = changedFiles(status.stdout, []);
+  const sideStaged = scope === "staged";
+  const wanted = found && !found.fresh && !found.conflict && (sideStaged ? found.staged : found.unstaged);
+  let numstats = [];
+  if (wanted) {
+    const side = sideStaged ? ["--cached"] : [];
+    const stats = await git([
+      "--literal-pathspecs",
+      "diff",
+      ...side,
+      "--numstat",
+      "-z",
+      ...NO_HELPERS,
+      "--",
+      path,
+    ]);
+    if (stats.code !== 0) throw Error(stats.stderr || "Cannot read change statistics");
+    numstats = sideStaged ? [stats.stdout, ""] : ["", stats.stdout];
+  }
+  return changedFiles(status.stdout, numstats)[0] ?? null;
+}
+
 // The current branch, and "owner/repo" when origin is on GitHub.
 export async function readBranchAndRepo(git) {
   const branch = await git(["rev-parse", "--abbrev-ref", "HEAD"]);

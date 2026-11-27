@@ -12,7 +12,7 @@ import { menuView, menuHeight, menuWidth, menuKey, keyFor, tidy } from "./menu.j
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
 import { gitColor, GIT_WORD } from "./git-status.js";
 import { emptyGit } from "./gitread.js";
-import { collator, dirOf, baseOf, join, ancestors, relTo, formatSize, fullStamp, stamp, words, gitDecorOn } from "./util.js";
+import { collator, dirOf, baseOf, join, ancestors, relTo, formatSize, fullStamp, stamp, words, gitDecorOn, matchIds, hitPaths } from "./util.js";
 import { entryMethods } from "./entries.js";
 import { dataMethods } from "./data.js";
 import { PER_FOLDER, windows, buildIndex } from "./listing.js";
@@ -241,9 +241,8 @@ class FileTree extends View {
     }
     followFileIcons(this, cx);
     cx.spawn(async (cx) => { for (;;) this.command(await nextCommand(), cx); });
-    cx.spawn(async (cx) => { await this.readSettings(cx); this.refreshGit(cx); });
+    cx.spawn(async (cx) => { await this.readSettings(cx); this.refreshGit(cx); this.syncSizeTimer(cx); });
     cx.timer.every(500, (cx) => this.pollIfDue(cx));
-    cx.timer.every(1000, (cx) => this.tick(cx));
   }
 
   // The settings the view draws with, read at start. A broken config.json or mod.json keeps the defaults.
@@ -361,7 +360,7 @@ class FileTree extends View {
     this.watchPending?.cancel(); this.watchPending = null; this.watchFailed = false;
     this.ctx = { key, root, on }; this.root = root; this.on = on;
     this.entries = new Map(); this.folders = new Set(s?.folders); this.pending = new Set();
-    this.cursor = s?.cursor ?? ""; this.git = emptyGit(); this.index = null; this.hits = null;
+    this.cursor = s?.cursor ?? ""; this.git = emptyGit(); this.index = null; this.matchCache = null; this.hits = null;
     this.sizes = new Map(); this.sizing = new Set(); this.error = null; this.limited = false;
     this.loading = false; this.again = false; this.gitBusy = false; this.gitAgain = false; this.holds = new Map(); this.watched = null; this.scrollTo = this.cursor || null;
     this.pollAt = 0; this.pollEvery = this.listEvery = this.gitEvery = 10000; this.awayDirs = null;
@@ -421,9 +420,12 @@ class FileTree extends View {
           this.index = index;
         }
         if (seq !== this.searchSeq) return;
-        const matches = this.index.all.filter((rel) => rel.toLowerCase().includes(q) && (this.showHidden || !rel.split("/").some((s) => s.startsWith("."))));
-        const named = matches.filter((rel) => baseOf(rel).toLowerCase().includes(q));
-        this.hits = [...new Set([...named, ...matches])].slice(0, FIND_LIMIT);
+        const index = this.index, prev = this.matchCache;
+        // A query that extends the previous one narrows its matches (same index, same dotfile setting).
+        const from = prev && prev.index === index && prev.showHidden === this.showHidden && q.startsWith(prev.q) ? prev.ids : null;
+        const ids = matchIds(index, q, this.showHidden, from);
+        this.matchCache = { index, q, showHidden: this.showHidden, ids };
+        this.hits = hitPaths(index, ids, FIND_LIMIT);
         this.cursor = this.hits[0] ?? "";
         this.scrollTo = this.cursor;
       } catch (e) { if (seq === this.searchSeq) this.hits = []; this.error = String(e?.message ?? e); }
@@ -496,6 +498,12 @@ class FileTree extends View {
 
   tick(cx) {
     if (this.showSize && this.view === "tree") this.pumpSizes(cx);
+  }
+
+  // The 1 s size tick runs only while the size column is shown: started and cancelled with that setting.
+  syncSizeTimer(cx) {
+    if (this.showSize && !this.sizeTimer) this.sizeTimer = cx.timer.every(1000, (cx) => this.tick(cx));
+    else if (!this.showSize && this.sizeTimer) { this.sizeTimer.cancel(); this.sizeTimer = null; }
   }
 
   // ── sizes ────────────────────────────────────────────────────────────────────────────
@@ -1100,7 +1108,7 @@ class FileTree extends View {
       btn("ft-up", ic("arrow-up"), `Up a folder${keyFor(`${NAME}.up`, window()?.platform === "macos") ? ` (${keyFor(`${NAME}.up`, window()?.platform === "macos")})` : ""}`, false, () => this.goUp()),
       btn("ft-home", ic("house-simple"), this.follow ? "Following the focused pane" : `Back to the focused pane's folder${keyFor(`${NAME}.follow`, window()?.platform === "macos") ? ` (${keyFor(`${NAME}.follow`, window()?.platform === "macos")})` : ""}`, this.follow, () => this.followPane()),
       btn("ft-hidden", ic(this.showHidden ? "eye" : "eye-slash"), this.showHidden ? "Hide dotfiles (.)" : "Show dotfiles (.)", this.showHidden, () => { this.showHidden = !this.showHidden; this.savePrefs(); }),
-      btn("ft-size", ic("ruler"), this.showSize ? "Show dates" : "Show sizes", Boolean(this.showSize), () => { this.showSize = !this.showSize; this.savePrefs(); }),
+      btn("ft-size", ic("ruler"), this.showSize ? "Show dates" : "Show sizes", Boolean(this.showSize), (cx) => { this.showSize = !this.showSize; this.savePrefs(); this.syncSizeTimer(cx); }),
       btn("ft-collapse", ic("arrows-in-line-vertical"), "Collapse all", false, (cx) => this.collapseAll(cx)),
     ];
     const header = h_flex().h(look.header).flex_none().px(P.px).gap(P.gap).items_center().bg(t.background).border_b(1).border_color(t.border).text_size(P.text)

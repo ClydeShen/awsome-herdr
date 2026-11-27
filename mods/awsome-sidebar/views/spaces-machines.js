@@ -5,12 +5,12 @@ import { spaces, machines, run, openOverlay, hc } from "herdr";
 import { TEXT, Icon } from "./ui.js";
 
 export const machineMethods = {
-  machineLoading(m) {
+  machineLoading(m, sp = spaces()) {
     const layout = machines().find((k) => k.name === m)?.layout;
     return (
       layout === "loading" ||
       (!layout && this.machines.some((k) => k.name === m && k.state === "connected")) ||
-      spaces().some((s) => (s.machine ?? null) === m && !this.shown.has(s.id))
+      sp.some((s) => (s.machine ?? null) === m && !this.shown.has(s.id))
     );
   },
 

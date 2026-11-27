@@ -1,6 +1,6 @@
 // The spaces list's Git refresh: which places are due, their reads, the repo watches and the machine list.
 import { machines, hc, watchFolder } from "herdr";
-import { spaceFolder, checkoutKey, readCheckout } from "../git/checkouts.js";
+import { readCheckout } from "../git/checkouts.js";
 import { duration } from "../settings.js";
 
 // Watches and terminal events handle most changes. Poll visible repositories
@@ -15,9 +15,9 @@ export const gitMethods = {
   // Places whose git could have changed: new ones (a new space, a cd), where a
   // command or an agent's turn just ended (a checkout, a commit, edits), those on
   // a machine that is back, and repos in view whose fallback is due.
-  due(now, spaceList, paneList) {
+  due(now, snap) {
     const places = Object.create(null);
-    for (const space of spaceList) places[space.id] = checkoutKey(space, paneList);
+    for (const [id, fact] of snap.facts) places[id] = fact.key;
     const used = new Set(Object.values(places).filter((key) => JSON.parse(key)[1]));
     // Places that are gone: their Git answers go too, so a folder visited
     // again is read fresh.
@@ -29,9 +29,9 @@ export const gitMethods = {
     }
     const due = new Set([...used].filter((key) => !(key in this.git)));
 
-    this.addChangedBranches(due, now, spaceList, paneList, places);
+    this.addChangedBranches(due, now, snap.facts, places);
     this.addRevisited(due, places, used);
-    this.addFinishedWork(due, spaceList, paneList, places, used);
+    this.addFinishedWork(due, snap.sp, snap.ps, places, used);
     this.addReconnected(due, used);
     this.addFallbacks(due, now, used);
     return due;
@@ -39,12 +39,10 @@ export const gitMethods = {
 
   // Branch names arrive live from Herdr. Refresh richer Git metadata promptly
   // after a checkout, without waiting for the slower fallback poll.
-  addChangedBranches(due, now, spaceList, paneList, places) {
-    for (const space of spaceList) {
-      const key = places[space.id];
-      const folder = spaceFolder(space, paneList);
-      const tabIDs = new Set((space.tabs ?? []).map((tab) => tab.id));
-      const branch = paneList.find((pane) => tabIDs.has(pane.tab) && pane.cwd === folder)?.branch;
+  addChangedBranches(due, now, facts, places) {
+    for (const [id, fact] of facts) {
+      const key = places[id];
+      const branch = fact.branch;
       const stale = branch && !this.unsure.has(key) && this.git[key]?.branch !== branch;
       if (stale && now - (this.checked[key] ?? 0) > 1000) due.add(key);
     }

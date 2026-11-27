@@ -1,7 +1,7 @@
 // The Files tree's folder reads: one folder's entries (sh, or PowerShell on Windows) and the file
 // index that search walks. Reads only; the parsing is in util.js.
 import { exec, home, window } from "herdr";
-import { parsePosixStat, sortEntries } from "./util.js";
+import { parsePosixStat, sortEntries, searchIndex } from "./util.js";
 import { psQuote } from "./fileops.js";
 
 const NAME = "awsome-filetree";
@@ -48,7 +48,7 @@ export async function buildIndex(root, on) {
     const r = await exec("powershell", ["-NoProfile", "-Command", `& { param($p) $b = (Resolve-Path -LiteralPath $p).Path.TrimEnd('\\'); Get-ChildItem -LiteralPath $b -Recurse -Force -Depth ${depth} -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '[\\\\/](\\.git|node_modules|target|\\.venv|__pycache__|dist|\\.next)([\\\\/]|$)' } | Select-Object -First 40000 | ForEach-Object { $(if ($_.PSIsContainer) {'d'} else {'f'}) + ($_.FullName.Substring($b.Length + 1) -replace '\\\\', '/') } } ${psQuote(root)}`], { timeout: 30000 });
     const dirs = new Set(), all = [];
     for (const line of r.stdout.split(/\r?\n/)) if (line.length > 1) { const rel = line.slice(1); all.push(rel); if (line[0] === "d") dirs.add(rel); }
-    return { dirs, all };
+    return { dirs, ...searchIndex(all) };
   }
   const names = [...PRUNE, ...(atHome ? HOME_PRUNE : [])].map((n) => `-name '${n}'`).join(" -o ");
   const script = `cd "$1" || exit 3; find . -maxdepth ${depth} \\( ${names} \\) -prune -o -type d -print 2>/dev/null | head -n 20000; echo //; find . -maxdepth ${depth} \\( ${names} \\) -prune -o ! -type d -print 2>/dev/null | head -n 40000`;
@@ -62,5 +62,5 @@ export async function buildIndex(root, on) {
     all.push(rel);
     if (inDirs) dirs.add(rel);
   }
-  return { dirs, all };
+  return { dirs, ...searchIndex(all) };
 }

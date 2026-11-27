@@ -93,3 +93,31 @@ export const gitDecorOn = (setting, changesInstalled) => setting === "on" ? true
 // Next poll gap after a read that took durationMs (the official Files mod's rule): at least 10 s, and
 // 5 times a slow read, capped at 60 s.
 export const nextPoll = (durationMs) => Math.max(10000, durationMs < 500 ? 0 : Math.min(60000, 5 * durationMs));
+// Search over the file index. searchIndex lowercases every path once (when the index is built); matchIds
+// returns the positions in `all` that match a query, names first (the order the view shows); a query that
+// extends an earlier one passes that earlier id list as `from`, which holds every match of the shorter query.
+export function searchIndex(all) {
+  const n = all.length, lower = new Array(n), lowerBase = new Array(n), dotted = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const rel = all[i];
+    lower[i] = rel.toLowerCase();
+    lowerBase[i] = baseOf(rel).toLowerCase();
+    dotted[i] = rel.split("/").some((s) => s.startsWith("."));
+  }
+  return { all, lower, lowerBase, dotted };
+}
+export function matchIds(index, q, showHidden, from) {
+  const { lower, lowerBase, dotted } = index;
+  const named = [], other = [];
+  const test = (i) => {
+    if (!lower[i].includes(q) || (!showHidden && dotted[i])) return;
+    if (lowerBase[i].includes(q)) named.push(i); else other.push(i);
+  };
+  if (from) for (const i of from) test(i);
+  else for (let i = 0; i < lower.length; i++) test(i);
+  return [...named, ...other];
+}
+// The first `limit` distinct paths of the ids, in order.
+export function hitPaths(index, ids, limit) {
+  return [...new Set(ids.map((i) => index.all[i]))].slice(0, limit);
+}

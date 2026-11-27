@@ -1,6 +1,5 @@
 // The spaces list's order: worktrees nested under their main space, the moves that make it so, the sort and the change stamps.
-import { spaces, machines, panes, run } from "herdr";
-import { checkoutKey } from "../git/checkouts.js";
+import { machines, run } from "herdr";
 import { spaceSortOf } from "./spaces-shared.js";
 
 // The state of a tab for Recent: done and idle count as one.
@@ -12,8 +11,8 @@ export const orderMethods = {
   // Tells the agents block, a separate copy, which main space each space belongs
   // to: the repository's open main checkout, else the repository's folder name.
   // follow() publishes it when it differs from the shared copy.
-  parentsOf(sp, ps) {
-    const known = sp.map((w) => ({ w, g: this.git[checkoutKey(w, ps)] })).filter((r) => r.g);
+  parentsOf(sp, facts) {
+    const known = sp.map((w) => ({ w, g: this.git[facts.get(w.id).key] })).filter((r) => r.g);
     const parents = {};
     for (const { w, g } of known) {
       const main = known.find((r) => r.g.repo === g.repo && !r.g.linked);
@@ -27,15 +26,13 @@ export const orderMethods = {
   },
 
   // Spaces in order, each worktree space moved under its main checkout's.
-  ordered() {
-    const sp = spaces();
-    const ps = panes();
+  ordered({ sp, facts } = this.snapshot()) {
     const ready = (w) =>
       this.shown.has(w.id) ||
-      checkoutKey(w, ps) in this.git ||
+      facts.get(w.id).key in this.git ||
       Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
-    const list = sp.map((w, i) => ({ w, i, g: this.git[checkoutKey(w, ps)] ?? null }));
+    const list = sp.map((w, i) => ({ w, i, g: this.git[facts.get(w.id).key] ?? null }));
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);
     const out = [];
