@@ -23,6 +23,13 @@ import { openMethods } from "./actions/open.js";
 import { outsideMethods } from "./actions/outside.js";
 import { menuMethods } from "./actions/menus.js";
 import { viewerMethods } from "./views/viewer.js";
+import { viewerFileMethods } from "./views/viewer-file.js";
+import { viewerStatusMethods } from "./views/viewer-status.js";
+import { viewerEditorMethods } from "./views/viewer-editor.js";
+import { viewerSaveMethods } from "./views/viewer-save.js";
+import { viewerChromeMethods } from "./views/viewer-chrome.js";
+import { viewerCodeMethods } from "./views/viewer-code.js";
+import { viewerPreviewMethods } from "./views/viewer-preview.js";
 import { askMethods, ANSWER } from "./views/ask.js";
 import { pruneDrafts, writeDraft } from "./files/drafts.js";
 import { folderOf, samePath } from "./files/paths.js";
@@ -406,6 +413,20 @@ class AwsomeViewer extends View {
   }
 }
 
-Object.assign(AwsomeViewer.prototype, openMethods, outsideMethods, menuMethods, viewerMethods, askMethods);
+Object.assign(
+  AwsomeViewer.prototype,
+  openMethods,
+  outsideMethods,
+  menuMethods,
+  viewerMethods,
+  viewerFileMethods,
+  viewerStatusMethods,
+  viewerEditorMethods,
+  viewerSaveMethods,
+  viewerChromeMethods,
+  viewerCodeMethods,
+  viewerPreviewMethods,
+  askMethods,
+);
 
 export default AwsomeViewer;

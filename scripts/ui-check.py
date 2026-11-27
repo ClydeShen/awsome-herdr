@@ -235,7 +235,7 @@ def statement_after(code, at):
 
 def c3_list_ends():
     """Every scrolling list in Files and Changes ends with panel.end of space (§4.5b B4, L18)."""
-    for rel in ("mods/awsome-changes/views/sidebar.js", "mods/awsome-filetree/main.js"):
+    for rel in ("mods/awsome-changes/views/changes-list.js", "mods/awsome-changes/views/history-commits.js", "mods/awsome-changes/views/commit-details.js", "mods/awsome-filetree/main.js"):
         f = P(*rel.split("/"))
         if not os.path.isfile(f):
             continue

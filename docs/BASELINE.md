@@ -103,4 +103,12 @@
   - tabs：快捷键设置 `keys.space_menu` 以前读不进来，修好；命令循环出错不再整个停掉。sidebar 若干小规则（R1.6、R9.2、R5.10）。
   - 验证：9 个 mod 全部 `check passed`，live 无报错；菜单真实打开布局正常；设置对话框打开、内容完整、关掉无残留；整体截图正常。
 - [ ] D4 待你决定：awsome-config 的备份放在 Herdr 的 app home 之外（`~/.config/herdr-mods/awsome-config`）。要搬进 `data/awsome-config/` 需要迁移已有文件。
-- [ ] P4-16 … [ ] P4-19（做完一项勾一项，写上提交号和量到的前后数字）
+- [x] P4-19 拆超大文件（行为不变，逐行搬运，方法名无重复，lint、测试、ui-check、`herdr-app check` 全过，live 同步无报错）：
+  - changes `views/sidebar.js` 1241 行 → 8 个文件（最大 292 行）
+  - sidebar `views/spaces.js` 1316 行 → 8 个文件（最大 257 行）
+  - config `main.js` 1168 行 → 341 行 + 7 个文件
+  - viewer `views/viewer.js` 1730 行 → 9 个文件（最大 379 行）
+  - 拆分中发现：lint（no-undef）抓不到"导入了一个不存在的导出名"，`herdr-app check` 能抓到，所以每次改动都要跑 check。
+  - 待你看一眼：Changes 面板、设置对话框、预览和文件标签（拆分后我没法在不打扰你使用的情况下切过去截图）。
+- [ ] P4-16 一个键一个写入者（规则已写进 §4.0"跨 mod 的请求怎么发"）
+- [ ] P4-17 / P4-18 模块级状态、去重（`menu.js` 拷贝只为一个 `keyFor` 等）

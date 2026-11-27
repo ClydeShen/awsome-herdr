@@ -351,6 +351,13 @@
 4. **逐字节相同的拷贝只给纯代码**（`menu.js`、`git-status.js`、`trash.js`……，`ui-check` C5 把关）：没有运行时状态、不画界面外的东西。有状态的东西要么是一个 mod，要么各自实现。
 5. **共享状态只传低频、面向用户意图的小数据**：选中、`reload`、`open`、状态栏项、预览请求。高频数据（Git 状态、文件列表）不走共享状态。
 
+**跨 mod 的请求怎么发**（2026-11-28，配合规矩 2"只有一个主人写"）
+- Herdr 的 `run("<mod>.<命令>")` 只能带一个字符串，而且只送给正在显示的副本，所以"带参数的请求"只能走共享状态。
+- 做法：**主人开一个请求表 `<主人>.requests`**，形如 `{ "<请求方 mod>": { kind, ..., n } }`；请求方只写自己名下那一项（读出、改自己、写回），`n` 用 `Date.now()` 区分新旧；主人在渲染里看到新的 `n` 就执行（副作用照例推迟到渲染之后），然后写**它自己的**状态键。这是规矩 3 已经允许的"多方登记"，和 `awsome-statusline.items` 一样。
+- 状态键（`awsome-viewer.slot`、`awsome-viewer.viewers`、`awsome-sidebar.groups`、`space.colors`、`awsome-statusline.click` ……）**只有主人写**。服务型 mod（menu）只把"用户选了什么"写进它自己的 `awsome-menu.choice`，由调用方去执行。
+- Herdr 自带的多方登记表（`mod-icons`、`pane-heads`）照 Herdr 的约定，各 mod 只写自己那一项。
+- 现状（2026-11-28 审计）：filetree、changes 直接写 `awsome-viewer.slot`；filetree 直接改 `awsome-viewer.viewers`；menu 直接写 `awsome-sidebar.groups / looks / rename`、`space.colors`、`awsome-statusline.click`。按上面的做法改（BASELINE P4-16）。
+
 **多个 mod 一起运行时的性能预算**（所有 mod 共用；每个新功能开工前对一遍）
 1. **隐藏的副本也在跑**：定时器间隔不要快于一秒，除非它在驱动界面；轮询只做"比较"，没变就不重绘、不读盘、不起进程。
 2. **`setShared` 只在值变了才写**，一次一个小对象；每次都让所有 mod 重绘。

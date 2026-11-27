@@ -12,14 +12,16 @@
     "Cannot preview this file: binary, too large, or unreadable.",
     "No text diff (mode or submodule change)"
   ],
-  "mods/awsome-changes/views/sidebar.js": [
+  "mods/awsome-changes/views/commit-box.js": [
     "Resolve conflicts and stage the files before committing.",
     "Amend rewrites the latest commit. Unstaged changes stay untouched."
   ],
-  "mods/awsome-config/main.js": [
-    "Herdr keeps this key for its emergency reset. Pick another.",
+  "mods/awsome-config/views/installed.js": [
     "Herdr's own mods, which it replaces on every start. Where each is used is for the layout on screen now.",
     "Every mod you added to mods/. Where each is used is for the layout on screen now."
+  ],
+  "mods/awsome-config/views/recorder.js": [
+    "Herdr keeps this key for its emergency reset. Pick another."
   ],
   "mods/awsome-config/model.js": [
     "Should be a time such as \"450ms\", \"10s\" or \"5m\".",
@@ -31,7 +33,7 @@
     "Cannot preview this file (binary, too large, or unreadable)",
     "Files Claude reads and writes here show up in this list"
   ],
-  "mods/awsome-sidebar/views/spaces.js": [
+  "mods/awsome-sidebar/views/spaces-machines.js": [
     "This machine was rebuilt or replaced. Click to connect to the new one.",
     "Agents stop when you disconnect. Click for the fix."
   ],
@@ -47,8 +49,10 @@
   "mods/awsome-viewer/files/model.js": [
     "This is a binary file, so there's no text to show."
   ],
-  "mods/awsome-viewer/views/viewer.js": [
-    "This file can't be shown: it's too large, or can't be read.",
+  "mods/awsome-viewer/views/viewer-file.js": [
+    "This file can't be shown: it's too large, or can't be read."
+  ],
+  "mods/awsome-viewer/views/viewer-preview.js": [
     "Images on another machine can't be shown here."
   ]
 }

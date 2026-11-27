@@ -15,6 +15,12 @@ import { followFileIcons } from "./file-icons.js";
 import { panelCommands } from "./panel.js";
 import { gitMethods } from "./git/repository.js";
 import { sidebarMethods } from "./views/sidebar.js";
+import { sidebarHeaderMethods } from "./views/sidebar-header.js";
+import { changesListMethods } from "./views/changes-list.js";
+import { commitBoxMethods } from "./views/commit-box.js";
+import { historyCommitsMethods } from "./views/history-commits.js";
+import { commitDetailsMethods } from "./views/commit-details.js";
+import { rowActionMethods } from "./views/row-actions.js";
 import { diffMethods } from "./views/diff.js";
 import { paneHeaderMethods } from "./views/pane-header.js";
 import { discardMethods } from "./git/discard.js";
@@ -314,6 +320,19 @@ class AwsomeChanges extends View {
   }
 }
 
-Object.assign(AwsomeChanges.prototype, gitMethods, sidebarMethods, diffMethods, paneHeaderMethods, discardMethods);
+Object.assign(
+  AwsomeChanges.prototype,
+  gitMethods,
+  sidebarMethods,
+  sidebarHeaderMethods,
+  changesListMethods,
+  commitBoxMethods,
+  historyCommitsMethods,
+  commitDetailsMethods,
+  rowActionMethods,
+  diffMethods,
+  paneHeaderMethods,
+  discardMethods,
+);
 
 export default AwsomeChanges;
