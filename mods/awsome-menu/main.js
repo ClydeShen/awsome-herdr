@@ -44,6 +44,31 @@ const saveGroups = (d) => {
   setShared(GROUPS, { list: d.list.filter((g) => used.has(g.id)), of: d.of });
 };
 
+// The discovered shells and agents are cached per machine for this long; a menu open within it
+// shows the cache and starts no process (REQUIREMENTS 4.0, budget item 3).
+const CACHE_TTL = 10 * 60 * 1000;
+// Per copy of this mod: when each machine's discovery last ran, and the folders known to be Git
+// repositories. Only a positive answer is kept for a folder: one that is not a repository yet may
+// become one, and then it must be asked again.
+// Caches shared by every copy of this mod: each open of the menu is a new copy, and asking the
+// machine again on every open is what made it slow. Plain data, no host calls, like the official
+// Files mod's module-level `scans` cache (herdr-app defaults/mods/files/main.js).
+const checked = new Map();
+const repos = new Set();
+const slimAgents = (list) => list.map(({ key, name, icon, tint, run: argv, installed }) => ({ key, name, icon, tint, run: argv, installed }));
+const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The popup's layout report, read by scripts/ui-open-check.py. The stamp `at` alone does not count as
+// a change, so the report is written only when the scope or the size changed.
+// scripts/ui-open-check.py waits for a fresh report after each open. Each open is a new copy, so the
+// first report of a copy is always written; after that only a change of scope or size is.
+function reportRendered(view, value) {
+  const { at: _now, ...now } = value;
+  const { at: _was, ...was } = shared(`${NAME}.rendered`) ?? {};
+  if (view.reported && sameJSON(now, was)) return;
+  view.reported = true;
+  setShared(`${NAME}.rendered`, value);
+}
+
 // Where a space is now: its first terminal's live folder, else where it was made (as Herdr's menu does).
 function place(s) {
   const tabs = new Set((s?.tabs ?? []).map((t) => t.id));
@@ -54,11 +79,12 @@ function place(s) {
 // macOS and Linux: /etc/shells. The default one starts with a plain tab.new, as Herdr's + does.
 // On another machine (`on`), its own shells are read with POSIX commands; when that fails, the one
 // entry left is its default terminal, which that machine chooses.
-async function discoverTerminals(on) {
+async function discoverTerminals(on, cwd) {
   const platform = window()?.platform;
   const out = [];
+  const opt = { on, cwd: cwd || undefined, timeout: 10000 };
   if (!on && platform === "windows") {
-    const r = await exec("where.exe", ["pwsh", "powershell", "cmd", "bash"], { on, timeout: 8000 }).catch(() => null);
+    const r = await exec("where.exe", ["pwsh", "powershell", "cmd", "bash"], opt).catch(() => null);
     const found = String(r?.stdout ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const has = (exe) => found.find((p) => p.toLowerCase().endsWith(BACKSLASH + exe));
     if (has("pwsh.exe")) out.push({ id: "pwsh", label: "PowerShell 7", argv: ["pwsh"] });
@@ -66,14 +92,14 @@ async function discoverTerminals(on) {
     if (has("cmd.exe")) out.push({ id: "cmd", label: "Command Prompt", argv: ["cmd"] });
     const gitBash = found.find((p) => /git/i.test(p) && p.toLowerCase().endsWith(BACKSLASH + "bash.exe"));
     if (gitBash) out.push({ id: "gitbash", label: "Git Bash", argv: [gitBash, "--login", "-i"] });
-    const w = await exec("wsl.exe", ["-l", "-q"], { on, timeout: 8000 }).catch(() => null);
+    const w = await exec("wsl.exe", ["-l", "-q"], opt).catch(() => null);
     const distros = String(w?.stdout ?? "").replace(/\u0000/g, "").split(/\r?\n/).map((l) => l.trim())
       .filter((d) => d && !/^docker-desktop/i.test(d));
     for (const d of distros) out.push({ id: `wsl-${d}`, label: d, argv: ["wsl.exe", "-d", d], tag: "WSL" });
     if (out[0]) out[0].default = true;
   } else {
-    const r = await exec("cat", ["/etc/shells"], { on, timeout: 5000 }).catch(() => null);
-    const sh = await exec("sh", ["-c", "printf %s \"$SHELL\""], { on, timeout: 5000 }).catch(() => null);
+    const r = await exec("cat", ["/etc/shells"], opt).catch(() => null);
+    const sh = await exec("sh", ["-c", "printf %s \"$SHELL\""], opt).catch(() => null);
     const mine = String(sh?.stdout ?? "").trim();
     const seen = new Set();
     for (const path of String(r?.stdout ?? "").split(/\r?\n/).map((l) => l.trim())) {
@@ -94,27 +120,45 @@ export default class AwsomeMenu extends View {
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.nav = { at: -1, open: null, subAt: -1 };
-    // Cached per machine, so a remote space never shows this machine's terminals or agents.
-    const machineKey = this.space()?.machine ?? "local";
-    const cache = (shared(`${NAME}.cache`) ?? {})[machineKey] ?? {};
-    this.terminals = cache.terminals ?? null;
-    this.agents = cache.agents ?? null;
-    this.git = null;
-    this.settings = DEFAULT_SETTINGS;
+    // Cached per machine, so a remote space never shows this machine's terminals or agents. The
+    // menu shows the cache at once; the discovery runs again only when the cache is older than CACHE_TTL.
     const s = this.space();
+    const machineKey = s?.machine ?? "local";
+    const entry = (shared(`${NAME}.cache`) ?? {})[machineKey] ?? null;
+    const lastCheck = Math.max(entry?.at ?? 0, checked.get(machineKey) ?? 0);
+    const stale = !entry || Date.now() - lastCheck > CACHE_TTL;
+    const folder = place(s);
+    const repoKey = `${machineKey}|${folder}`;
+    const unknownRepo = !repos.has(repoKey);
+    this.terminals = entry?.terminals ?? null;
+    this.agents = entry?.agents ?? null;
+    this.git = repos.has(repoKey) ? true : null;
+    this.settings = DEFAULT_SETTINGS;
     cx.spawn(async (cx) => {
       try { this.settings = (await loadSettings(NAME, DEFAULT_SETTINGS)).settings; } catch {}
       cx.notify();
+      if (!stale && !unknownRepo) return;
+      if (stale) checked.set(machineKey, Date.now());
       const [terminals, agents, git] = await Promise.all([
-        discoverTerminals(s?.machine ?? undefined).catch(() => this.terminals ?? []),
-        knownAgents({ on: s?.machine ?? null }).catch(() => this.agents ?? []),
-        exec("git", ["rev-parse", "--is-inside-work-tree"], { cwd: place(s), on: s?.machine ?? undefined, timeout: 5000 }).then((r) => r.code === 0).catch(() => false),
+        stale ? discoverTerminals(s?.machine ?? undefined, folder).catch(() => this.terminals ?? []) : this.terminals,
+        stale ? knownAgents({ on: s?.machine ?? null }).catch(() => this.agents ?? []) : this.agents,
+        unknownRepo ? exec("git", ["rev-parse", "--is-inside-work-tree"], { cwd: folder || undefined, on: s?.machine ?? undefined, timeout: 10000 }).then((r) => r.code === 0).catch(() => false) : true,
       ]);
+      const next = { terminals, agents: slimAgents(agents) };
+      const shown = { terminals: this.terminals, agents: this.agents ? slimAgents(this.agents) : null };
+      const gitWas = this.git;
+      if (git === true) repos.add(repoKey);
       this.terminals = terminals;
       this.agents = agents;
       this.git = git;
-      setShared(`${NAME}.cache`, { ...(shared(`${NAME}.cache`) ?? {}), [machineKey]: { terminals, agents: agents.map(({ key, name, icon, tint, run: argv, installed }) => ({ key, name, icon, tint, run: argv, installed })) } });
-      cx.notify();
+      if (stale) {
+        const cur = shared(`${NAME}.cache`) ?? {};
+        const was = cur[machineKey];
+        if (!was || !sameJSON(next, { terminals: was.terminals ?? null, agents: was.agents ?? null })) {
+          setShared(`${NAME}.cache`, { ...cur, [machineKey]: { ...next, at: Date.now() } });
+        }
+      }
+      if (!sameJSON(next, shown) || git !== gitWas) cx.notify();
     });
   }
 
@@ -341,7 +385,7 @@ export default class AwsomeMenu extends View {
       .child(menuView({ id: NAME, entries, at: nav.at, run: go, mono: MONO, open: nav.open, subAt: nav.subAt,
         onOpen: (id, cx) => { if (nav.open !== id) { nav.open = id; nav.subAt = -1; cx.notify(); } },
         onDismiss: () => this.close(),
-        onSize: (s) => setShared(`${NAME}.rendered`, { scope, width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }) }));
+        onSize: (s) => reportRendered(this, { scope, width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }) }));
   }
 }
 
@@ -361,7 +405,7 @@ Object.assign(AwsomeMenu.prototype, {
       })
       .child(pickerView({ id: `${NAME}-looks`, hues, ...parts, color: cur.color, icon: cur.icon, at: nav.at,
         onPick: (kind, value) => this.pick(kind, value), onDismiss: () => this.close(),
-        onSize: (s) => setShared(`${NAME}.rendered`, { scope: "looks", width: Math.round(s.width), height: Math.round(s.height), expected: pickerFrame(parts), at: Date.now() }) }));
+        onSize: (s) => reportRendered(this, { scope: "looks", width: Math.round(s.width), height: Math.round(s.height), expected: pickerFrame(parts), at: Date.now() }) }));
   },
 
   renderClose() {
@@ -370,7 +414,7 @@ Object.assign(AwsomeMenu.prototype, {
     const yes = () => { this.close(); for (const s of list) run("space.close", { id: s.id, confirmed: true }); };
     const size = { width: CONFIRM.width, height: confirmHeight(text) };
     return div().w(size.width).h(size.height).track_focus(this.handle)
-      .on_size_change((s) => setShared(`${NAME}.rendered`, { scope: "close", width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }))
+      .on_size_change((s) => reportRendered(this, { scope: "close", width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }))
       .on_key_down((ev, cx) => { if (confirmKey(ev.key, yes, () => this.close())) cx.stop_propagation(); })
       .child(confirmView({ id: `${NAME}-close`, title: `Close ${list.length} spaces?`, ...text, action: "Close spaces", danger: true,
         onConfirm: yes, onCancel: () => this.close(), mono: MONO }));
@@ -380,8 +424,9 @@ Object.assign(AwsomeMenu.prototype, {
 // The space's folder in the system file manager.
 async function revealFolder(abs) {
   const platform = window()?.platform;
-  if (platform === "macos") await exec("open", ["--", abs]);
-  else if (platform === "windows") await exec("explorer.exe", [abs.split("/").join(BACKSLASH)]);
-  else await exec("xdg-open", [abs]);
+  const opt = { cwd: abs, timeout: 10000 };
+  if (platform === "macos") await exec("open", ["--", abs], opt);
+  else if (platform === "windows") await exec("explorer.exe", [abs.split("/").join(BACKSLASH)], opt);
+  else await exec("xdg-open", [abs], opt);
 }
 

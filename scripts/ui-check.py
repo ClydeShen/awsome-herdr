@@ -721,7 +721,22 @@ def c16_git_writes():
                      "move it into awsome-changes, or read instead (docs/REQUIREMENTS.md section 4.0)")
 
 
-CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes]
+# MOD-STANDARDS R1.6: a timer's or an event's cx is not valid after an await ("cx is no longer valid").
+# An async timer callback is exactly that mistake; put the awaiting part in cx.spawn(async (cx) => ...).
+ASYNC_TIMER = re.compile(r"""\.timer\.(?:after|every)\([^,()]+,\s*async\b""")
+
+
+def c17_async_timer():
+    """A timer callback is never async: its cx dies at the first await (MOD-STANDARDS R1.6)."""
+    for path, src in mod_js():
+        code = strip_comments(src)
+        for m in ASYNC_TIMER.finditer(code):
+            line = code[: m.start()].count("\n") + 1
+            fail("C17", "MOD-STANDARDS R1.6", f"{path}:{line} has an async timer callback; its cx is invalid after the first await",
+                 "keep the callback synchronous and run the awaiting part in cx.spawn(async (cx) => ...)")
+
+
+CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer]
 
 
 def main():

@@ -6,7 +6,7 @@
 // update wiped can be put back.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState, Input, Select, Popup, Checkbox } from "gpui-base";
-import { appHome, home, exec, readTextFile, writeTextFile, theme, props, closeOverlay, run, window, layout, keys as boundKeys, commands, nextCommand, shared } from "herdr";
+import { appHome, home, exec, readTextFile, writeTextFile, theme, props, closeOverlay, run, window, layout, keys as boundKeys, commands, nextCommand, shared, watchFolder } from "herdr";
 import {
   fieldsOf,
   getPath,
@@ -69,6 +69,10 @@ export default class AwsomeConfig extends View {
     this.installedSearch = InputState.new({ placeholder: "Search mods" });
     this.installedSearch.on("change", (_e, cx) => cx.notify());
     this.loaded = false;
+    this.closed = false; // set by close(); ends the watch loop
+    this.loading = false; // a load is running
+    this.loadAgain = false; // a load was asked for while one ran
+    this.loadAway = false; // a change came while the window was inactive
     this.section = null;
     this.inputs = {}; // "mod:key" → { state, focused }
     this.unticked = new Set();
@@ -95,11 +99,37 @@ export default class AwsomeConfig extends View {
       cx.notify();
     });
     // Picks up edits made by hand, or by an update, while the dialog is open.
-    cx.timer.every(POLL_MS, (cx) =>
-      cx.spawn(async (cx) => {
-        if (await this.load()) cx.notify();
-      }),
-    );
+    cx.spawn((cx) => this.watchMods(cx));
+  }
+
+  // Reloads when something under the app home's mods folder changes. A watch that ends without a change
+  // (released or reclaimed) reloads too, since it may have missed some. Falls back to a poll if no watch starts.
+  async watchMods(cx) {
+    for (;;) {
+      try {
+        await watchFolder(`${appHome()}/mods`);
+      } catch {
+        await new Promise((r) => cx.timer.after(POLL_MS, r));
+      }
+      if (this.closed) return;
+      if (window()?.active === false) {
+        if (!this.loadAway) this.waitActive(cx);
+        continue;
+      }
+      if (await this.load()) cx.notify();
+    }
+  }
+
+  // The window is inactive: check each second and load once it is active again.
+  waitActive(cx) {
+    this.loadAway = true;
+    cx.timer.after(1000, (cx) => {
+      if (this.closed) return;
+      if (window()?.active === false) return this.waitActive(cx);
+      this.loadAway = false;
+      // A timer's cx is not valid after an await: the load runs in a task of its own.
+      cx.spawn(async (cx) => { if (await this.load()) cx.notify(); });
+    });
   }
 
   keptFolder() {
@@ -107,7 +137,26 @@ export default class AwsomeConfig extends View {
   }
 
   // Every installed mod with settings: described by its mod.schema.json, or set in its mod.json. Returns whether anything changed.
+  // One load at a time: a call made while one runs makes it run once more when it ends.
   async load() {
+    if (this.loading) {
+      this.loadAgain = true;
+      return false;
+    }
+    this.loading = true;
+    try {
+      let changed = false;
+      do {
+        this.loadAgain = false;
+        changed = (await this.scan()) || changed;
+      } while (this.loadAgain);
+      return changed;
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async scan() {
     const { program, args } = pickListMods(`${appHome()}/mods`, window()?.platform);
     const listing = await exec(program, args);
     const names = listing.stdout.split("\n").map((n) => n.replace(/\/$/, "")).filter(Boolean);
@@ -405,6 +454,7 @@ export default class AwsomeConfig extends View {
   }
 
   close() {
+    this.closed = true;
     const overlay = props()?.overlay;
     if (overlay) closeOverlay(overlay);
   }
