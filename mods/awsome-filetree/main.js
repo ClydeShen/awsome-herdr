@@ -7,7 +7,7 @@
 // layout's pane frame, fonts from settings().
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle, TextView } from "gpui-base";
-import { fileIcon as packIcon, followFileIcons } from "./file-icons.js";
+import { fileIcon as packIcon, followFileIcons, loadFileIcons } from "./file-icons.js";
 import { menuView, menuHeight, menuWidth, menuKey, keyFor, tidy } from "./menu.js"; // shared awsome-* menu (identical copies in each mod) // identical copy of awsome-icons' loader (mods cannot import across folders)
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
 import { gitColor, GIT_WORD } from "./git-status.js";
@@ -21,7 +21,7 @@ import { editRow } from "./editrow.js";
 import { commitEdit } from "./editcommit.js";
 import { undoLast } from "./editundo.js";
 import { loadSettings } from "./settings.js"; // identical copy of awsome-viewer's settings reader
-import { spaces, panes, agents, focused, exec, readTextFile, writeTextFile, theme, settings, window, layout, appHome, props, run, notify, openOverlay, closeOverlay, shared, setShared, nextCommand } from "herdr";
+import { spaces, panes, agents, focused, exec, readTextFile, writeTextFile, theme, settings, window, layout, appHome, props, run, notify, openOverlay, closeOverlay, shared, setShared, nextCommand, checking } from "herdr";
 
 const NAME = "awsome-filetree";
 // Names, paths and branches are set in the terminal font so O/0 and I/l/1 stay apart (docs/REQUIREMENTS.md §2.2).
@@ -148,16 +148,16 @@ function location() {
 // ── opening files ──────────────────────────────────────────────────────────────────────
 async function openExternal(abs) {
   const platform = window()?.platform;
-  const r = platform === "macos" ? await exec("open", ["--", abs])
-    : platform === "windows" ? await exec("powershell", ["-NoProfile", "-Command", `Invoke-Item -LiteralPath ${psQuote(abs)}`])
-    : await exec("xdg-open", [abs]);
+  const r = platform === "macos" ? await exec("open", ["--", abs], { timeout: 10000 })
+    : platform === "windows" ? await exec("powershell", ["-NoProfile", "-Command", `Invoke-Item -LiteralPath ${psQuote(abs)}`], { timeout: 10000 })
+    : await exec("xdg-open", [abs], { timeout: 10000 });
   if (r.code !== 0) throw new Error(r.stderr.trim() || "No app opens this file");
 }
 async function revealExternal(abs) {
   const platform = window()?.platform;
-  if (platform === "macos") await exec("open", ["-R", "--", abs]);
-  else if (platform === "windows") await exec("explorer.exe", [`/select,${abs.replace(/\//g, "\\")}`]);
-  else await exec("xdg-open", [abs.replace(/\/[^/]*$/, "") || "/"]);
+  if (platform === "macos") await exec("open", ["-R", "--", abs], { timeout: 10000 });
+  else if (platform === "windows") await exec("explorer.exe", [`/select,${abs.replace(/\//g, "\\")}`], { timeout: 10000 });
+  else await exec("xdg-open", [abs.replace(/\/[^/]*$/, "") || "/"], { timeout: 10000 });
 }
 function copy(cx, text) {
   cx.write_to_clipboard(text);
@@ -214,7 +214,6 @@ class FileTree extends View {
     this.openPreview = "slot"; this.previewDelay = 250; this.waiting = null;
     this.confirmDelete = true; // confirm.delete in mod.json; read below
     this.handle = cx.focus_handle();
-    followFileIcons(this, cx);
     this.scroll = VirtualListScrollHandle.new();
     this.config = { ...DEFAULTS };
     let prefs = {};
@@ -232,33 +231,65 @@ class FileTree extends View {
     this.input.on("submit", (_e, cx) => this.jump(cx));
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
-    this.reset(null, null);
+    this.reset(null, null, cx);
+    // herdr-app check renders the view once. The view still draws with the settings and the icon
+    // table, so those are read; no watch, timer, command loop or Git read is started.
+    if (checking()) {
+      this.fileIcons ??= null;
+      cx.spawn(async (cx) => { this.fileIcons = await loadFileIcons(this); await this.readSettings(cx); });
+      return;
+    }
+    followFileIcons(this, cx);
     cx.spawn(async (cx) => { for (;;) this.command(await nextCommand(), cx); });
-    cx.spawn(async (cx) => {
-      try {
-        const text = await readTextFile(`${appHome()}/mods/${NAME}/config.json`);
-        if (text) this.config = { ...DEFAULTS, ...JSON.parse(text) };
-      } catch (e) { notify({ title: "awsome-filetree: config.json is invalid", body: String(e), level: "warning", timeout: 4000 }); }
-      // The schema limits these (mod.schema.json), so they are taken as given.
-      const { preview = "slot", previewDelay = 250 } = JSON.parse(await readTextFile(`${appHome()}/mods/${NAME}/mod.json`)).settings?.open ?? {};
-      this.openPreview = preview; this.previewDelay = previewDelay;
-      this.statusLetter = Boolean(JSON.parse(await readTextFile(`${appHome()}/mods/${NAME}/mod.json`)).settings?.row?.statusLetter);
-      // Local patch: "open": "awsome-viewer" needs Awsome Viewer' viewer; without it, preview here.
-      this.hasAwsomeViewer = Boolean(await readTextFile(`${appHome()}/mods/awsome-viewer/mod.json`).catch(() => null));
-      const changesInstalled = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
-      const gitSetting = JSON.parse(await readTextFile(`${appHome()}/mods/${NAME}/mod.json`)).settings?.row?.git;
-      this.gitDecor = gitDecorOn(gitSetting, changesInstalled);
-      this.refreshGit(cx);
-      this.showSize ??= this.config.column === "size";
-      this.confirmDelete = (await loadSettings(NAME, { confirm: { delete: true } })).settings.confirm.delete;
-      cx.notify();
-    });
+    cx.spawn(async (cx) => { await this.readSettings(cx); this.refreshGit(cx); });
     cx.timer.every(500, (cx) => this.pollIfDue(cx));
     cx.timer.every(1000, (cx) => this.tick(cx));
   }
 
+  // The settings the view draws with, read at start. A broken config.json or mod.json keeps the defaults.
+  async readSettings(cx) {
+    try {
+      const text = await readTextFile(`${appHome()}/mods/${NAME}/config.json`);
+      if (text) this.config = { ...DEFAULTS, ...JSON.parse(text) };
+    } catch (e) { notify({ title: "awsome-filetree: config.json is invalid", body: String(e), level: "warning", timeout: 4000 }); }
+    let modSettings = {};
+    try { modSettings = JSON.parse(await readTextFile(`${appHome()}/mods/${NAME}/mod.json`))?.settings ?? {}; } catch {}
+    // The schema limits these (mod.schema.json), so they are taken as given.
+    const { preview = "slot", previewDelay = 250 } = modSettings.open ?? {};
+    this.openPreview = preview; this.previewDelay = previewDelay;
+    this.statusLetter = Boolean(modSettings.row?.statusLetter);
+    // Local patch: "open": "awsome-viewer" needs Awsome Viewer' viewer; without it, preview here.
+    this.hasAwsomeViewer = Boolean(await readTextFile(`${appHome()}/mods/awsome-viewer/mod.json`).catch(() => null));
+    const changesInstalled = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
+    this.gitDecor = gitDecorOn(modSettings.row?.git, changesInstalled);
+    this.showSize ??= this.config.column === "size";
+    this.confirmDelete = (await loadSettings(NAME, { confirm: { delete: true } })).settings.confirm.delete;
+    cx.notify();
+  }
+
+  // Herdr calls this when the copy closes. The root watch ends now, and its loop starts no other.
+  async close(cx) {
+    this.closed = true;
+    this.watchPending?.cancel(); this.watchPending = null;
+  }
+
   savePrefs() {
     try { localStorage.setItem("prefs", JSON.stringify({ showHidden: this.showHidden, showSize: this.showSize, view: this.view })); } catch {}
+  }
+
+  // Render may not write storage: the save runs in a turn of its own, queued once.
+  savePrefsLater(cx) {
+    if (this.prefsSaving) return;
+    this.prefsSaving = true;
+    cx.spawn(async () => { await null; this.prefsSaving = false; this.savePrefs(); });
+  }
+
+  // Herdr refuses input changes and notify while drawing, and a reset can come from render: the
+  // filter box is cleared in a turn of its own, queued once.
+  clearInputLater(cx) {
+    if (this.inputClearing) return;
+    this.inputClearing = true;
+    cx.spawn(async (cx) => { await null; this.inputClearing = false; this.input?.set_value(""); cx.notify(); });
   }
 
   // Several rows selected: the way back. Esc, a click on empty space, the bar's x and any plain
@@ -321,18 +352,20 @@ class FileTree extends View {
     return { root: loc.cwd, on: loc.on };
   }
 
-  reset(root, on) {
+  reset(root, on, cx) {
     this.edit = null; this.undo = [];
     if (this.ctx?.root) this.saved.set(this.ctx.key, { folders: this.folders, cursor: this.cursor });
     const key = JSON.stringify([root, on]), s = this.saved.get(key);
     this.cancelWait();
+    // The old root's watch ends with it: cancelled, its loop sees the copy is no longer current.
+    this.watchPending?.cancel(); this.watchPending = null; this.watchFailed = false;
     this.ctx = { key, root, on }; this.root = root; this.on = on;
     this.entries = new Map(); this.folders = new Set(s?.folders); this.pending = new Set();
     this.cursor = s?.cursor ?? ""; this.git = emptyGit(); this.index = null; this.hits = null;
     this.sizes = new Map(); this.sizing = new Set(); this.error = null; this.limited = false;
     this.loading = false; this.again = false; this.gitBusy = false; this.gitAgain = false; this.holds = new Map(); this.watched = null; this.scrollTo = this.cursor || null;
     this.pollAt = 0; this.pollEvery = this.listEvery = this.gitEvery = 10000; this.awayDirs = null;
-    if (this.query) { this.query = ""; this.input?.set_value(""); }
+    if (this.query) { this.query = ""; this.clearInputLater(cx); }
     this.closePreview();
   }
 
@@ -341,7 +374,7 @@ class FileTree extends View {
   sync(cx) {
     const { root, on } = this.wanted();
     if (root === this.root && on === this.on) return;
-    this.reset(root, on);
+    this.reset(root, on, cx);
     this.refresh(cx);
   }
 
@@ -475,7 +508,7 @@ class FileTree extends View {
       this.sizing.add(rel);
       cx.spawn(async (cx) => {
         try {
-          const r = await exec("du", ["-sk", "--", join(ctx.root, rel)], { on: ctx.on });
+          const r = await exec("du", ["-sk", "--", join(ctx.root, rel)], { on: ctx.on, timeout: 30000 });
           const kb = Number(r.stdout.split(/\s/)[0]);
           if (this.current(ctx)) this.sizes.set(rel, Number.isFinite(kb) ? kb * 1024 : -1);
         } catch { if (this.current(ctx)) this.sizes.set(rel, -1); }
@@ -553,7 +586,7 @@ class FileTree extends View {
         else {
           const argv = words(how), dir = abs.replace(/[\\/][^\\/]*$/, "");
           const filled = argv.map((w) => w.replace(/\{(path|dir)\}/g, (_, k) => (k === "path" ? abs : dir)));
-          const r = await exec(filled[0], [...filled.slice(1), ...(argv.some((w) => w.includes("{path}")) ? [] : [abs])], { cwd: dir });
+          const r = await exec(filled[0], [...filled.slice(1), ...(argv.some((w) => w.includes("{path}")) ? [] : [abs])], { cwd: dir, timeout: 30000 });
           if (r.code !== 0) throw new Error(r.stderr.trim() || `${filled[0]} exited ${r.code}`);
         }
       } catch (e) { notify({ title: "Could not open the file", body: String(e?.message ?? e), level: "error", timeout: 4000 }); this.show(rel, cx); }
@@ -1041,11 +1074,12 @@ class FileTree extends View {
     }
     // Another mod (session-bar's changed chip) asks for a view.
     const go = shared(`${NAME}.goto`);
-    if (go && go.n !== this.seenGoto) { this.seenGoto = go.n; if (go.root === this.root) this.enterFolder(go.rel, cx); }
+    // Drawing here: enterFolder may clear the filter box, which waits for a turn of its own.
+    if (go && go.n !== this.seenGoto) { this.seenGoto = go.n; if (go.root === this.root) cx.spawn(async (cx) => { await null; this.enterFolder(go.rel, cx); cx.notify(); }); }
     const want = shared(`${NAME}.view`);
     if (want && want.n !== this.seenView) {
       this.seenView = want.n;
-      if (VIEWS.some(([v]) => v === want.view) && want.view !== this.view) { this.view = want.view; this.hits = null; this.clearSelection(true); this.closePreview(); this.savePrefs(); }
+      if (VIEWS.some(([v]) => v === want.view) && want.view !== this.view) { this.view = want.view; this.hits = null; this.clearSelection(true); this.closePreview(); this.savePrefsLater(cx); }
     }
     const t = theme(), look = frameLook(), R = look.radius, now = Date.now();
     const rows = this.file ? [] : this.rows();
@@ -1108,12 +1142,12 @@ class FileTree extends View {
         .on_mouse_down("left", (e, cx) => {
           this.lastDown = { mods: e.modifiers, count: e.click_count };
           // Below the last row only: with the list scrolled it is taller than the view, so this never fires.
-          if (this.sel.size && e.local_position && e.local_position.y > this.rows().length * ROW + 4) { this.clearSelection(); cx.notify(); }
+          if (this.sel.size && e.local_position && e.local_position.y / (settings().zoom ?? 1) > this.rows().length * ROW + 4) { this.clearSelection(); cx.notify(); }
         })
         // Right-click on the blank space: New file / New folder in the root. A right-click on a row is
         // the list's own (below), and the same "below the last row" test keeps the two apart.
         .on_mouse_down("right", (e, cx) => {
-          if (this.root && !this.hits && !this.edit && e.local_position && e.local_position.y > this.rows().length * ROW + 4) { this.openBlankMenu(); cx.notify(); }
+          if (this.root && !this.hits && !this.edit && e.local_position && e.local_position.y / (settings().zoom ?? 1) > this.rows().length * ROW + 4) { this.openBlankMenu(); cx.notify(); }
         })
         // One more item at the end: panel.end of space, so the last row isn't flush with the
         // panel's edge and the end reads as the end (§4.5b B4).

@@ -261,6 +261,7 @@ export const groupMethods = {
     if (!r) return;
     this.renaming = null;
     if (save) this.editGroup(r.id, { name: r.input.value().trim() });
+    r.input.blur();
     r.input.release();
     cx.notify();
   },

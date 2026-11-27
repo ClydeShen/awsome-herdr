@@ -1,5 +1,5 @@
 // Which toolbar actions show, and in what order, saved per layout and toolbar.
-import { shared, setShared, openOverlay } from "herdr";
+import { shared, setShared, openOverlay, settings } from "herdr";
 import { toolbarPreferences, toolbarPartition, placeToolbarAction } from "../actions/toolbar.js";
 
 const PREFERENCES_KEY = "awsome-tabs.toolbar";
@@ -23,7 +23,9 @@ export const arrangementMethods = {
   },
 
   toolbar() {
-    const limit = Math.max(0, Math.floor(((this.width ?? 1200) - 350) / 100));
+    // this.width is window px (tab-bar.js on_size_change); 350 and 100 are design px.
+    const width = this.width == null ? 1200 : this.width / (settings().zoom || 1);
+    const limit = Math.max(0, Math.floor((width - 350) / 100));
     return toolbarPartition(this.entries(), this.preferences(), limit);
   },
 

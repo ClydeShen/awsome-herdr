@@ -6,7 +6,7 @@
 // update wiped can be put back.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState, Input, Select, Popup, Checkbox } from "gpui-base";
-import { appHome, home, exec, readTextFile, writeTextFile, theme, props, closeOverlay, run, window, layout, keys as boundKeys, commands, nextCommand, shared, watchFolder } from "herdr";
+import { appHome, home, exec, readTextFile, writeTextFile, theme, props, closeOverlay, run, window, layout, keys as boundKeys, commands, nextCommand, shared, watchFolder, checking } from "herdr";
 import {
   fieldsOf,
   getPath,
@@ -69,7 +69,7 @@ export default class AwsomeConfig extends View {
     this.installedSearch = InputState.new({ placeholder: "Search mods" });
     this.installedSearch.on("change", (_e, cx) => cx.notify());
     this.loaded = false;
-    this.closed = false; // set by close(); ends the watch loop
+    this.closed = false; // set when the dialog closes or Herdr tears the view down; ends the watch loop
     this.loading = false; // a load is running
     this.loadAgain = false; // a load was asked for while one ran
     this.loadAway = false; // a change came while the window was inactive
@@ -84,6 +84,8 @@ export default class AwsomeConfig extends View {
     this.openMenu = null; // the dropdown that's open
     this.menuIndex = 0;
     this.rec = null; // the shortcut being recorded: { id, mod, field, held, captured }
+    // herdr-app check runs init too: start no process, watch or write while checking.
+    if (checking()) return;
     cx.spawn(async (cx) => {
       for (;;) {
         const c = String(await nextCommand()).replace(/^awsome-config[.]/, "");
@@ -158,7 +160,7 @@ export default class AwsomeConfig extends View {
 
   async scan() {
     const { program, args } = pickListMods(`${appHome()}/mods`, window()?.platform);
-    const listing = await exec(program, args);
+    const listing = await exec(program, args, { timeout: 10000 });
     const names = listing.stdout.split("\n").map((n) => n.replace(/\/$/, "")).filter(Boolean);
     const mods = [];
     const entries = [];
@@ -360,7 +362,7 @@ export default class AwsomeConfig extends View {
     try {
       if (mod.keptRaw === null) {
         const { program, args } = pickMkdir(this.keptFolder(), window()?.platform);
-        await exec(program, args);
+        await exec(program, args, { timeout: 10000 });
       }
       await writeTextFile(mod.keptPath, text, mod.keptRaw);
       mod.kept = next;
@@ -417,7 +419,7 @@ export default class AwsomeConfig extends View {
       if (kept !== (keptRaw ?? "{}\n")) {
         if (keptRaw === null) {
           const { program, args } = pickMkdir(this.keptFolder(), window()?.platform);
-          await exec(program, args);
+          await exec(program, args, { timeout: 10000 });
         }
         await writeTextFile(keptPath, kept, keptRaw);
       }
@@ -453,10 +455,16 @@ export default class AwsomeConfig extends View {
     });
   }
 
-  close() {
+  // Closes the dialog. (Not close(): that name is Herdr's cleanup hook, below.)
+  dismiss() {
     this.closed = true;
     const overlay = props()?.overlay;
     if (overlay) closeOverlay(overlay);
+  }
+
+  // Herdr's cleanup hook, run once at teardown: only ends the watch loop.
+  async close(_cx) {
+    this.closed = true;
   }
 
   // Pieces, as Herdr's Settings draws them -------------------------------
@@ -1069,7 +1077,7 @@ export default class AwsomeConfig extends View {
           ),
       )
       .child(this.navItem(t, INSTALLED, "Installed mods", false, "package"))
-      .child(this.navItem(t, "herdr", "Herdr settings", false, "gear-six", () => { this.close(); run("app.settings"); }));
+      .child(this.navItem(t, "herdr", "Herdr settings", false, "gear-six", () => { this.dismiss(); run("app.settings"); }));
   }
 
   // One row on the left: a mod's page, the Installed page, or (with act) an action.
@@ -1122,7 +1130,7 @@ export default class AwsomeConfig extends View {
         }
         if (e.key !== "escape") return;
         cx.stop_propagation();
-        this.close();
+        this.dismiss();
       })
       .on_modifiers_changed((e, cx) => {
         if (!this.rec || this.rec.captured) return;

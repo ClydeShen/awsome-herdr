@@ -95,7 +95,6 @@ export class Spaces {
   init(_props, cx) {
     this.prObserver = new PRStatusObserver();
     this.settings = DEFAULT_SETTINGS;
-    this.applySettings(cx);
     // Repository caches are keyed by [machine, folder], so equal paths on
     // different machines cannot share Git or PR state. null means not a repo.
     this.git = Object.create(null);
@@ -166,6 +165,7 @@ export class Spaces {
     }
     // A check loads the mod once and nothing more: no helpers, no timers, no Git.
     if (checking()) return;
+    this.applySettings(cx);
     // The colors the Appearance picker offers, from the one table that draws them.
     if (JSON.stringify(shared("awsome-sidebar.hues")) !== JSON.stringify(AVATAR_COLORS)) setShared("awsome-sidebar.hues", AVATAR_COLORS);
     this.refreshMachines(cx);

@@ -3,7 +3,7 @@
 // opens Better Config, and shows only when that mod is installed.
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, run, updates, readTextFile, appHome, window } from "herdr";
+import { theme, run, updates, readTextFile, appHome, window, checking } from "herdr";
 import { keyFor } from "../menu.js"; // shared awsome-* menu helpers (identical copies in each mod)
 
 // A button's tooltip, with its key when one is bound (docs/REQUIREMENTS.md 2.5).
@@ -16,13 +16,19 @@ import { Icon, SIZE } from "./ui.js";
 export class Footer {
   init(_given, cx) {
     this.hasConfig = false;
+    // A check reads nothing here (R1.13).
+    if (checking()) return;
     // shortcut: checked once, so installing Better Config shows the button after the next reload.
-    readTextFile(`${appHome()}/mods/awsome-config/mod.json`)
-      .then((raw) => {
-        this.hasConfig = raw !== null;
-        cx?.notify();
-      })
-      .catch(() => {});
+    cx.spawn(async (cx) => {
+      let raw;
+      try {
+        raw = await readTextFile(`${appHome()}/mods/awsome-config/mod.json`);
+      } catch {
+        return;
+      }
+      this.hasConfig = raw !== null;
+      cx.notify();
+    });
   }
 
   button(id, label, action, t, icons) {

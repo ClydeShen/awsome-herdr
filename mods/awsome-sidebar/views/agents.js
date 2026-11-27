@@ -16,6 +16,7 @@ import {
   setAgentOrder,
   window,
   layout,
+  checking,
 } from "herdr";
 import { findNode } from "./find-node.js";
 import { later } from "./later.js";
@@ -182,6 +183,8 @@ export class Agents {
     if (!Array.isArray(this.pendingPins)) this.pendingPins = [];
     this.migratingPins = new Set();
     this.nameBy = DEFAULT_SETTINGS.agent_name;
+    // A check starts no timer and no read here (R1.13).
+    if (checking()) return;
     // The "changed N min ago" labels: a redraw every 30 s, paused while the window is in the background.
     cx.timer.every(30000, (cx) => {
       if (window()?.active !== false) cx.notify();

@@ -3,6 +3,9 @@
 import { exec } from "herdr";
 
 export const PR_POLL_MS = 60000;
+// exec defaults to 30 s. Git reads use the same limit as checkouts.js; gh is a network call, so it gets more.
+const GIT_TIMEOUT_MS = 10000;
+const GH_TIMEOUT_MS = 20000;
 export const prPlaceKey = (machine, folder) => JSON.stringify([machine ?? null, folder]);
 const PR_FIELDS =
   "id,number,title,url,state,isDraft,headRefName,headRepository,updatedAt,statusCheckRollup,reviewDecision,mergeStateStatus";
@@ -105,7 +108,7 @@ export class PRStatusObserver {
 
   async lookup(place) {
     const git = (args) =>
-      exec("git", ["--no-optional-locks", ...args], { cwd: place.folder, on: place.machine });
+      exec("git", ["--no-optional-locks", ...args], { cwd: place.folder, on: place.machine, timeout: GIT_TIMEOUT_MS });
     const head = await git(["symbolic-ref", "--quiet", "--short", "HEAD"]);
     if (head.code !== 0) {
       if (head.code === 1 || /not a git repository/i.test(head.stderr ?? "")) return [];
@@ -183,7 +186,7 @@ export class PRStatusObserver {
     if (cached && Date.now() - cached.at < PR_POLL_MS) return cached.data;
     // Stamp when the call started, like the poll does, so the next poll never lands on this entry.
     const at = Date.now();
-    const result = await exec("gh", args);
+    const result = await exec("gh", args, { timeout: GH_TIMEOUT_MS });
     if (result.code !== 0)
       throw new Error((result.stderr || "GitHub unavailable; check gh auth login").trim());
     const data = JSON.parse(result.stdout);

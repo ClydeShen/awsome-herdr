@@ -15,7 +15,12 @@ export class Lists {
     this.spaces.init(props, cx);
     this.agents = new Agents();
     this.agents.init(props, cx);
-    const saved = localStorage.getItem("lists.tab");
+    let saved = null;
+    try {
+      saved = localStorage.getItem("lists.tab");
+    } catch {
+      /* Storage can be unavailable; fall back to Spaces. */
+    }
     this.tab = TABS.includes(saved) ? saved : "spaces";
   }
 

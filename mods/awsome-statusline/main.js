@@ -6,7 +6,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, keys, shared, setShared, openOverlay } from "herdr";
+import { spaces, agents, theme, run, window, keys, shared, setShared, openOverlay, settings } from "herdr";
 import { menuFrame } from "./menu.js";
 
 const ITEMS = "awsome-statusline.items";
@@ -16,12 +16,13 @@ const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
 // Sizes in px, estimated for the shrink decision: about 6.6 per character at 11.8, the 13px icon
 // with its 6px gap, a chip's 6px padding on each side. Gaps: 16 between Herdr's items, 4 between
 // chips, 10 between the two (so text is 16 from text everywhere, with a chip's own padding).
-const CHAR_PX = 6.6, ICON_PX = 13, GAP_PX = 6, CHIP_PAD = 6, BAR_PAD = 14;
+const CHAR_PX = 6.6, ICON_PX = 13, DOT_PX = 6, GAP_PX = 6, CHIP_PAD = 6, BAR_PAD = 14;
 const gapBetween = (a, b) => (a.native && b.native ? 16 : a.native || b.native ? 10 : 4);
 
+// e.dot is the width of a drawn dot in place of an icon (the agents item); it is drawn, not an icon.
 function widthOf(e, mode) {
   const text = mode === "icon" ? 0 : (e.text ?? "").length * CHAR_PX;
-  const icon = e.icon ? ICON_PX : 0;
+  const icon = e.dot ? DOT_PX : e.icon ? ICON_PX : 0;
   return icon + (icon && text ? GAP_PX : 0) + text + (e.native ? 0 : CHIP_PAD * 2);
 }
 
@@ -110,7 +111,7 @@ export default class AwsomeStatusline extends View {
         draw: (mode) => iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode) },
       ...(branch ? [{ key: "branch", native: true, order: 20, icon: ICON("branch"), text: branch,
         draw: () => iconLabel(ICON("branch"), branch, "full") }] : []),
-      { key: "agents", native: true, order: 100, icon: true, text: needs ? `${count} ${needText}` : count,
+      { key: "agents", native: true, order: 100, dot: true, text: needs ? `${count} ${needText}` : count,
         draw: () => h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(count)
           .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child(needText))) },
     ];
@@ -134,7 +135,11 @@ export default class AwsomeStatusline extends View {
     });
 
     return h_flex().size_full().px(BAR_PAD).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8).text_color(t.muted)
-      .on_size_change((s, cx) => { if (s.width !== this.width) { this.width = s.width; cx.notify(); } })
+      .on_size_change((s, cx) => {
+        // on_size_change reports window px (AGENTS.md "Event positions and on_size_change sizes are window px"); this.width is kept in design px.
+        const width = s.width / (settings().zoom || 1);
+        if (width !== this.width) { this.width = width; cx.notify(); }
+      })
       .child(h_flex().items_center().children(row(left)))
       .child(div().flex_1())
       .child(h_flex().items_center().children(row(right)));

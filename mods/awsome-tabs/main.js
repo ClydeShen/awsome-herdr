@@ -9,7 +9,7 @@
 //   actions/names.js       tabs named after what runs in them
 // actions/ holds the logic with no drawing, views/ui.js the shared look.
 import { View } from "gpui-kit";
-import { shared, setShared, nextCommand, props, notify, openOverlay, spaces } from "herdr";
+import { shared, setShared, nextCommand, props, notify, openOverlay, spaces, checking } from "herdr";
 import { loadSettings } from "./settings.js";
 import { buttons, execute } from "./actions/engine.js";
 import { panelMemoryMethods } from "./views/panel-memory.js";
@@ -20,7 +20,11 @@ import { menuMethods } from "./views/menu.js";
 import { nameMethods } from "./actions/names.js";
 
 // Preferences a person may change in the installed mod.json under `settings`.
-const DEFAULT_SETTINGS = { tabs: { max_width: 170, drag_delay: "0ms", auto_name: true, middle_click_close: true }, menu: { width: 240 } };
+const DEFAULT_SETTINGS = {
+  tabs: { max_width: 170, drag_delay: "0ms", auto_name: true, middle_click_close: true },
+  menu: { width: 240 },
+  keys: { space_menu: "" },
+};
 
 const DEFAULTS = {
   rememberPanels: { container: "panel", stack: "panel-body" },
@@ -53,13 +57,6 @@ class Tabs extends View {
 
   init(_props, cx) {
     this.settings = DEFAULT_SETTINGS;
-    cx.spawn(async (cx) => {
-      const { settings, problems } = await loadSettings("awsome-tabs", DEFAULT_SETTINGS);
-      this.settings = settings;
-      this.settingsReady = true;
-      for (const problem of problems) console.warn(`awsome-tabs mod.json settings: ${problem}`);
-      cx.notify();
-    });
     this.tabDrag = null;
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.panels = {};
@@ -69,9 +66,26 @@ class Tabs extends View {
     } catch {
       /* Ignore malformed saved preferences. */
     }
+    // herdr-app check runs init: start no helpers and write nothing there.
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      const { settings, problems } = await loadSettings("awsome-tabs", DEFAULT_SETTINGS);
+      this.settings = settings;
+      this.settingsReady = true;
+      for (const problem of problems) console.warn(`awsome-tabs mod.json settings: ${problem}`);
+      cx.notify();
+    });
     if (this.config().mode !== "overflow") {
       cx.spawn(async (cx) => {
-        for (;;) this.command(await nextCommand());
+        for (;;) {
+          const command = await nextCommand();
+          try {
+            this.command(command);
+          } catch (error) {
+            notify({ title: "Awsome Tabs", body: String(error.message ?? error), level: "error" });
+          }
+          cx.notify();
+        }
       });
     }
   }

@@ -5,18 +5,17 @@ import { appHome, readTextFile, watchFolder } from "herdr";
 
 const PACK = "mods/awsome-icons";
 
-// Read once per copy and shared by its views; reread only when Awsome Icons' folder changes.
-let table = null;
 const POLL_MS = 10000;
 // The longest path rule in the table has this many parts; the tests check it.
 const RULE_PARTS = 2;
 
 // The table, or null when Awsome Icons isn't installed, so the caller keeps its own icons.
-// reread: read icons.json again, as after an update or an uninstall. A reread gives a new object,
-// so a view can tell by identity alone whether it needs to redraw.
-export async function loadFileIcons(reread = false) {
-  if (!table || reread) table = await readTable();
-  return table;
+// Read once per copy: the table is kept on the view (the copy's mod instance) that asks for it,
+// so no copy shares another's table. reread: read icons.json again, as after an update or an
+// uninstall. A reread gives a new object, so a view can tell by identity alone whether it needs to redraw.
+export async function loadFileIcons(view, reread = false) {
+  if (!view.fileIconTable || reread) view.fileIconTable = await readTable();
+  return view.fileIconTable;
 }
 
 // Keeps view.fileIcons current and redraws the view when it changes: now, whenever Awsome Icons'
@@ -25,7 +24,7 @@ export async function loadFileIcons(reread = false) {
 export function followFileIcons(view, cx) {
   view.fileIcons ??= null;
   const show = async (cx, reread) => {
-    const next = await loadFileIcons(reread);
+    const next = await loadFileIcons(view, reread);
     if (next === view.fileIcons) return;
     view.fileIcons = next;
     cx.notify();

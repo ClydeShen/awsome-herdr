@@ -66,7 +66,7 @@ export const dataMethods = {
       // Catching up: the folders that changed while away, then Git (refresh always reads Git).
       const away = [...(this.awayDirs ?? [])];
       this.awayDirs = null;
-      this.refresh(cx, this.on ? undefined : away);
+      this.refresh(cx, this.on || this.watchFailed ? undefined : away);
     }
   },
 
@@ -80,7 +80,7 @@ export const dataMethods = {
   // Git is read on its own track (refreshGit): the listing never waits for it. The repository's top is
   // asked once per root, and the status and the line counts are read side by side.
   async readGit(ctx) {
-    const g = (args) => exec("git", [...READ, ...args], { cwd: ctx.root, on: ctx.on });
+    const g = (args) => exec("git", [...READ, ...args], { cwd: ctx.root, on: ctx.on, timeout: 10000 });
     const git = emptyGit();
     if (!ctx.top) {
       const top = await g(["rev-parse", "--show-toplevel", "--show-prefix"]).catch(() => null);
@@ -102,7 +102,14 @@ export const dataMethods = {
 
   // One Git read at a time; requests that come in meanwhile become one more read.
   refreshGit(cx) {
-    if (!this.gitDecor) { if (this.git?.top) { this.git = emptyGit(); cx.notify(); } return; }
+    if (!this.gitDecor) {
+      // Called while drawing (refresh, from render): the clear and its notify wait for a turn of their own, once.
+      if (this.git?.top && !this.gitClearing) {
+        this.gitClearing = true;
+        cx.spawn(async (cx) => { await null; this.gitClearing = false; this.git = emptyGit(); cx.notify(); });
+      }
+      return;
+    }
     if (!this.root) return;
     if (this.gitBusy) { this.gitAgain = true; return; }
     const ctx = this.ctx;
@@ -119,18 +126,25 @@ export const dataMethods = {
     });
   },
 
+  // The pending watch is kept (watchPending) so reset and close can cancel it; a cancelled watch
+  // resolves with [] and the loop ends, since the copy is no longer current or is closed.
   watch(cx) {
-    if (this.on || this.watched === this.root) return;
+    if (this.on || this.closed || this.watched === this.root) return;
     const ctx = this.ctx, root = this.root;
     this.watched = root;
     cx.spawn(async (cx) => {
       try {
-        while (this.current(ctx)) {
-          const paths = await watchFolder(root);
-          if (!this.current(ctx)) return;
+        while (this.current(ctx) && !this.closed) {
+          this.watchPending = watchFolder(root);
+          const paths = await this.watchPending;
+          this.watchFailed = false;
+          if (!this.current(ctx) || this.closed) return;
           this.changed(paths, cx);
         }
-      } catch { if (this.current(ctx)) this.watched = null; }
+      } catch {
+        // No watch (Linux limit, or the folder is gone): the poll re-lists the open folders instead (pollIfDue).
+        if (this.current(ctx)) { this.watched = null; this.watchFailed = true; }
+      }
     });
   },
 

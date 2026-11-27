@@ -194,7 +194,7 @@
         "mouse": "click outside the menu",
         "keys": "Esc",
         "code": [
-          "this.close()"
+          "this.dismiss()"
         ]
       }
     },

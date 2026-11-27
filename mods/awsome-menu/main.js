@@ -12,7 +12,7 @@
 // kept in shared("awsome-menu.size") so the next popup opens at the right size.
 
 import { View, div } from "gpui-kit";
-import { spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, exec, notify, shared, setShared } from "herdr";
+import { spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, exec, notify, shared, setShared, checking } from "herdr";
 import { menuView, menuFrame, menuNav, keyFor, tidy } from "./menu.js";
 import { pickerView, pickerFrame, pickerCells, pickerNav } from "./picker.js";
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "./confirm.js";
@@ -134,6 +134,8 @@ export default class AwsomeMenu extends View {
     this.agents = entry?.agents ?? null;
     this.git = repos.has(repoKey) ? true : null;
     this.settings = DEFAULT_SETTINGS;
+    // herdr-app check runs init too: start no discovery while checking.
+    if (checking()) return;
     cx.spawn(async (cx) => {
       try { this.settings = (await loadSettings(NAME, DEFAULT_SETTINGS)).settings; } catch {}
       cx.notify();
@@ -167,7 +169,8 @@ export default class AwsomeMenu extends View {
     return spaces().find((s) => s.id === id) ?? spaces().find((s) => s.active) ?? null;
   }
 
-  close() { closeOverlay(props().overlay); }
+  // Closes the popup. (Not close(): that name is Herdr's cleanup hook.)
+  dismiss() { closeOverlay(props().overlay); }
 
   scope() { const s = props()?.scope; return [...MENUS, "looks", "close"].includes(s) ? s : "plus"; }
 
@@ -372,19 +375,25 @@ export default class AwsomeMenu extends View {
       : scope === "statusline" ? this.statusEntries() : this.entries();
     const size = menuFrame(entries);
     const known = shared(`${NAME}.size`) ?? {};
-    if (known[scope]?.width !== size.width || known[scope]?.height !== size.height) setShared(`${NAME}.size`, { ...known, [scope]: size });
-    const go = (e, cx) => { this.close(); e.run(cx); };
+    // The write waits until this render is over, so it does not set off another render.
+    if (known[scope]?.width !== size.width || known[scope]?.height !== size.height) {
+      cx.spawn(async (cx) => {
+        await null;
+        setShared(`${NAME}.size`, { ...(shared(`${NAME}.size`) ?? {}), [scope]: size });
+      });
+    }
+    const go = (e, cx) => { this.dismiss(); e.run(cx); };
     const nav = this.nav;
     return div().size_full().track_focus(this.handle)
       .on_key_down((ev, cx) => {
         const digit = !nav.open && /^[1-9]$/.test(ev.key) ? entries.find((e) => e.digit === ev.key) : null;
         if (digit) { cx.stop_propagation(); go(digit, cx); return; }
-        if (!menuNav(nav, entries, ev.key, (e) => go(e, cx), () => this.close())) return;
+        if (!menuNav(nav, entries, ev.key, (e) => go(e, cx), () => this.dismiss())) return;
         cx.stop_propagation(); cx.notify();
       })
       .child(menuView({ id: NAME, entries, at: nav.at, run: go, mono: MONO, open: nav.open, subAt: nav.subAt,
         onOpen: (id, cx) => { if (nav.open !== id) { nav.open = id; nav.subAt = -1; cx.notify(); } },
-        onDismiss: () => this.close(),
+        onDismiss: () => this.dismiss(),
         onSize: (s) => reportRendered(this, { scope, width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }) }));
   }
 }
@@ -400,24 +409,24 @@ Object.assign(AwsomeMenu.prototype, {
     const pick = (c) => this.pick(c.kind, c.value);
     return div().size_full().track_focus(this.handle)
       .on_key_down((ev, cx) => {
-        if (!pickerNav(nav, cells, ev.key, pick, () => this.close())) return;
+        if (!pickerNav(nav, cells, ev.key, pick, () => this.dismiss())) return;
         cx.stop_propagation(); cx.notify();
       })
       .child(pickerView({ id: `${NAME}-looks`, hues, ...parts, color: cur.color, icon: cur.icon, at: nav.at,
-        onPick: (kind, value) => this.pick(kind, value), onDismiss: () => this.close(),
+        onPick: (kind, value) => this.pick(kind, value), onDismiss: () => this.dismiss(),
         onSize: (s) => reportRendered(this, { scope: "looks", width: Math.round(s.width), height: Math.round(s.height), expected: pickerFrame(parts), at: Date.now() }) }));
   },
 
   renderClose() {
     const list = this.chosen();
     const text = this.closeText(list);
-    const yes = () => { this.close(); for (const s of list) run("space.close", { id: s.id, confirmed: true }); };
+    const yes = () => { this.dismiss(); for (const s of list) run("space.close", { id: s.id, confirmed: true }); };
     const size = { width: CONFIRM.width, height: confirmHeight(text) };
     return div().w(size.width).h(size.height).track_focus(this.handle)
       .on_size_change((s) => reportRendered(this, { scope: "close", width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }))
-      .on_key_down((ev, cx) => { if (confirmKey(ev.key, yes, () => this.close())) cx.stop_propagation(); })
+      .on_key_down((ev, cx) => { if (confirmKey(ev.key, yes, () => this.dismiss())) cx.stop_propagation(); })
       .child(confirmView({ id: `${NAME}-close`, title: `Close ${list.length} spaces?`, ...text, action: "Close spaces", danger: true,
-        onConfirm: yes, onCancel: () => this.close(), mono: MONO }));
+        onConfirm: yes, onCancel: () => this.dismiss(), mono: MONO }));
   },
 });
 
