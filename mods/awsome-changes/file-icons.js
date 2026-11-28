@@ -1,7 +1,7 @@
 // Picks a file's or folder's icon from Awsome Icons, the way VS Code's Material Icon Theme does.
 // Shared between this repo's mods: each keeps an identical copy, because a mod can't import from
 // another's folder. The icons themselves are read by path, so only Awsome Icons holds them.
-import { appHome, readTextFile, watchFolder } from "herdr";
+import { appHome, readTextFile, watchFolder, checking } from "herdr";
 
 const PACK = "mods/awsome-icons";
 
@@ -23,6 +23,8 @@ export async function loadFileIcons(view, reread = false) {
 // installing it needs no restart.
 export function followFileIcons(view, cx) {
   view.fileIcons ??= null;
+  // herdr-app check runs init too: no reading or watching then.
+  if (checking()) return;
   const show = async (cx, reread) => {
     const next = await loadFileIcons(view, reread);
     if (next === view.fileIcons) return;
