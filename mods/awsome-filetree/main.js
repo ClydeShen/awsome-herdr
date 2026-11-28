@@ -7,7 +7,7 @@
 // layout's pane frame, fonts from settings().
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle, TextView } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, theme, settings, window, appHome, props, notify, shared, nextCommand, checking } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, theme, settings, window, appHome, props, shared, nextCommand, checking } from "herdr";
 import { followFileIcons } from "./file-icons.js";
 import { keyFor } from "./menu.js"; // shared awsome-* menu (identical copies in each mod)
 import { emptyGit } from "./gitread.js";
@@ -27,7 +27,6 @@ import { keyMethods } from "./keys.js";
 import { drawMethods } from "./draw.js";
 
 const FIND_LIMIT = 200;
-const DEFAULTS = { follow: true, column: "date", open: "preview" };
 
 // ── where to look ──────────────────────────────────────────────────────────────────────
 // The focused pane's folder; when the focused pane is a mod (this tree opened as a pane,
@@ -82,7 +81,7 @@ class FileTree extends View {
     this.confirmDelete = true; // confirm.delete in mod.json; read below
     this.handle = cx.focus_handle();
     this.scroll = VirtualListScrollHandle.new();
-    this.config = { ...DEFAULTS };
+    this.openWith = "awsome-viewer"; // open.double in mod.json; read below
     let prefs = {};
     try {
       prefs = JSON.parse(localStorage.getItem("prefs") ?? "{}");
@@ -133,28 +132,23 @@ class FileTree extends View {
     cx.timer.every(500, (cx) => this.pollIfDue(cx));
   }
 
-  // The settings the view draws with, read at start. A broken config.json or mod.json keeps the defaults.
+  // The settings the view draws with, read at start. A broken mod.json keeps the defaults.
   async readSettings(cx) {
-    try {
-      const text = await readTextFile(`${appHome()}/mods/${NAME}/config.json`);
-      if (text) this.config = { ...DEFAULTS, ...JSON.parse(text) };
-    } catch (e) {
-      notify({ title: "awsome-filetree: config.json is invalid", body: String(e), level: "warning", timeout: 4000 });
-    }
     let modSettings = {};
     try {
       modSettings = JSON.parse(await readTextFile(`${appHome()}/mods/${NAME}/mod.json`))?.settings ?? {};
     } catch {}
     // The schema limits these (mod.schema.json), so they are taken as given.
-    const { preview = "slot", previewDelay = 250 } = modSettings.open ?? {};
+    const { preview = "slot", previewDelay = 250, double = "awsome-viewer" } = modSettings.open ?? {};
+    this.openWith = double;
     this.openPreview = preview;
     this.previewDelay = previewDelay;
     this.statusLetter = Boolean(modSettings.row?.statusLetter);
-    // Local patch: "open": "awsome-viewer" needs Awsome Viewer' viewer; without it, preview here.
+    // open.double "awsome-viewer" needs Awsome Viewer; without it, the preview here.
     this.hasAwsomeViewer = Boolean(await readTextFile(`${appHome()}/mods/awsome-viewer/mod.json`).catch(() => null));
     const changesInstalled = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
     this.gitDecor = gitDecorOn(modSettings.row?.git, changesInstalled);
-    this.showSize ??= this.config.column === "size";
+    this.showSize ??= modSettings.row?.column === "size";
     const loaded = await loadSettings(NAME, { confirm: { delete: true }, limits: SEARCH_DEFAULTS });
     this.confirmDelete = loaded.settings.confirm.delete;
     this.limits = loaded.settings.limits;

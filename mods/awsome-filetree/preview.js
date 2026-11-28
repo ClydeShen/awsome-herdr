@@ -131,10 +131,10 @@ export const previewMethods = {
     });
   },
 
-  // Double-click and Enter: config.json's "open". "preview" shows it here; "" the default
+  // Double-click and Enter: open.double in mod.json. "preview" shows it here; "" the default
   // app; anything else is a command with {path} and {dir}, run without a shell.
   openFile(rel, cx) {
-    const how = String(this.config.open ?? "preview").trim(),
+    const how = String(this.openWith).trim(),
       abs = join(this.root, rel);
     if (how === "awsome-viewer") {
       this.openViewer(rel, true, cx);
@@ -162,7 +162,7 @@ export const previewMethods = {
     });
   },
 
-  // Local patch ("open": "awsome-viewer"): shows a file in a Awsome Viewer viewer tab instead of in
+  // open.double "awsome-viewer": shows a file in a Awsome Viewer viewer tab instead of in
   // this panel. It follows Awsome Viewer' own click rules (actions/open.js): a file already open
   // goes to its tab; otherwise the space's one shared preview tab is reused, or made; keep=true
   // (a double-click) turns that tab into one you keep, so the next click starts a new shared tab.
@@ -219,7 +219,7 @@ export const previewMethods = {
   },
 
   openMenu(rel, dir) {
-    const m = { root: this.root, rel, abs: join(this.root, rel), dir, local: !this.on, tab: this.config.open === "awsome-viewer" };
+    const m = { root: this.root, rel, abs: join(this.root, rel), dir, local: !this.on, tab: this.openWith === "awsome-viewer" };
     const entries = menuEntries(m, null);
     openOverlay({ mod: NAME, kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { menu: m } });
   },
@@ -273,7 +273,7 @@ export const previewMethods = {
     if (r.e.dir) {
       if (this.hits) this.jump(cx);
       else if (!double) this.toggle(rel, cx);
-    } else if (this.config.open === "awsome-viewer") {
+    } else if (this.openWith === "awsome-viewer") {
       if (double) this.openViewer(rel, true, cx);
       else this.previewSlot(rel, cx);
     } else if (double) this.openFile(rel, cx);

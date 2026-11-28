@@ -141,7 +141,7 @@
               "description": "What a single click on a file does. Preview: show it in the preview column. Select only: just select it; double-click or Enter opens it in a tab.",
               "type": "string",
               "enum": ["slot", "off"],
-              "x-enum-labels": {
+              "x-labels": {
                 "slot": "Preview",
                 "off": "Select only"
               },
@@ -153,8 +153,15 @@
               "type": "number",
               "minimum": 0,
               "default": 250
+            },
+            "double": {
+              "title": "Double-click and Enter",
+              "description": "How a double-click or Enter opens a file. awsome-viewer: a tab you keep in Awsome Viewer (without it, the preview in this panel). preview: the preview in this panel. Empty: the system's default app. Anything else: a command, run without a shell; {path} and {dir} are filled in, and the path is added at the end when {path} is missing.",
+              "type": "string",
+              "default": "awsome-viewer"
             }
-          }
+          },
+          "title": "Opening files"
         },
         "row": {
           "type": "object",
@@ -172,12 +179,23 @@
               "description": "Git colors and letters on rows, and the summary bar. Auto: only when Awsome Changes is installed. Off: the tree never reads Git.",
               "type": "string",
               "enum": ["auto", "on", "off"],
-              "x-enum-labels": {
+              "x-labels": {
                 "auto": "Auto",
                 "on": "On",
                 "off": "Off"
               },
               "default": "auto"
+            },
+            "column": {
+              "title": "Details column",
+              "description": "What the column after a name shows, until you switch it from the toolbar.",
+              "type": "string",
+              "enum": ["time", "size"],
+              "x-labels": {
+                "time": "Time changed",
+                "size": "Size"
+              },
+              "default": "time"
             }
           }
         },
