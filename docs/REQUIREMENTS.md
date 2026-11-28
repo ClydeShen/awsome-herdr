@@ -346,7 +346,7 @@
 
 **mod 之间的规矩**（用户 2026-11-27："边界非常清晰，是 Herdr 希望开发者遵守的做法"）
 1. **自给自足**：每个 mod 单独装也能工作，不因为另一个 mod 没启动就缺数据。一个 mod 想借另一个 mod 的功能，只靠"那个 mod 装没装"（看 `mods/<名>/mod.json` 在不在）来决定显示不显示，不靠它运行时发布的数据。
-2. **只有一个主人写**：Git 只有 awsome-changes 写（`ui-check` C16 把关）；文件只有 awsome-filetree 增删改名；一个共享状态的键只有名字前缀那个 mod 写。
+2. **只有一个主人写**：Git 只有 awsome-changes 写（`ui-check` C16 把关）；文件只有 awsome-filetree 增删改名；一个共享状态的键只有名字前缀那个 mod 写。例外都归 awsome-changes，和 VS Code 的 Git 扩展一样（它在源代码管理视图里自己做，不经过资源管理器）：discard 把未跟踪的新文件移到回收站（这是"放弃改动"的一部分）、`Add to .gitignore`（Git 的设置）。`Reveal in File Explorer` 只读，哪个 mod 都可以有。
 3. **装饰是可选的**：filetree 的 Git 装饰（行的颜色和字母、计数、汇总条）有设置 `auto / on / off`，默认 `auto` = awsome-changes 装了才显示。单独装 filetree 是纯文件树，**不读 Git**。
 4. **逐字节相同的拷贝只给纯代码**（`menu.js`、`git-status.js`、`trash.js`……，`ui-check` C5 把关）：没有运行时状态、不画界面外的东西。有状态的东西要么是一个 mod，要么各自实现。
 5. **共享状态只传低频、面向用户意图的小数据**：选中、`reload`、`open`、状态栏项、预览请求。高频数据（Git 状态、文件列表）不走共享状态。
@@ -355,7 +355,7 @@
 - Herdr 的 `run("<mod>.<命令>")` 只能带一个字符串，而且只送给正在显示的副本，所以"带参数的请求"只能走共享状态。
 - 做法：**主人开一个请求表 `<主人>.requests`**，形如 `{ "<请求方 mod>": { kind, ..., n } }`；请求方只写自己名下那一项（读出、改自己、写回），`n` 用 `Date.now()` 区分新旧；主人在渲染里看到新的 `n` 就执行（副作用照例推迟到渲染之后），然后写**它自己的**状态键。这是规矩 3 已经允许的"多方登记"，和 `awsome-statusline.items` 一样。
 - 状态键（`awsome-viewer.slot`、`awsome-viewer.viewers`、`awsome-sidebar.groups`、`space.colors`、`awsome-statusline.click` ……）**只有主人写**。服务型 mod（menu）只把"用户选了什么"写进它自己的 `awsome-menu.choice`，由调用方去执行。
-- Herdr 自带的多方登记表（`mod-icons`、`pane-heads`）照 Herdr 的约定，各 mod 只写自己那一项。
+- 跨作者的多方登记表 `pane-heads`（社区约定 lucindo/herdr-app-pane-header 的 `CONTRACT.md` v1，第三方 mod 如 herdr-app-reviewer 也写）和 `mod-icons`（上游 munza/herdr-mods 的约定）**不加前缀**：改名就收不到别人发布的标题和图标。各 mod 只写自己那一项（`pane-heads` 按 pane id，`mod-icons` 按 mod 名）。
 - 已按此改好（2026-11-28，重构 P4-16）：
   - `awsome-viewer.requests`：filetree、changes 请求 `preview`（预览列显示一个文件，预览列记下处理过的 `n`，重启不重放）、`show`（已有标签换文件）、`keep`（预览标签转为常驻）。**开新标签**仍由请求方用 Herdr 的 `tab.new`，文件信息在 `props` 里，新标签自己登记；请求方在自己内存里记 1.5 秒"刚请求过的标签"，避免连点开出两个。
   - `awsome-sidebar.requests`：menu 请求 `join`、`newGroup`、`ungroup`、`fold`、`rename`、`groupColor`、`look`；原来写在 menu 里的计算搬进 sidebar（`views/requests.js`，纯函数 `views/request-queue.js` 有测试）。
@@ -832,7 +832,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 | 单击后文件树的键盘焦点 | `layout.show` 没有改变 tab 里的焦点 pane（已验证）；文件树自己的键盘焦点由用户确认，若被抢走再 `handle.focus()` 还回去 |
 | 安装 | `install.sh` 会换掉 `layouts/awsome.json`（旧的移进备份）；用户自己改过的布局要从备份里拿，和现在一样 |
 
-*设置*（`awsome-config`，文字英文）：`open.preview`（`slot` / `off`，默认 `slot`；`off` = 单击只选中，只有双击 / Enter 打开，Windows 资源管理器的习惯，VS Code 的 `workbench.list.openMode: doubleClick` 也是这样）、`open.previewDelay`（默认 250ms，0 = 不等，只在预览位没显示时起作用）。
+*设置*（`awsome-config`，文字英文）：`open.preview`（`slot` / `off`，默认 `slot`；`off` = 单击只选中，只有双击 / Enter 打开，Windows 资源管理器的习惯，VS Code 的 `workbench.list.openMode: doubleClick` 也是这样）、`open.previewDelay`（默认 250ms，0 = 不等，只在预览位没显示时起作用）。`open.double`：双击和 Enter 怎么打开（`awsome-viewer` 默认，`preview` 面板里预览，空 = 系统默认程序，其它 = 命令，`{path}` / `{dir}` 代入）。
 
 *选择的边界情况*
 
@@ -1714,23 +1714,22 @@ Comment: <body>
 - ❓ 平铺的默认快捷键 `Ctrl+Shift+G`（P1c，已推迟）在用户机器上实测；Repositories 的 `Next repository with changes` 键位：实测后定（§6、§8）。
 - ❓ 在 Linux 上实测 `Ctrl+Alt+Backspace`（X11 历史上是"杀掉图形界面"）（§8）。
 - ❓ §8 的"实现说明"（文件树键位改成 `mod:awsome-filetree` 分区）可能已过时：核实现状后，已做的从 §8 删掉。
-- ❓ `awsome-tabs`：未加前缀的共享键（`mod-icons`、`pane-heads` 现在由 `awsome-changes` 写）归谁、改什么前缀；面板记忆（Files / Changes 的记忆）归谁；工具栏的 Git / Files 按钮是否应当只在对应 mod 装了时才显示（现在取决于布局，不取决于 mod 在不在）。
+- ❓ `awsome-tabs`：面板记忆（Files / Changes 的记忆）归谁；工具栏的 Git / Files 按钮是否应当只在对应 mod 装了时才显示（现在取决于布局，不取决于 mod 在不在）。
 - ❓ `awsome-config` 往用户 `keys.json` 写了几十个捕获键（含 `ctrl-g`、`ctrl-s`、`ctrl-v`，只在设置对话框有焦点时生效）：要不要改成只在对话框打开时写、关闭时移除，还是保持（P3）。
-- ❓ `awsome-changes`：`discard` 对新文件的回收站、`Reveal`、`.gitignore` 追加，归 `awsome-changes` 还是 `awsome-filetree`（§4.0 的"谁拥有什么"）。
 - ❓ `awsome-sidebar`：Agents 列表、底栏、面板开关各自的主人，是否拆出去，并在 §4.0 登记；Lists 和 PanelToggle 这两条不在发布的布局里的路径，删掉还是写明；`views/ui.js` 与 `awsome-changes` 的 `views/ui.js` 是否合并成一个服务 mod。
 - ❓ `awsome-sidebar` 的 space 列表是否虚拟化：先量行数和帧时间再定。
-- ❓ `awsome-filetree` 同时有 `config.json` 和 `mod.json` 的 `settings` 两份设置，同一个 `open` 键含义不同（设置只走 `awsome-config`，应并成一份）。
 
 ### 11.2 没做的
 
 - **§4.10（P5 + P6b）** 规格 2026-11-28 写完，预览未确认，五步都没做：① `review.js`（数据、格式、发送规则，纯函数 + 测试）和发送框；② 编辑器的评论条和列表；③ diff 的选行和行下评论；④ 选区发给 agent；⑤ 终端链接。发送规则还要真机确认：兜底回车在各 CLI 上都生效（Claude Code、Antigravity 已测，Codex 被启动对话框挡住没测成、oh-my-pi 没装；Cursor、Gemini、OpenCode、Copilot 未测）；`hc send` 走 `send_paste` 还是 `agent prompt` 的路径（有没有 300 ms 延迟），若没有可向 Herdr 提 issue；从 mod 发送时有没有 `<hc from>` 外层。
 - §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
 - `Show diff` 从未实现（§4.4 注明了归属）。
+- §4.3a 标着 ✅，但设置项只做了 `row.statusLetter` 和 `row.column`（`time` / `size`）：`row.column` 的 `none`、`row.detail`、`row.lineDelta`、`row.recentMinutes`、`row.detailMinWidth` 代码里没有。
 - 还没拆的大文件：`awsome-changes` 的 `views/ui.js`（734 行）；以后改到它时顺手按职责拆。`awsome-changes` 的 `views/ui.js` 里没用的导出（`BranchLine`、`GroupHeader`、`HeaderTab`、`IconButton`、`MenuDivider`、`MenuLabel`、`PanelHeader`、`Row`）删掉。
 - `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）；颜色明暗改读 `settings().dark`；`sidebar.js` 里 `cutOff()` 的窗口像素和设计像素要除以 `settings().zoom`；`awsome-changes.rendered` 这类给 `ui-open-check` 用的探针每次尺寸变化都写共享状态，改成先比较再写。
 - `awsome-statusline`：agent 项的图标宽度与 6 px 圆点不符；三个 mod 各有一份 `keyFor` / `keyCaps`，合并成一份。
 - `awsome-icons`：消费者（changes、filetree、viewer）各自对同一个文件夹跑一个监视循环，量过再决定是否合并。
-- `awsome-viewer`：`mod-icons`、`pane-heads` 未加前缀的键（见上）；确认后再核对"viewer 写 `awsome-changes.selection` / `diff-tabs`"是否已改为请求。
+- `awsome-viewer`：确认后再核对"viewer 写 `awsome-changes.selection` / `diff-tabs`"是否已改为请求。
 
 ### 11.3 等用户试的
 

@@ -742,7 +742,7 @@ def c17_async_timer():
 # keys that awsome-sidebar took over from Herdr's spaces / agents mods are written by awsome-sidebar alone.
 HERDR_KEYS_OWNER = {"space.colors": "awsome-sidebar", "sidebar.width": "awsome-sidebar", "sidebar.collapsed": "awsome-sidebar",
                     "agents.sort": "awsome-sidebar", "spaces.sort": "awsome-sidebar"}
-SHARED_MAPS = {"mod-icons", "pane-heads"}  # Herdr's multi-registrant maps: each mod writes its own entry
+SHARED_MAPS = {"mod-icons", "pane-heads"}  # cross-author maps (pane-header CONTRACT.md v1, munza/herdr-mods): each mod writes its own entry, names kept
 SET_SHARED_KEY = re.compile(r"""setShared\(\s*["']([A-Za-z0-9._-]+)["']""")
 
 
