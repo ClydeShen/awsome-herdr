@@ -147,7 +147,7 @@
 下列规则能写成检查，还没实现；**实现之前仍按此执行**，实现后（连同 `check-checks.py` 的造错用例）从本节删除。编号沿用 2026-11-28 清点时的编号：A = oxlint JS 插件的 AST 规则，U = `ui-check.py`，H = 钩子 / 设置，T = node 测试。
 
 - **H1** pre-commit 对暂存里有改动的每个 mod 跑 `herdr-app check`；每次改动后 check 必须通过才能宣布完成（R11.4）。
-- **H2** pre-commit 拒绝提交：根目录截图、`HANDOFF.md`、带本机路径（`C:\Users\`、`/c/Users/`、`D:\Repos`）的内容。
+- **H2** pre-commit 拒绝提交带本机路径（`C:\Users\`、`/c/Users/`、`D:\Repos`）的内容（根目录截图和 `HANDOFF.md` 已由 `.gitignore` 挡住）。
 - **H4** 没有用户要求不推送：`permissions.ask` 加 `Bash(git push*)`，再加 `.githooks/pre-push` 要求 `ALLOW_PUSH=1`。
 - **H5** 新克隆的仓库自动设置 `core.hooksPath .githooks`（`install.sh` 或 SessionStart 钩子）。
 - **H7** 脚本是 POSIX sh：`shellcheck -s sh install.sh sync.sh scripts/*.sh .githooks/*`。

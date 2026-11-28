@@ -27,6 +27,11 @@ jsconfig.json
 .claude/skills/
 .harness/
 
-# Dependencies and logs (the mods are plain JS, there is nothing to install)
+# The check tools (package.json devDependencies; npm install) and their logs
 node_modules/
 *.log
+__pycache__/
+
+# Session notes and screenshots taken while working: never committed
+HANDOFF.md
+/*.png
