@@ -92,3 +92,19 @@
 - 发送仍然只用 Herdr 自己的 `hc send`（四个现有 Herdr review mod 的共识，agent 无关）。**加一层不分 CLI 的兜底**：`hc send --json` 会回报这次发送有没有开始一个新回合；约 1.5 秒内没有开始，就补一次 `hc keys <t> enter`。多按一次回车，在空输入框里对所有 CLI 都是无事发生，所以不会重复发送。这对 Cursor 的 bug 和 Windows 上 Codex 的时序问题都有效，不需要为某个 CLI 写分支。
 - 超过约 8 KB 提示一下（herdr-reviewer 的做法）；不分段发。
 - 还要真机确认的：上面的兜底在各个 CLI 上真的生效（见本文件的清单），需要用户同意后在后台终端里实测。
+
+## 真机实测（2026-11-28，用户选了 Claude Code、Codex、Antigravity、oh-my-pi）
+
+每个都用 `hc run --bg` 起后台终端（不进窗口），等 Herdr 报 `idle`，`hc send --json` 发一条固定的 3 行消息（要求只回复 OK），测完关掉。
+
+| CLI | 结果 |
+|---|---|
+| Claude Code 2.1.332 | 3 行作为一条消息收到，提交一次，回复 OK。`hc send` 回 `started: true`，1.5 秒后 `working`。在 `working` 时多按一次回车（脚本误触发的兜底）**没有造成重复提交或空消息**：兜底回车是安全的。 |
+| Antigravity CLI 1.5.18 | 同上：一条消息、提交一次、回复 OK；不需要兜底。 |
+| Codex 0.166.0 | **没测成**：启动时先后弹"有新版本（Update now 默认选中）"和"是否信任这个文件夹"两个对话框，这期间 Herdr 报的状态是 `null`（不是 idle）。第一次测试脚本在状态未知时发了消息，回车落在 Update 对话框上，Codex 随即退出；事后核对版本仍是 0.166.0、文件没变、没有安装进程在跑，没有造成改动。信任文件夹会永久写进用户的 Codex 设置，没替用户选，按 Esc 退出。 |
+| oh-my-pi | 本机没装（Herdr 的 agent 列表标为未安装，PATH 里也没有 `omp`）。 |
+
+**由此定下的发送规则**（写进 P5 / P6b 规格）：
+- 只在 Herdr 明确报 `idle` 或 `done` 时发送；状态未知（`null`，比如 agent 正停在自己的启动对话框上）或 `blocked` → 不发，说明原因（`Codex is not ready`／`… is waiting for you`）；`working` → 先确认。原因：未知状态下的回车可能替用户在 agent 的对话框里做了选择（这次实测就是）。
+- `hc send` 回 `started: true` 且随后进入 `working` 就算送达；1.5 秒内没有进入 `working` 才补一次回车。
+- Herdr 从终端发送时会给消息包一层 `<hc from="t…">…</hc>`（agent 能看出是谁发的）；从 mod 发送时有没有这层，开工时再看。
