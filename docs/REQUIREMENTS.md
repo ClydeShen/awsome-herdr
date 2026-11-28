@@ -1630,7 +1630,7 @@ Comment: <body>
 - **stash 的取、删、看**：`Apply` = `git stash apply stash@{N}`，`Pop` = `git stash pop stash@{N}`，`Latest` 是 `stash@{0}`；`Drop` 先确认：`Drop stash #0?`，名单框里是它的说明，红色 `Drop Stash`。`View Stash…` = 选中的 stash 在 History 的提交详情里打开（stash 本身就是一个提交：文件列表、点文件看 diff，复用 §4.6a 的详情块），只看不应用；详情块标题写 `Stash #0 · <说明>`。
 
 **7 AI 生成 commit message**（画板 07 的样子；Copilot 的做法）
-- **两个按钮**在提交框右下角（框内，`p 4`，间距 2），PaneButton 的样子：`sparkle` = `Generate commit message`；`file-text` = `Commit instruction`，设了说明时图标右上角一个 6px `accent` 圆点。
+- **两个按钮**在提交框右下角（框内，`p 4`，间距 2；输入框底部内边距从 7 改成 28，给这一行按钮留出位置，文字不被盖住，多了在框里滚动），PaneButton 的样子：`sparkle` = `Generate commit message`；`file-text` = `Commit instruction`，设了说明时图标右上角一个 6px `accent` 圆点。
 - **发给 agent 的内容**（Copilot 同款）：已暂存的 diff（暂存区空时用工作区的全部改动，和第 4 节一致）、仓库名和分支名、最近 5 条提交的标题（只作风格参考）、说明（第 8 节，文件在前、文字在后）。diff 最多 60 KB，超出截断并在提示词里写明。提示词要求只回提交说明本身、不要代码块和引号；回来的文字去掉代码块围栏和首尾引号再填入。
 - **怎么交给 agent**：`exec` 没有标准输入，Windows 的 `.cmd` 外壳命令行又只有约 8K 字符，所以 diff 和说明写进本 mod 的临时文件，用 shell 重定向喂给 agent 的标准输入（`sh -c` / `cmd /c`），提示词本身作为参数。用完删掉临时文件（mod 自己的临时文件，`trash-only-delete` 的例外）。
 - **用哪个 agent**：设置 `commit.agent`：`auto`（默认：`knownAgents()` 里第一个装了、并且在对照表里的）、对照表里的某一个、或 `custom`（再填 `commit.command`）。对照表（只写命令行，实现时逐个实测"只输出答案"）：Claude Code `claude -p --no-session-persistence --tools ""`；Codex `codex exec --ephemeral -s read-only --skip-git-repo-check`；Gemini `gemini -p`；OpenCode `opencode run`；Cursor `agent -p`；Copilot `copilot -p`。实测不过的不放进表里（可以用 `custom`）。
