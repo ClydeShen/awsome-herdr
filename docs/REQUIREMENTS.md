@@ -538,7 +538,7 @@
 | 键盘 | ↑ ↓ 移动（跳过标题和不可用项）、Enter 执行、Esc 关闭、数字键启动 agent |
 | 尺寸 | 和 Herdr 自带菜单一样（2026-11-28 用户看过深浅预览后确认，原来是紧凑的 28 行高）：菜单项行高 31、字号 12.8、圆角 7、图标 14、间隔 9、左右 8、内边距 5；快捷键提示字号 11、`dim`、不用等宽字体；分隔线高 9、左右缩进 7；分组标题 24（Herdr 菜单没有，照 shadcn `SidebarGroupLabel`）（`design/tokens.json` 的 `menu`） |
 
-#### 4.2.7 agent 右键菜单 ⬜（规格已确认 2026-11-26，预览待确认）
+#### 4.2.7 agent 右键菜单（规格已确认 2026-11-26；2026-11-28 按 Herdr 自带的做法改了两处，见本节末尾）
 
 做法取自 VS Code 终端 tab 的右键菜单和浏览器 tab 的右键菜单（登记在 `design/conventions.json` 的 `agent-menu`、`agent-close-confirm`、`inline-rename`）。**不引入新数值**：用 `awsome-menu` 现成的尺寸、字号、颜色令牌（§4.2.6 的"尺寸"行），新增一个 `scope: "agent"`，作用于被点的那个 agent（`props: { scope: "agent", terminal }`）。
 
@@ -549,17 +549,21 @@
 |---|---|---|---|
 | 打开 | `Focus` | `agent.focus {terminal}` | 总有 |
 | 打开 | `Open in its own tab` | `terminal.keep {terminal, place:"tab"}` | 只对**没有 pane 的子 agent** 显示 |
-| 编辑 | `Rename pane` `F2` | 行内编辑，写 `pane.rename {pane, name}` | 没有 pane 的子 agent 灰掉，tooltip `It has no pane to rename` |
+| 编辑 | `Rename pane`（右侧显示 Herdr 绑定的键） | `pane.rename {pane}`，用 Herdr 自带的改名界面（和 space 菜单的 `Rename` 用 `space.rename` 一样） | 没有 pane 的子 agent 灰掉，tooltip `It has no pane to rename` |
 | 整理 | `Pin` / `Unpin` | `terminal.pin {terminal, pinned}` | 总有，按当前状态换字 |
-| 整理 | `Send back` | `terminal.park {terminal}` | 只对**有 pane** 的显示（agent 继续运行，只收起 pane） |
+| 整理 | `Send back to <父 agent 名>` | `terminal.park {terminal}` | 只对**有 pane、而且有父 agent** 的子 agent 显示（agent 继续运行，只收起 pane；和 Herdr 窗格菜单的 `Send back to …` 一样，没有父 agent 的收起后就无处可回） |
 | 复制 | `Copy working directory` | 写剪贴板，toast `Copied` | 有 `cwd` 时 |
 | 危险 | `Close agent…` | `terminal.kill {terminal}` | 总有，红色、放最后 |
 
 - **只用 Herdr 自己的命令**：对所有 agent 一样有效。`/rename`、`/branch`（fork）、`/resume` 是各家 agent CLI 自己的命令，目前只在 Claude Code 的文档里查实，**其余 agent 没把握，所以不做**（2026-11-26 你定的）。以后某个 agent 的命令查实了，再单独加，并按"程序 → 命令"表逐个启用。
 - **Rename pane 的行内编辑**：和 space、组一样（惯例 `inline-rename`）：行里的名字变成输入框并全选，Enter 保存、Esc 取消、点别处保存、留空 = 保持原名；`F2` 在 agent 行有焦点时同样触发。
-- **Close agent… 的确认**（惯例 `agent-close-confirm`）：agent 是 `idle` 或 `done` → 直接关；`working` 或 `blocked` → 先用 Herdr 自带的 `confirm`：标题 `Close <name>?`，正文 `It is working. Closing stops it.`（`blocked` 写 `It is waiting for you. Closing stops it.`），红色按钮 `Close agent`，Enter 确认、Esc 取消。没有 `Don’t ask again`（关掉的 agent 找不回运行状态）。
+- **Close agent… 的确认**（惯例 `agent-close-confirm`）：agent 是 `idle` 或 `done` → 直接关；`working` 或 `blocked` → 先用 Herdr 自带的 `confirm`：标题 `Close <name>?`，正文 `It is working. Closing stops it.`（`blocked` 写 `It needs you. Closing stops it.`，和侧边栏的 `needs you` 同一个说法），红色按钮 `Close agent`，Enter 确认、Esc 取消。没有 `Don’t ask again`（关掉的 agent 找不回运行状态）。
 - **有去有回**（`design/flows.json`）：菜单 ⇄ 点空白处、Esc；Rename pane ⇄ Enter / Esc / 点别处。
 - **不做**：Rename session、Fork session、Resume session（见上）；多选 agent 的批量操作；读会话文件找会话 id；命令行 `--fork-session`（取"当前目录最近一次会话"，同目录多个 agent 会分叉错）。
+- **2026-11-28 按 Herdr 自带的做法改的两处**（L14：先用 Herdr 的）：
+  - `Rename pane` 不做行内输入框，直接 `pane.rename {pane}`，出 Herdr 自带的改名界面。Herdr 自己的窗格菜单就是这样调用的；我们 space 菜单的 `Rename` 也用 Herdr 的 `space.rename`。不新增键位（键位已定），菜单右侧只显示 Herdr 已绑定的键。
+  - `Close agent…` 的确认用 awsome-menu 的确认框（"关闭多个 space"用的同一个），不用 Herdr 的 `confirm`：Herdr 的只有固定的 `Confirm` 按钮，做不出红色的 `Close agent`。
+  - 右键 agent 行**不切换焦点**：选中一个 agent 就是切到它的 pane，会换掉主画面；焦点由菜单第一项 `Focus` 负责（和 Herdr 标签右键一样，右键不切换）。
 
 ### 4.3 awsome-filetree：视觉和基础操作 🟡
 
@@ -1187,22 +1191,51 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 
 **不做**（§4.6）：右键 git 操作、checkout、stash 和 WIP 行、冲突视图、文件历史、头像、列宽拖拽、Rust 辅助程序。
 
-### 4.7 awsome-filetree：内容搜索 ⬜
+### 4.7 awsome-filetree：内容搜索（规格 2026-11-28 写全，预览待确认）
 
 **索引和搜索用现成工具**（2026-11-28 用户定，§4.0"mod 只消费外部工具"）
 - 文件名搜索的索引：在 Git 仓库里用 `git ls-files --cached --others --exclude-standard`（完全按项目的 `.gitignore`，被忽略的文件搜不到，和 VS Code 默认一样），去掉 `git ls-files --deleted`；不在仓库里有 `rg --files` 就用、再其次 `fd`；都没有才退回自己的遍历。实测（本机，约 1500 个文件的仓库）：git 40–90 毫秒，rg 50–70 毫秒；原来 Windows 上的遍历要先起 PowerShell（160–250 毫秒）。
 - 匹配：子串匹配，和 Herdr 官方 `picker` 一样（`picker/main.js:91`）；不做模糊匹配（用户 2026-11-28）。将来要模糊匹配，用现成的库（如 `@leeoniya/ufuzzy`），不自己写。
 - 内容搜索（本节）：用 `rg --json` 调用、呈现结果，不自己写 grep。
 
-像 VS Code 的搜索，搜文件内容。
-- **引擎**：`rg --json`（这台机器是 14.1.1）；没装 `rg` 就退回 `git grep`。三个平台都能用，默认遵守 `.gitignore`。
-- **界面**：文件树标题栏的第二个视图 **Search**（Tree | Search）；输入框下面是 `Aa`（大小写）、`ab`（整词）、`.*`（正则）三个开关，以及包含 / 排除的 glob；结果按文件分组，文件头是图标、名字、路径、匹配数徽标，下面是命中的行，匹配的字高亮；虚拟列表。
-- **点结果**：单击在临时预览里打开并跳到该行，双击固定（规则同 §4.4）；需要把行号传给 `awsome-viewer`（已有 `scroll_to_item`）。
-- **范围**：文件树当前的根（所以"进入文件夹"也能用来缩小范围）。
-- **限制**：每个文件最多 20 条、总数 500 条、15 秒超时，超出写 `Results truncated`。
-- **坑**：`rg` 的匹配位置是 UTF-8 **字节**偏移，含中文的行要先转成字符位置才能高亮，要专门用中文测试。
-- **不做**：替换（会批量改文件，以后单独讨论）。
-- 约 250～350 行。先验证 `rg --json` 在 Herdr 运行时里能顺利解析。设置项：引擎偏好、默认开关、最大结果数、默认排除目录。
+像 VS Code 的搜索，搜文件内容。**完整规格（2026-11-28，待预览确认）**，数值全部取自 §2.9 面板框架和 `design/tokens.json` 的 `panel`，不新增数值。
+
+**边界**（§4.0）：搜索由 `rg` 做（没有 `rg` 时在 Git 仓库里用 `git grep`），mod 只调用它、把结果画出来；不建自己的索引、不自己扫文件内容。打开结果交给 `awsome-viewer`（和文件树单击 / 双击一样走 `awsome-viewer.requests`，多带一个行号）。
+
+**放在哪**：Files 面板的第二个视图（§2.9 已定）。标题栏的视图按钮组出现：`Tree (1)`（`tree-structure`）、`Search (2)`（`magnifying-glass`）；面板有焦点时按 `1` / `2` 切换（Files 已有的数字键做法），不新增全局键位（键位已定）。切回 Tree 再回来，搜索词和结果都还在（VS Code 一样）。
+
+**1 标题栏**（§2.9，一模一样）：名字（根文件夹名）→ `Tree (1)` `Search (2)` → 分隔线 → Search 的工具组：
+- `Include / exclude files`（`funnel`，开关）：显示 / 收起下面两个 glob 输入框（VS Code 的 `…` 切换）。
+- `Collapse all`（和 Tree 的同一个图标）：所有文件组收起。
+- `Refresh`（`arrows-clockwise`）：用同样的条件重新搜一次。
+
+**2 输入区**（和 Tree 的过滤框同一个部件：外边距 左右 6、上下 4；框高 24、px 8、gap 6、圆角 `panel.radius`、`canvas` 底、1px `input` 边，有焦点时 `accent`；左边 12px `magnifying-glass` `dim`；文字 12）
+- 占位文字 `Search`。框内右端（VS Code 的位置）三个开关：`Aa`（`Match case`）、`ab`（`Match whole word`）、`.*`（`Use regular expression`）：等宽字 11，每个 20 × 20（和标题栏 PaneButton 一样：14 + 3 × 2）、圆角 `panel.radius`，关 = `dim`，开 = `selected` 底 + `foreground`（底色和字色两个线索），悬停 `hover` 底；开关之间 2；tooltip 写点了以后的结果（§2.9），如 `Match case`／`Stop matching case`。有内容时最右边是现有的清空 `×`。
+- 打开 `Include / exclude files` 时下面多两个同样的框，占位 `files to include`、`files to exclude`（逗号分隔的 glob，如 `src/**, *.md`），没有图标和开关。
+- 打字后停 300 毫秒自动搜（VS Code `search.searchOnTypeDebouncePeriod` 的默认值），Enter 立刻搜；三个开关一变立刻重搜；glob 输入框和搜索框一样停 300 毫秒再搜（打字时不为每个键起一个 `rg`），Enter 立刻搜。开关的状态记住（和 Tree / Search 视图一样存在 mod 自己的 `localStorage`）。
+
+**3 结果**（虚拟列表 `v_virtual_list`，行高全部 `panel.tree` 22，列表左右各留 `panel.inset` 4，行内 px `panel.rowPx` 6，所以文字在 x = 10）
+- **摘要行**：`12 results in 4 files`（11、`muted`；只有 1 个时用单数）；被截断时后面接 ` · Results truncated`。正在搜索时这一行开头写 `Searching… · `，旧结果留着直到新结果到来再整体替换（不闪空）。
+- **文件行**：和树的文件行一样：12px 箭头槽（`caret-down` / `caret-right`，`dim`）、16px 文件图标、名字（JetBrains Mono 13、`foreground`）、gap `panel.treeGap` 4，后面是所在文件夹的相对路径（11、`dim`，放不下先省略它），行尾是匹配数徽标（和 Changes 分组标题的计数徽标同一个部件）。点一下 = 收起 / 展开这一组。
+- **匹配行**：缩进一级（`panel.indent` 12，加箭头槽 12，文字从 x = 34 开始，和文件名对齐），内容是那一行的文字（JetBrains Mono 13、`muted`），匹配的部分 `foreground` 字 + `selection` 底、圆角 2；行首的空白去掉（VS Code 一样，否则缩进深的行会错开）；匹配前面的文字太长时从左边截掉、写 `…`，保证匹配在可见范围里（VS Code 的做法，最多保留匹配前 24 列：中文等宽字符算 2 列，按 2026-11-28 预览里中文行的匹配被挤出右边改的）；一行里有多处匹配都高亮。悬停 `hover`，键盘光标 / 选中 `selected`（§2.3）。tooltip：`path:line`。
+- **单击匹配行** = 在全局预览位打开这个文件并跳到这一行、选中匹配的文字（规则同 §4.4a 单击）；**双击** = 固定成 tab 并跳到这一行（§4.4a 双击）。键盘：↑ ↓ 移动光标，Enter = 单击，←/→ 在文件行上收起 / 展开。
+- **状态**（和 Tree 的空状态同一个写法：列表上方一行 12、`dim`，取自文件树现有的提示）：没输入 → `Type to search file contents in <根文件夹名>`；搜索中且还没有结果 → `Searching…`；没有结果 → `No results (ignored files are skipped)`（给出可能的原因：被 `.gitignore` 忽略的文件不搜，VS Code 也这样提示）；正则写错 → `rg` 的错误信息的第一行（`blocked` 色），同时输入框边框变 `blocked`（错误贴着出错的输入框）；仓库外又没有 `rg` → `Search outside Git needs ripgrep (rg)`。
+
+**4 引擎和限制**
+- `rg --json`，参数：大小写 `-s` / `-i`；整词 `-w`；不用正则时 `-F`；glob `-g <include>`、`-g !<exclude>`；`--max-count 20`（每个文件最多 20 条）、`--max-columns 400 --max-columns-preview`（超长的行只取前面一段）；显示隐藏文件跟 Tree 的 `Show dotfiles` 开关一致（`--hidden`）；工作目录 = 文件树当前的根。`rg` 自己遵守 `.gitignore`。
+- 总数最多 500 条（解析到 500 就停，后面的丢掉并标 `Results truncated`），15 秒超时（`exec` 的 `timeout`），超时同样标截断。输出很大时为了不让 `rg` 一直跑完：有 `sh` 时经 `sh -c 'rg … | head -n 4000'`，`head` 关管道后 `rg` 就停。
+- 没有 `rg`、在 Git 仓库里：`git grep -n --column -I --no-color`（`-i` / `-w` / `-F` 同义；glob 转成 pathspec `:(glob)…`）。
+- 每次搜索带一个序号，结果回来时序号不是最新的就丢掉（打字快时旧结果不会盖住新结果）。
+- **坑**：`rg --json` 的匹配位置是 UTF-8 **字节**偏移，要先换算成字符位置再高亮；用一个纯函数做，单独用中文和 emoji 测试。
+
+**设置**（`mod.schema.json`，`limits` 下，和 Changes 的 `limits.files` 并列）：`limits.searchResults`（默认 500）、`limits.searchPerFile`（默认 20）。不做引擎选择（有 `rg` 就用）、不做默认排除目录（`.gitignore` 已经管了）。
+
+**有去有回**（`design/flows.json`）：Tree ⇄ Search（按钮 / `1` `2`）；匹配行 → 预览位（回：再点 Search 视图里别的结果、或预览位的 × / Esc，§4.4a）；`Include / exclude files` 打开 ⇄ 再点一次收起。
+
+**性能**：输入防抖 300 毫秒；一次搜索一个进程；结果解析一次、扁平成行列表后缓存，渲染只画可见行（虚拟列表）；匹配的高亮分段在解析时算好，渲染时不再算；切换视图不重新搜索。
+
+**ui-ux-pro-max 审查**（2026-11-28，规格阶段）：改了四处：① 没有结果时写出可能的原因（Search · No Results，`No results (ignored files are skipped)`）；② 已有结果时重新搜索也要有反馈（摘要行 `Searching…`，旧结果不闪空）；③ 正则错误贴着输入框（边框变 `blocked`）；④ 开关 18 → 20，和 PaneButton 一致，开 / 关用底色和字色两个线索、tooltip 写结果。待预览时量：匹配高亮（`selection` 底上的 `foreground`）深浅两套的对比度。和同屏其它区块交叉核对：同一个图标同一个意思（`Collapse all`、`Refresh`、放大镜），没有重复信息。
+- **不做**：替换（会批量改文件，以后单独讨论）；搜索历史；在新编辑器里打开结果（VS Code 的 Search Editor）。
 
 ### 4.8 awsome-viewer：预览变成编辑器（P6a，2026-11-26，片 1～5 都已做完并装好，待你试用）
 

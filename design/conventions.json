@@ -166,7 +166,6 @@
     {
       "id": "agent-menu",
       "what": "Right-click menu on a running agent (a terminal in a list)",
-      "planned": true,
       "references": [
         {
           "app": "VS Code (terminal tab context menu)",
@@ -177,17 +176,18 @@
           "behavior": "Right-click a tab: Reload, Duplicate, Pin, Mute, then Close last. Pin keeps the tab at the start of the strip."
         }
       ],
-      "ours": "Right-click an agent row: Focus, Open in its own tab | Rename pane (F2) | Pin, Send back | Copy working directory | Close agent (red, last). Only Herdr's own commands, so every agent works the same; commands that belong to one agent's CLI (fork, rename session) are left out.",
+      "ours": "Right-click an agent or sub-agent row (focus does not move): Focus, Open in its own tab (sub-agent without a pane) | Rename pane (Herdr's own rename, pane.rename) | Pin / Unpin, Send back to <parent> (sub-agent with a pane) | Copy working directory | Close agent… (red, last). Only Herdr's own commands, so every agent works the same.",
       "code": {
         "awsome-menu": [
-          "scope === \"agent\""
+          "scope === \"agent\"",
+          "Send back to"
         ]
-      }
+      },
+      "herdr": "awsome-menu (Herdr's menu look); the items are Herdr's commands, and Rename / Send back are what Herdr's own pane menu (defaults/mods/menu) runs."
     },
     {
       "id": "agent-close-confirm",
       "what": "Closing an agent that is working",
-      "planned": true,
       "references": [
         {
           "app": "VS Code (Kill Terminal)",
@@ -201,14 +201,15 @@
       "ours": "Closing an idle or done agent happens at once; a working or blocked agent asks first with Herdr's confirm, naming the agent and saying its run stops. No Don't ask again (not recoverable).",
       "code": {
         "awsome-menu": [
-          "terminal.kill"
+          "terminal.kill",
+          "Close agent"
         ]
-      }
+      },
+      "herdr": "none: Herdr's confirm has a fixed Confirm button and cannot say Close agent in red; awsome-menu's confirm (the one closing several spaces uses) is reused."
     },
     {
       "id": "inline-rename",
       "what": "Renaming a row in a list",
-      "planned": true,
       "references": [
         {
           "app": "VS Code (Explorer, terminal tabs)",
@@ -219,12 +220,16 @@
           "behavior": "F2 (Enter in Finder) edits the name in place; Enter saves, Esc cancels."
         }
       ],
-      "ours": "Rename pane on an agent row edits the name in the row, same as spaces and groups: Enter saves, Esc cancels, clicking away saves, empty keeps the old name.",
+      "ours": "Rename pane on an agent row runs Herdr's own pane.rename, as the space menu's Rename runs space.rename; group names keep their inline edit in the sidebar.",
       "code": {
+        "awsome-menu": [
+          "pane.rename"
+        ],
         "awsome-sidebar": [
           "rename"
         ]
-      }
+      },
+      "herdr": "Herdr's rename (pane.rename / space.rename with no name)."
     },
     {
       "id": "list-selection",
@@ -1288,6 +1293,30 @@
         "awsome-statusline": [
           "Status bar",
           "awsome-statusline.hidden"
+        ]
+      }
+    },
+    {
+      "id": "content-search",
+      "what": "Searching file contents from the file panel",
+      "references": [
+        {
+          "app": "VS Code (Search view)",
+          "behavior": "A sibling view of the Explorer: one input with Match Case / Match Whole Word / Use Regular Expression toggles inside it on the right, files to include / exclude behind a toggle, results grouped by file with a match count, each match line with the match highlighted and its prefix trimmed; search runs as you type after 300 ms; single click previews at the line, double click keeps the editor open."
+        },
+        {
+          "app": "JetBrains IDEs (Find in Files)",
+          "behavior": "Match case, Words and Regex toggles beside the query, results grouped by file with the matched text highlighted; clicking a result opens the file at that line."
+        }
+      ],
+      "ours": "Files panel's second view, Search (2): the filter input's look with Aa / ab / .* toggles inside it, Include / exclude files toggle in the header, results grouped by file (tree-style file rows, count badge) and match rows with the match on the selection color; 300 ms debounce, Enter searches now; click previews at the line, double click opens a tab at the line. Engine: rg --json, else git grep.",
+      "herdr": "Herdr's panel frame as Files and Changes use it (pane header buttons, tree rows); the input is the file tree's filter box; opening goes through the same viewer requests as the tree's click and double click.",
+      "code": {
+        "awsome-filetree": [
+          "Search (2)",
+          "Match whole word",
+          "Use regular expression",
+          "Results truncated"
         ]
       }
     }

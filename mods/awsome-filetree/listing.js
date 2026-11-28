@@ -48,7 +48,7 @@ export async function listPosix(path, on) {
 
 // rg and fd are looked up once per target (this machine or a remote one), like hasSh.
 const tools = new Map();
-const hasTool = (name, on) => {
+export const hasTool = (name, on) => {
   const key = `${on ?? ""} ${name}`;
   if (!tools.has(key)) tools.set(key, exec(name, ["--version"], { on, timeout: 10000 }).then((r) => r.code === 0, () => false));
   return tools.get(key);

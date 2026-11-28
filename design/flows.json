@@ -219,12 +219,14 @@
     },
     {
       "id": "agent-menu",
-      "mod": "awsome-menu",
+      "mod": "awsome-sidebar",
       "to": "the agent menu",
       "forward": {
         "mouse": "right-click an agent row",
         "keys": "",
-        "code": []
+        "code": [
+          "scope: \"agent\""
+        ]
       },
       "back": {
         "mouse": "click outside the menu",
@@ -234,16 +236,18 @@
     },
     {
       "id": "agent-rename-pane",
-      "mod": "awsome-sidebar",
-      "to": "editing an agent's pane name in its row",
+      "mod": "awsome-menu",
+      "to": "Herdr's own rename of an agent's pane",
       "forward": {
         "mouse": "menu: Rename pane",
-        "keys": "F2",
-        "code": []
+        "keys": "",
+        "code": [
+          "pane.rename"
+        ]
       },
       "back": {
-        "mouse": "click away (saves)",
-        "keys": "Enter saves, Esc cancels",
+        "mouse": "Herdr's rename: click away",
+        "keys": "Enter saves, Esc cancels (Herdr)",
         "code": []
       }
     },
@@ -762,6 +766,59 @@
       "back": {
         "mouse": "click elsewhere",
         "keys": "Esc"
+      }
+    },
+    {
+      "id": "files-search-view",
+      "mod": "awsome-filetree",
+      "to": "the Search view of the Files panel",
+      "forward": {
+        "mouse": "header: Search (2)",
+        "keys": "2 (Files focused)",
+        "code": [
+          "Search (2)"
+        ]
+      },
+      "back": {
+        "mouse": "header: Tree (1)",
+        "keys": "1 (Files focused)",
+        "code": [
+          "Tree (1)"
+        ]
+      }
+    },
+    {
+      "id": "search-result-open",
+      "mod": "awsome-filetree",
+      "to": "a search result in the preview slot, at its line",
+      "forward": {
+        "mouse": "click a match (double click: a tab)",
+        "keys": "Enter on a match",
+        "code": [
+          "line:"
+        ]
+      },
+      "back": {
+        "mouse": "click another result, or the preview's x",
+        "keys": "Esc in the preview (§4.4a)",
+        "code": []
+      }
+    },
+    {
+      "id": "search-globs",
+      "mod": "awsome-filetree",
+      "to": "the files to include / exclude inputs",
+      "forward": {
+        "mouse": "header: Include / exclude files",
+        "keys": "",
+        "code": [
+          "Include / exclude files"
+        ]
+      },
+      "back": {
+        "mouse": "the same button again",
+        "keys": "",
+        "code": []
       }
     }
   ]

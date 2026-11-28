@@ -30,6 +30,7 @@ import { viewerSaveMethods } from "./views/viewer-save.js";
 import { viewerChromeMethods } from "./views/viewer-chrome.js";
 import { viewerCodeMethods } from "./views/viewer-code.js";
 import { viewerPreviewMethods } from "./views/viewer-preview.js";
+import { viewerGotoMethods } from "./views/viewer-goto.js";
 import { askMethods, ANSWER } from "./views/ask.js";
 import { pruneDrafts, writeDraft } from "./files/drafts.js";
 import { folderOf, samePath } from "./files/paths.js";
@@ -94,7 +95,7 @@ class AwsomeViewer extends View {
     // A tab registers itself with what it was opened with (the requester's tab.new props). A restart
     // finds its entry already there and keeps it.
     if (this.viewerId && !this.slot && p.file && !viewerEntries()[this.viewerId])
-      this.setViewer(this.viewerId, { space: p.space, file: p.file, preview: p.preview, tab: null, others: p.others, at: p.at });
+      this.setViewer(this.viewerId, { space: p.space, file: p.file, preview: p.preview, tab: null, others: p.others, at: p.at, goto: p.goto ?? null });
     this.viewerSpace = p.space;
     this.viewerFile = p.file;
     this.gutterOn = DEFAULT_SETTINGS.gutter;
@@ -434,6 +435,7 @@ Object.assign(
   viewerChromeMethods,
   viewerCodeMethods,
   viewerPreviewMethods,
+  viewerGotoMethods,
   askMethods,
 );
 

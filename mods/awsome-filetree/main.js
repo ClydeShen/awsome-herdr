@@ -20,6 +20,7 @@ import { trashPlan, MESSAGES, validateName, psQuote } from "./fileops.js";
 import { editRow } from "./editrow.js";
 import { commitEdit } from "./editcommit.js";
 import { undoLast } from "./editundo.js";
+import { searchMethods, SEARCH_DEFAULTS } from "./search-view.js";
 import { platformOf } from "./platform.js";
 import { loadSettings } from "./settings.js"; // identical copy of awsome-viewer's settings reader
 import { spaces, panes, agents, focused, exec, readTextFile, writeTextFile, theme, settings, window, layout, appHome, props, run, notify, openOverlay, closeOverlay, shared, setShared, nextCommand, checking } from "herdr";
@@ -124,12 +125,14 @@ function frameLook() {
   const radius = Number(pane?.radius ?? 6);
   return { radius: Math.max(0, Math.min(6, Number.isFinite(radius) ? radius : 6)), header: Math.max(26, Math.min(40, Number(pane?.header?.height) || 30)) };
 }
-// The title row's view buttons (§2.9). Only Tree now: Recent is gone (it showed only what Claude
-// Code's hook reported); Search (§4.7) will be the second, and the group shows from two views on.
-const VIEWS = [["tree", "Tree", "folder"]];
+// The title row's view buttons (§2.9): the id, the tooltip (with its key, 1 and 2) and the icon. The
+// group shows from two views on. Recent is gone (it showed only what Claude Code's hook reported).
+const VIEWS = [["tree", "Tree (1)", "tree-structure"], ["search", "Search (2)", "magnifying-glass"]];
 // File and folder icons: Material Icon Theme, read from the awsome-icons mod by file-icons.js
 // (the same matching VS Code uses). Without that mod, the plain file and folder pictures here.
 const iconOf = (table, path, dir, open, dark) => packIcon(table, path, { dir, open, light: !dark }) ?? ICON(dir ? "folder" : "file");
+// What the Search view draws with (search-view.js takes it as H, as editrow.js does).
+const SEARCH_KIT = { P, ROW, UI, ic, iconOf, codeFont };
 
 // ── where to look ──────────────────────────────────────────────────────────────────────
 // The focused pane's folder; when the focused pane is a mod (this tree opened as a pane,
@@ -231,6 +234,7 @@ class FileTree extends View {
     this.input.on("submit", (_e, cx) => this.jump(cx));
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
+    this.searchInit(prefs);
     this.reset(null, null, cx);
     // herdr-app check renders the view once. The view still draws with the settings and the icon
     // table, so those are read; no watch, timer, command loop or Git read is started.
@@ -262,7 +266,8 @@ class FileTree extends View {
     const changesInstalled = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
     this.gitDecor = gitDecorOn(modSettings.row?.git, changesInstalled);
     this.showSize ??= this.config.column === "size";
-    this.confirmDelete = (await loadSettings(NAME, { confirm: { delete: true } })).settings.confirm.delete;
+    const loaded = await loadSettings(NAME, { confirm: { delete: true }, limits: SEARCH_DEFAULTS });
+    this.confirmDelete = loaded.settings.confirm.delete; this.limits = loaded.settings.limits;
     cx.notify();
   }
 
@@ -273,7 +278,7 @@ class FileTree extends View {
   }
 
   savePrefs() {
-    try { localStorage.setItem("prefs", JSON.stringify({ showHidden: this.showHidden, showSize: this.showSize, view: this.view })); } catch {}
+    try { localStorage.setItem("prefs", JSON.stringify({ showHidden: this.showHidden, showSize: this.showSize, view: this.view, ...this.searchPrefs() })); } catch {}
   }
 
   // Render may not write storage: the save runs in a turn of its own, queued once.
@@ -339,6 +344,7 @@ class FileTree extends View {
     this.savePrefs();
     this.hits = null; this.searchSeq++;
     if (view === "tree" && this.query.trim()) this.search(this.query, cx);
+    if (view === "search") this.searchShown(cx);
     this.scrollTo = this.cursor || null;
     cx.notify();
   }
@@ -366,6 +372,7 @@ class FileTree extends View {
     this.pollAt = 0; this.pollEvery = this.listEvery = this.gitEvery = 10000; this.awayDirs = null;
     if (this.query) { this.query = ""; this.clearInputLater(cx); }
     this.closePreview();
+    this.searchRootChanged(cx);
   }
 
   current(ctx) { return this.ctx === ctx; }
@@ -570,13 +577,14 @@ class FileTree extends View {
   // moves the layout, so a click waits previewDelay for a second click first (a double-click then
   // opens a tab and the layout changes once); with the column already shown it swaps at once.
   // A layout without the column, or no viewer mod, previews inside this panel instead.
-  previewSlot(rel, cx, explicit = false) {
+  // `aim` ({ line, range }, from the Search view) asks the viewer to put the caret there; none for the tree.
+  previewSlot(rel, cx, explicit = false, aim = {}) {
     this.cancelWait();
     if (this.openPreview === "off" && !explicit) return;
     if (!this.slotNode()) { this.show(rel, cx); return; }
     const space = spaces().find((x) => x.active).id;
     const file = { path: join(this.root, rel), root: this.root, on: this.on ?? null };
-    const put = () => { askViewer("preview", { space, file }); this.showSlot(); };
+    const put = () => { askViewer("preview", { space, file, ...aim }); this.showSlot(); };
     if (explicit || !this.previewDelay || this.slotShown()) { put(); return; }
     this.waiting = rel;
     cx.timer.after(this.previewDelay, (cx) => { if (this.waiting !== rel) return; this.waiting = null; put(); cx.notify(); });
@@ -606,7 +614,9 @@ class FileTree extends View {
   // this panel. It follows Awsome Viewer' own click rules (actions/open.js): a file already open
   // goes to its tab; otherwise the space's one shared preview tab is reused, or made; keep=true
   // (a double-click) turns that tab into one you keep, so the next click starts a new shared tab.
-  openViewer(rel, keep, cx) {
+  // `aim` ({ line, range }) jumps the viewer's caret to a line: one request per mod, so a line goes as "show"
+  // (keep is then not sent; a double-click on an open preview tab keeps it only when no line is given).
+  openViewer(rel, keep, cx, aim = {}) {
     if (!this.hasAwsomeViewer) { this.show(rel, cx); return; }
     const space = spaces().find((s) => s.active)?.id;
     if (!space) return;
@@ -625,12 +635,13 @@ class FileTree extends View {
       && !(e.tab && (where.get(e.tab) ?? e.space) !== e.space));
     const open = live.find(([, e]) => e.file?.path === file.path);
     if (open) {
-      if (keep) askViewer("keep", { viewer: open[0] });
+      if (aim.line) askViewer("show", { viewer: open[0], file, ...aim });
+      else if (keep) askViewer("keep", { viewer: open[0] });
       if (open[1].tab) run("tab.select", { id: open[1].tab });
     } else {
       const reuse = keep ? null : live.find(([, e]) => e.preview);
       if (reuse) {
-        askViewer("show", { viewer: reuse[0], file });
+        askViewer("show", { viewer: reuse[0], file, ...aim });
         if (reuse[1].tab) { run("tab.rename", { id: reuse[1].tab, name }); run("tab.select", { id: reuse[1].tab }); }
       } else {
         // The new tab registers its own entry from these props (views/viewer.js, main.js initViewer).
@@ -638,7 +649,8 @@ class FileTree extends View {
         const others = panes().filter((p) => p.mod === "awsome-viewer").map((p) => p.tab);
         const at = Date.now();
         this.askedTabs.push({ id, space, file, preview: !keep, at });
-        run("tab.new", { space, name, mod: "awsome-viewer", props: { mode: "viewer", viewer: id, space, file, preview: !keep, others, at } });
+        const goto = aim.line ? { goto: { n: Date.now(), path: file.path, line: aim.line, range: aim.range ?? null } } : {};
+        run("tab.new", { space, name, mod: "awsome-viewer", props: { mode: "viewer", viewer: id, space, file, preview: !keep, others, at, ...goto } });
       }
     }
     // The tab takes the file over: the preview column showing it closes, so it isn't on screen twice.
@@ -852,6 +864,8 @@ class FileTree extends View {
   command(name, cx) {
     const c = String(name ?? "").replace(/^awsome-filetree[.:]/, "");
     if (this.edit && ["rename", "trash", "undo"].includes(c)) return;
+    // The keys that act on the tree's cursor row do nothing while the Search view shows.
+    if (this.view === "search" && ["rename", "trash", "undo", "into", "menu"].includes(c)) return;
     if (c === "up") this.goUp();
     else if (c === "follow") this.followPane();
     else if (c === "menu") {
@@ -874,6 +888,11 @@ class FileTree extends View {
 
   key(e, cx) {
     if (this.edit) { if (e.key === "escape") { this.cancelEdit(cx); cx.stop_propagation(); } return; }
+    // The Search view has its own keys; one it does not take goes on (to its input when that has focus).
+    if (this.view === "search" && !this.file) {
+      if (this.searchKey(e, cx)) { cx.stop_propagation(); cx.notify(); }
+      return;
+    }
     const k = e.key, rows = this.rows(), cur = rows.find((r) => r.rel === this.cursor);
     if (this.typing) {
       if (k === "escape") { if (this.query) this.clearSearch(cx); else this.handle.focus(); }
@@ -1092,10 +1111,10 @@ class FileTree extends View {
     const want = shared(`${NAME}.view`);
     if (want && want.n !== this.seenView) {
       this.seenView = want.n;
-      if (VIEWS.some(([v]) => v === want.view) && want.view !== this.view) { this.view = want.view; this.hits = null; this.clearSelection(true); this.closePreview(); this.savePrefsLater(cx); }
+      if (VIEWS.some(([v]) => v === want.view) && want.view !== this.view) { this.view = want.view; this.hits = null; this.clearSelection(true); this.closePreview(); this.savePrefsLater(cx); if (this.view === "search" && this.sStale) cx.spawn(async (cx) => { await null; this.searchShown(cx); }); }
     }
     const t = theme(), look = frameLook(), R = look.radius, now = Date.now();
-    const rows = this.file ? [] : this.rows();
+    const rows = this.file || this.view === "search" ? [] : this.rows();
     if (this.scrollTo !== null && this.scrollTo !== undefined) {
       const at = rows.findIndex((r) => r.rel === this.scrollTo);
       if (at >= 0) { this.scroll.scroll_to_item(at, "center"); this.scrollTo = null; }
@@ -1104,7 +1123,7 @@ class FileTree extends View {
     const title = this.file ?? (this.root ? baseOf(this.root) : "Files");
     const btn = (id, label, tip, on, fn) => this.button(id, label, tip, on, fn, t, R);
     // Tools sit in the title row and change with the view.
-    const tools = [
+    const tools = this.view === "search" ? this.searchTools(btn, ic) : [
       btn("ft-up", ic("arrow-up"), `Up a folder${keyFor(`${NAME}.up`, window()?.platform === "macos") ? ` (${keyFor(`${NAME}.up`, window()?.platform === "macos")})` : ""}`, false, () => this.goUp()),
       btn("ft-home", ic("house-simple"), this.follow ? "Following the focused pane" : `Back to the focused pane's folder${keyFor(`${NAME}.follow`, window()?.platform === "macos") ? ` (${keyFor(`${NAME}.follow`, window()?.platform === "macos")})` : ""}`, this.follow, () => this.followPane()),
       btn("ft-hidden", ic(this.showHidden ? "eye" : "eye-slash"), this.showHidden ? "Hide dotfiles (.)" : "Show dotfiles (.)", this.showHidden, () => { this.showHidden = !this.showHidden; this.savePrefs(); }),
@@ -1122,7 +1141,7 @@ class FileTree extends View {
       .when(!this.file, (el) => el
         .when(VIEWS.length > 1, (el) => el
           .child(h_flex().flex_none().gap(P.groupGap).items_center()
-            .children(VIEWS.map(([id, label], i) => btn(`ft-tab-${id}`, ic("tree-structure"), `${label} (${i + 1})`, this.view === id, (cx) => this.setView(id, cx)))))
+            .children(VIEWS.map(([id, label, icon]) => btn(`ft-tab-${id}`, ic(icon), label, this.view === id, (cx) => this.setView(id, cx)))))
           .child(div().w(1).h(P.separator).flex_none().bg(t.border)))
         .child(h_flex().flex_none().gap(P.groupGap).items_center().children(tools)));
 
@@ -1138,6 +1157,7 @@ class FileTree extends View {
         : div().p(12).text_color(t.dim).child(this.fileError || "Loading file…"));
     }
 
+    if (this.view === "search") return root.child(this.searchPane(t, R, SEARCH_KIT));
     const q = this.query.trim();
     const note = this.error || (!this.root ? "No folder"
       : this.searching && !rows.length ? "Searching…" : this.hits ? (rows.length ? null : "No matches") : this.loading && !rows.length ? "Loading files…" : !rows.length ? "Empty folder" : null);
@@ -1187,6 +1207,6 @@ class FileTree extends View {
   }
 }
 
-Object.assign(FileTree.prototype, entryMethods, dataMethods);
+Object.assign(FileTree.prototype, entryMethods, dataMethods, searchMethods);
 
 export default FileTree;

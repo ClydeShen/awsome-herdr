@@ -199,6 +199,29 @@
               "default": "auto"
             }
           }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Search",
+          "properties": {
+            "searchResults": {
+              "title": "Max results",
+              "description": "Most matching lines a content search lists. Past it the search stops and the summary says the results are truncated.",
+              "type": "integer",
+              "minimum": 1,
+              "x-step": 100,
+              "default": 500
+            },
+            "searchPerFile": {
+              "title": "Max matches per file",
+              "description": "Most matching lines one file lists in a content search.",
+              "type": "integer",
+              "minimum": 1,
+              "x-step": 5,
+              "default": 20
+            }
+          }
         }
       }
     }

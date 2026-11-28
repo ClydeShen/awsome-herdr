@@ -7,6 +7,7 @@ import { isImage } from "../files/model.js";
 import { OPENING_MS, PRUNE_AFTER_MS, REQUESTS, viewerEntries } from "../actions/open.js";
 import { TEXT, FileIcon, Icon, Message } from "./ui.js";
 import { LINE_BAR } from "./viewer-shared.js";
+import { gotoOf } from "../files/goto.js";
 
 // The preview column of the layout (docs/REQUIREMENTS.md section 4.4a): one viewer that shows the
 // file any mod wrote to this key, { space, file: { path, root, on } }. It has no tab, so the
@@ -78,25 +79,27 @@ export const viewerMethods = {
     if (this.slot && !this.slotShown()) return;
     this.followClaim(cx);
     this.watch(cx, "file", () => this.fileKey() ?? "", (cx) => this.syncFile(cx));
+    if (this.gotoWaiting()) this.later(cx, (cx) => this.gotoStep(cx), "gotoPending");
     this.watch(cx, "head", () => JSON.stringify(this.headTarget()), () => this.publishHead());
   },
 
   // Requests from other mods (docs/REQUIREMENTS.md 4.0). The slot takes "preview" and writes the
   // slot itself; a tab takes "show" and "keep" addressed to its own ID and records the n it took in
   // its entry. Only a request newer than that n is taken, so a restart doesn't replay one, and a copy
-  // that starts because the request showed it still takes it.
+  // that starts because the request showed it still takes it. "preview" and "show" may carry a line
+  // (1-based) and a range ([startChar, endChar] in that line): the caret goes there (viewer-goto.js).
   takeRequests(cx) {
     const asks = Object.values(shared(REQUESTS) ?? {});
     const newest = (list, seen) => list.filter((r) => r.n > seen).sort((a, b) => b.n - a.n)[0];
     if (this.slot) {
       const ask = newest(asks.filter((r) => r.kind === "preview"), shared(SLOT)?.n ?? 0);
-      if (ask) setShared(SLOT, { ...(shared(SLOT) ?? {}), space: ask.space, file: ask.file, n: ask.n });
+      if (ask) setShared(SLOT, { ...(shared(SLOT) ?? {}), space: ask.space, file: ask.file, n: ask.n, goto: gotoOf(ask) });
       return;
     }
     const mine = asks.filter((r) => (r.kind === "show" || r.kind === "keep") && r.viewer === this.viewerId);
     const ask = newest(mine, viewerEntries()[this.viewerId]?.asked ?? 0);
     if (!ask) return;
-    this.setViewer(this.viewerId, ask.kind === "keep" ? { preview: false, asked: ask.n } : { file: ask.file, asked: ask.n });
+    this.setViewer(this.viewerId, ask.kind === "keep" ? { preview: false, asked: ask.n } : { file: ask.file, asked: ask.n, goto: gotoOf(ask) });
   },
 
   // Queues fn as a task of its own, after this frame, then redraws. Work never starts in render.
