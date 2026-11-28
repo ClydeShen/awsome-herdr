@@ -1,4 +1,4 @@
-// A row's tooltip says only what the row doesn't (docs/REQUIREMENTS.md §2.5, UI-LESSONS L20):
+// A row's tooltip says only what the row doesn't (docs/REQUIREMENTS.md §2.5, RULES.md L20):
 // the status in words (the row shows it by color only), facts the row has no place for, and the
 // full path only when the row cuts it off. Nothing left to say: no tooltip.
 const MONO_13 = 7.8; // px per character of JetBrains Mono 13 (names)

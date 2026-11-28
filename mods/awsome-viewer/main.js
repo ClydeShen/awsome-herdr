@@ -52,7 +52,7 @@ const CLEANUP_DELAY_MS = 10000;
 const CLEANUP_BATCH = 32;
 const CACHE_COPY = /^mods\/awsome-viewer\/\.cache\/[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/;
 const SWEEP_COPY = /^v[a-z0-9]+(?:-m\d+)?-(?:\d+|[0-9a-f]{16})-\d+\.(?:png|jpe?g|gif|webp|bmp|svg)(?:\.part)?$/i;
-// Shared by every copy on purpose (MOD-STANDARDS R1.2 allows module data, not per-copy state): the
+// Shared by every copy on purpose (RULES.md R1.2 allows module data, not per-copy state): the
 // image cache is one folder for all viewer copies, so one cleanup worker runs at a time and the
 // copies that still show a cached image are known to all of them. Like the official Files mod's
 // module-level `scans` cache (herdr-app defaults/mods/files/main.js).
@@ -70,7 +70,7 @@ class AwsomeViewer extends View {
       this.slot = true;
       p.viewer = "slot";
     }
-    // Under `herdr-app check` nothing starts: no helper and no process (MOD-STANDARDS R1.13).
+    // Under `herdr-app check` nothing starts: no helper and no process (RULES.md R1.13).
     if (checking()) return;
     // A question from an editor (views/ask.js), drawn as a dialog.
     if (this.mode === "ask") {
@@ -175,7 +175,7 @@ class AwsomeViewer extends View {
     });
   }
 
-  // Local files are watched by folder, as Files does (docs/MOD-STANDARDS.md R4.1-R4.4): one loop
+  // Local files are watched by folder, as Files does (docs/RULES.md R4.1-R4.4): one loop
   // waits on the folder of the shown file, and re-checks which folder that is after each result.
   // With no local file, or a folder that can't be watched, the loop waits for fileWakeUp().
   watchFiles(cx) {

@@ -24,14 +24,8 @@ export const SIZE = {
 };
 // The tree's grid: a 14px slot and a 6px gap. Every row at a depth starts in the
 // same column, a folder with its chevron and a file with its icon, and names align.
-const SLOT = 14;
-const ROW_GAP = 6;
-const ROW_PADDING = 8;
-const INDENT = SLOT + ROW_GAP;
 // One turn of a spinning icon, the speed of Herdr's own spinner.
 export const SPIN_MS = 900;
-const GUIDE_X = ROW_PADDING + SLOT / 2 - 0.5;
-const STEM = 7; // From just under a 12px chevron, centred in a 28px row, to the row's end.
 
 // shortcut: icons resolve inside this mod, upgrade when the kit is copied into a second mod.
 const ICONS = "mods/awsome-changes/icons";
@@ -50,19 +44,6 @@ export function FileIcon({ icons, path, dir = false, open = false, color, t, siz
   return Icon("file", size).text_color(color);
 }
 
-// A folder's first column.
-export function Chevron(open) {
-  const t = theme();
-  return div()
-    .w(SLOT)
-    .flex_none()
-    .flex()
-    .items_center()
-    .justify_center()
-    .text_color(t.dim)
-    .child(Icon(open ? "chevron-down" : "chevron-right", 12));
-}
-
 // A sidebar panel's frame. A tab's content sits inside Herdr's pane frame, so `framed: false`.
 export function Panel({ id, framed = true }) {
   const t = theme();
@@ -77,69 +58,10 @@ export function Panel({ id, framed = true }) {
     .when(framed, (el) => el.rounded(RADIUS.panel).border_1().border_color(t.border));
 }
 
-export function PanelHeader() {
-  const t = theme();
-  return h_flex().h(SIZE.header).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border);
-}
-
 // A row matching Herdr's pane header, for a layout that doesn't use ours.
 export function PaneBar() {
   const t = theme();
   return h_flex().h(SIZE.paneHeader).flex_none().px(10).gap(8).items_center().border_b(1).border_color(t.border).text_size(TEXT.small);
-}
-
-function Badge(text) {
-  const t = theme();
-  return div().flex_none().px(5).py(1).rounded(RADIUS.small).border_1().border_color(t.border).text_size(TEXT.badge).text_color(t.muted).child(String(text));
-}
-
-// A panel title that doubles as a tab, the same pill as Herdr's tab bar.
-export function HeaderTab({ id, label, count, active, onClick }) {
-  const t = theme();
-  return h_flex()
-    .id(id)
-    .h(SIZE.tab)
-    .flex_none()
-    .px(10)
-    .gap(7)
-    .items_center()
-    .rounded(RADIUS.row)
-    .border(1)
-    .border_color(active ? t.border : t.background)
-    .bg(active ? t.raised : t.background)
-    .text_size(TEXT.menu)
-    .text_color(active ? t.foreground : t.muted)
-    .cursor_pointer()
-    .hover((s) => s.bg(t.hover))
-    .role("tab")
-    .aria_selected(Boolean(active))
-    .on_click((_e, cx) => onClick(cx))
-    .child(label)
-    .when(count !== undefined && count !== null, (el) => el.child(Badge(count)));
-}
-
-export function IconButton({ id, icon, label, onClick, small = false, disabled = false, spinning = false }) {
-  const t = theme();
-  const size = small ? SIZE.iconSmall : SIZE.icon;
-  return div()
-    .id(id)
-    .size(size)
-    .flex_none()
-    .flex()
-    .items_center()
-    .justify_center()
-    .rounded(small ? RADIUS.small : RADIUS.control)
-    .text_color(t.dim)
-    .accessibility_label(label)
-    .tooltip(label)
-    .when(!disabled, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
-    .when(Boolean(onClick) && !disabled, (el) =>
-      el.on_click((_e, cx) => {
-        cx.stop_propagation();
-        onClick(cx);
-      }),
-    )
-    .child(spinning ? Icon(icon, small ? 12 : 15).spin(SPIN_MS) : Icon(icon, small ? 12 : 15));
 }
 
 // The one text button (§2.2): raised background, 1px input border, foreground text, the hover
@@ -166,78 +88,6 @@ export function TextButton({ id, label, onClick }) {
       onClick(cx);
     })
     .child(label);
-}
-
-// A section heading in a list, as in Herdr's agents list. With `onClick` it
-// collapses its section; `divided` draws the rule that separates it from the last.
-export function GroupHeader({ id, label, count, detail, danger = false, collapsed = false, divided = false, action, onClick }) {
-  const t = theme();
-  return h_flex()
-    .id(id)
-    .h(SIZE.group)
-    .flex_none()
-    .px(ROW_PADDING)
-    .gap(ROW_GAP)
-    .items_center()
-    .text_size(TEXT.caption)
-    .text_color(t.muted)
-    .when(divided, (el) => el.mt(4).border_t(1).border_color(t.border))
-    .when(Boolean(onClick), (el) =>
-      el
-        .cursor_pointer()
-        .hover((s) => s.text_color(t.foreground))
-        .on_click((_e, cx) => onClick(cx))
-        .child(Chevron(!collapsed)),
-    )
-    .child(
-      div()
-        .flex_none()
-        .font_medium()
-        .when(danger, (el) => el.text_color(t.ansi1))
-        .child(label),
-    )
-    .child(Badge(count))
-    .child(
-      div()
-        .flex_1()
-        .min_w(0)
-        .truncate()
-        .text_right()
-        .text_color(t.dim)
-        .child(detail ?? ""),
-    )
-    .when(Boolean(action), (el) => el.child(action));
-}
-
-// A list row. `depth` indents it, with a guide under each ancestor's chevron;
-// rows touch, so the guides read as one line. `stem` starts an open folder's
-// guide right under its own chevron, so it joins the rows inside.
-export function Row({ id, depth = 0, selected = false, stem = false, onClick }) {
-  const t = theme();
-  const guide = (level) =>
-    div()
-      .absolute()
-      .bottom(0)
-      .left(GUIDE_X + level * INDENT)
-      .w(1)
-      .bg(t.border);
-  const guides = Array.from({ length: depth }, (_, level) => guide(level).top(0));
-  if (stem) guides.push(guide(depth).h(STEM));
-  return h_flex()
-    .id(id)
-    .relative()
-    .h(SIZE.row)
-    .flex_none()
-    .pl(ROW_PADDING + depth * INDENT)
-    .pr(ROW_PADDING)
-    .gap(ROW_GAP)
-    .items_center()
-    .rounded(RADIUS.row)
-    .cursor_pointer()
-    .when(selected, (el) => el.bg(t.selected))
-    .hover((s) => s.bg(t.hover))
-    .on_click((_e, cx) => onClick(cx))
-    .children(guides);
 }
 
 export function DiffStat({ add, del }) {
@@ -366,16 +216,6 @@ export function Menu({ id, open, onOpenChange, focus, trigger, children, width =
     .on_open_change((value, cx) => onOpenChange(value, cx))
     .trigger(trigger)
     .when(open, (el) => el.content(body));
-}
-
-export function MenuLabel(text) {
-  const t = theme();
-  return div().px(8).pt(6).pb(3).text_size(TEXT.caption).font_medium().text_color(t.dim).child(text);
-}
-
-export function MenuDivider() {
-  const t = theme();
-  return div().h(1).my(4).bg(t.border);
 }
 
 export function MenuOption({ id, icon, label, selected, onClick }) {
@@ -528,21 +368,6 @@ export function FrameHeader({ name, views, tools, onName }) {
     .child(group(views))
     .child(div().w(1).h(P.separator).flex_none().bg(t.border))
     .child(group(tools));
-}
-
-// The first line of Files' summary: the branch and how far it is from upstream.
-export function BranchLine({ branch, sync }) {
-  const t = theme();
-  return h_flex()
-    .h(P.list)
-    .flex_none()
-    .px(P.px)
-    .gap(P.gap)
-    .items_center()
-    .text_size(P.text)
-    .child(UiIcon("git-branch", P.icon).text_color(t.muted))
-    .child(div().min_w(0).truncate().font_family(codeFont()).text_color(t.foreground).child(branch))
-    .when(Boolean(sync), (el) => el.child(div().flex_none().text_color(t.muted).child(sync)));
 }
 
 // A group's title (§2.9): the chevron in the content column, the label, a count, and actions that

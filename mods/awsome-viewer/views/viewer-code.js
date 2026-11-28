@@ -101,7 +101,8 @@ export const viewerCodeMethods = {
 
   // Called from render with its cx: the job is queued, and a task of its own starts the colour steps.
   colorLater(lines, language, { live, done }, cx) {
-    (this.colorJobs ??= []).push({ lines, language, live, done, runs: [], state: null });
+    this.colorJobs ??= [];
+    this.colorJobs.push({ lines, language, live, done, runs: [], state: null });
     this.later(cx, (cx) => this.colorStep(cx), "colorPending");
   },
 

@@ -23,7 +23,8 @@ export const tabBarMethods = {
       content,
       label,
       onClick: (event, cx) => {
-        if (!(Date.now() < this.ignoreClickUntil)) action(event, cx);
+        const ignoring = Date.now() < this.ignoreClickUntil;
+        if (!ignoring) action(event, cx);
       },
     });
   },

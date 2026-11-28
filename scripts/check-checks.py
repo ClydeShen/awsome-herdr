@@ -29,9 +29,22 @@ def make_copy(dest):
         target = os.path.join(dest, rel)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.copyfile(os.path.join(ROOT, rel), target)
-    # The copy is a repository of its own, so that git ls-files (used by C19) and lint.sh see the same files.
+    # The copy is a repository of its own, so that git ls-files (used by C19) and npm run lint see the same files.
     subprocess.run(["git", "-c", "core.autocrlf=false", "init", "-q"], cwd=dest, check=True)
     subprocess.run(["git", "-c", "core.autocrlf=false", "add", "-A"], cwd=dest, check=True)
+    # The local tools (npm install) are shared, not copied: a link, added after git add so git ls-files does not list them.
+    src, dst = os.path.join(ROOT, "node_modules"), os.path.join(dest, "node_modules")
+    try:
+        os.symlink(src, dst, target_is_directory=True)
+    except OSError:  # Windows without developer mode: a directory junction
+        subprocess.run(["cmd", "/c", "mklink", "/J", dst, src], check=True, capture_output=True)
+
+
+def unlink_tools(dest):
+    """Remove the node_modules link itself (os.rmdir on a link never touches its target), before rmtree."""
+    link = os.path.join(dest, "node_modules")
+    if os.path.lexists(link):
+        os.rmdir(link)
 
 
 def run(args, cwd):
@@ -57,13 +70,37 @@ def insert_before(anchor, text):
 
 
 def create(text):
-    return lambda b: text
+    data = text.encode("utf-8") if isinstance(text, str) else text
+    return lambda b: data
 
 
 # ── cases ──────────────────────────────────────────────────────────────────────────────────────────────
 # tool "ui": scripts/ui-check.py must exit non-zero and print the check code.
-# tool "lint": scripts/lint.sh must report one more finding (all tokens on one line) than the clean copy.
+# tool "lint": npm run lint must report one more finding (all tokens on one line) than the clean copy.
+# Every tool runs through the npm scripts of the copy (npm run --silent <script>), which find node_modules/.bin on PATH.
+LINT = ["sh", "-c", "npm run --silent lint"]
 FILTREE = "mods/awsome-filetree/main.js"
+# Formatted (oxfmt runs first in npm run lint): five ifs and loops nested under a loop, cognitive complexity far over 15.
+PROBE_COGNITIVE = b"""export function probeDeep(items) {
+  let total = 0;
+  for (const a of items) {
+    if (a.x) {
+      for (const b of a.list) {
+        if (b.y) {
+          if (b.z) {
+            total += 1;
+          }
+          if (b.p) total += 2;
+          if (b.q) total += 3;
+          if (b.r) total += 4;
+          if (b.s) total += 5;
+        }
+      }
+    }
+  }
+  return total;
+}
+"""
 CASES = [
     dict(id="C5", tool="ui", expect="[C5]", what="one copy of a shared file changed",
          edits={"mods/awsome-menu/menu.js": append("\n// probe: this copy only\n")}),
@@ -78,8 +115,8 @@ CASES = [
          edits={FILTREE: append("\nexport function probeTimer(cx) {\n  cx.timer.after(\n    10,\n    async (cx) => {},\n  );\n}\n")}),
     dict(id="C18", tool="ui", expect="[C18]", what="setShared of another mod's key in awsome-filetree",
          edits={FILTREE: append('\nexport const probeShared = () => setShared("awsome-viewer.comments", []);\n')}),
-    dict(id="C19", tool="ui", expect="[C19]", what="a CRLF line ending in docs/BASELINE.md",
-         edits={"docs/BASELINE.md": append("probe\r\n")}),
+    dict(id="C19", tool="ui", expect="[C19]", what="a CRLF line ending in docs/RULES.md",
+         edits={"docs/RULES.md": append("probe\r\n")}),
     dict(id="C20", tool="ui", expect="[C20]", what="a handler (.on_click) inside a v_virtual_list row renderer",
          edits={FILTREE: append('\nexport const probeRows = (rows) =>\n  v_virtual_list(\n    "probe-rows",\n    rows.length,\n    rows.map(() => 20),\n'
                                 '    (i) => i,\n    (range) => rows.slice(range.start, range.end).map((r) => div().on_click(() => {}).child(r)),\n  );\n')}),
@@ -96,6 +133,18 @@ CASES = [
          edits={"scripts/probe-format.js": create(b"export const probe = 1;\r\n")}),
     dict(id="oxfmt format", tool="lint", expect=("scripts/probe-format.js",), what="a JS file that is badly formatted (LF)",
          edits={"scripts/probe-format.js": create(b"export   const probe =   {a:1,\n    b :2}\n")}),
+    dict(id="sonarjs cognitive-complexity", tool="lint", expect=("scripts/probe-cognitive.js", "cognitive-complexity"),
+         what="a function nested five loops and ifs deep, in a file that is not in the baseline",
+         edits={"scripts/probe-cognitive.js": create(PROBE_COGNITIVE)}),
+    dict(id="knip unused export", tool="cmd", cmd="npm run --silent unused", expect="probeUnusedExport",
+         what="an exported function nobody imports, in a non-shared mod file",
+         edits={"mods/awsome-filetree/util.js": append("\nexport function probeUnusedExport() {\n  return 1;\n}\n")}),
+    dict(id="depcruise cross-mod import", tool="cmd", cmd="npm run --silent deps",
+         expect="no-cross-mod-import", what="mods/awsome-tabs importing ../awsome-menu/menu.js",
+         edits={"mods/awsome-tabs/main.js": prepend('import "../awsome-menu/menu.js";\n')}),
+    dict(id="depcruise cycle", tool="cmd", cmd="npm run --silent deps",
+         expect="no-circular", what="two files importing each other",
+         edits={"mods/awsome-tabs/probe-a.js": create('import "./probe-b.js";\n'), "mods/awsome-tabs/probe-b.js": create('import "./probe-a.js";\n')}),
 ]
 
 
@@ -122,8 +171,12 @@ def check_case(dest, case, clean_lint, results):
             code, out = run(PY + ["scripts/ui-check.py"], dest)
             ok = code != 0 and case["expect"] in out
             detail = "" if ok else f"exit {code}, output lacks {case['expect']}"
+        elif case["tool"] == "cmd":  # a shell command in the copy: must fail and print the expected token
+            code, out = run(["sh", "-c", case["cmd"]], dest)
+            ok = code != 0 and case["expect"] in out
+            detail = "" if ok else f"exit {code}, output lacks {case['expect']}"
         else:
-            _, out = run(["sh", "scripts/lint.sh"], dest)
+            _, out = run(LINT, dest)
             tokens = case["expect"]
             found = lint_count(out, tokens)
             base = lint_count(clean_lint, tokens)
@@ -145,10 +198,11 @@ def main():
         make_copy(dest)
         code, out = run(PY + ["scripts/ui-check.py"], dest)
         results.append(("clean", code == 0, "clean copy passes scripts/ui-check.py" + ("" if code == 0 else f" - exit {code}: {out[:300]}")))
-        _, clean_lint = run(["sh", "scripts/lint.sh"], dest)
+        _, clean_lint = run(LINT, dest)
         for case in CASES:
             check_case(dest, case, clean_lint, results)
     finally:
+        unlink_tools(dest)  # the shared node_modules link is removed, never followed
         def unlock(fn, path, _exc):
             os.chmod(path, stat.S_IWRITE)
             fn(path)

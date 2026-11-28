@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opens an overlay mod for real and checks it actually appeared (docs/UI-LESSONS.md L7).
+"""Opens an overlay mod for real and checks it actually appeared (docs/RULES.md L7).
 
   python scripts/ui-open-check.py awsome-menu
   python scripts/ui-open-check.py awsome-menu --command awsome-tabs.check-open:looks

@@ -81,7 +81,7 @@ export const rowMethods = {
     const hasPRLine = Boolean(status?.error);
     // One row is lit: under the lists view, the focused agent beneath takes it.
     const lit = w.active && !this.quiet?.(w);
-    const height = rowHeight({ tree }) + (hasPRLine ? 22 : 0);
+    const height = rowHeight() + (hasPRLine ? 22 : 0);
     const row = v_flex()
       .relative()
       .id(`space-${w.id}`)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UI rules for the awsome-* mods, checked by program instead of by memory.
 
-Each check guards a mistake that was actually made (docs/UI-LESSONS.md). Run it:
+Each check guards a mistake that was actually made (docs/RULES.md). Run it:
   python scripts/ui-check.py            all checks, exit 1 on a failure
   python scripts/ui-check.py --hook     as a Claude Code PostToolUse hook (reads the edited
                                         file from stdin; exit 2 sends the failures back)
@@ -722,18 +722,18 @@ def c16_git_writes():
                      "move it into awsome-changes, or read instead (docs/REQUIREMENTS.md section 4.0)")
 
 
-# MOD-STANDARDS R1.6: a timer's or an event's cx is not valid after an await ("cx is no longer valid").
+# RULES.md R1.6: a timer's or an event's cx is not valid after an await ("cx is no longer valid").
 # An async timer callback is exactly that mistake; put the awaiting part in cx.spawn(async (cx) => ...).
 ASYNC_TIMER = re.compile(r"""\.timer\.(?:after|every)\([^,()]+,\s*async\b""")
 
 
 def c17_async_timer():
-    """A timer callback is never async: its cx dies at the first await (MOD-STANDARDS R1.6)."""
+    """A timer callback is never async: its cx dies at the first await (RULES.md R1.6)."""
     for path, src in mod_js():
         code = strip_comments(src)
         for m in ASYNC_TIMER.finditer(code):
             line = code[: m.start()].count("\n") + 1
-            fail("C17", "MOD-STANDARDS R1.6", f"{path}:{line} has an async timer callback; its cx is invalid after the first await",
+            fail("C17", "RULES.md R1.6", f"{path}:{line} has an async timer callback; its cx is invalid after the first await",
                  "keep the callback synchronous and run the awaiting part in cx.spawn(async (cx) => ...)")
 
 
@@ -768,13 +768,15 @@ def c18_one_writer():
 # E1: a CR byte in a text file means the file was written with CRLF (Python text mode, a heredoc, or an
 # editor). Read as bytes, so the universal-newline translation of text mode cannot hide it.
 BINARY_EXT = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".pdf", ".zip", ".gz", ".icns", ".bin")
+# oxfmt formats these and owns their line endings (.oxfmtrc.json endOfLine lf, checked by npm run lint).
+OXFMT_EXT = (".js", ".mjs", ".cjs", ".json", ".jsonc")
 
 
 def c19_line_endings():
-    """Every tracked text file is written with LF only (E1)."""
+    """Every tracked text file is written with LF only (E1). oxfmt owns the JS and JSON files."""
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8", "replace")
     for rel in listed.split("\0"):
-        if not rel or rel.lower().endswith(BINARY_EXT) or not os.path.isfile(P(rel)):
+        if not rel or rel.lower().endswith(BINARY_EXT + OXFMT_EXT) or not os.path.isfile(P(rel)):
             continue
         with open(P(rel), "rb") as f:
             if b"\r" in f.read():
@@ -936,7 +938,7 @@ def main():
             fail(check.__name__.split("_")[0].upper(), "-", f"{check.__name__} crashed: {e!r}", "fix scripts/ui-check.py")
     if failures:
         out = sys.stderr
-        print(f"ui-check: {len(failures)} problem(s). See docs/UI-LESSONS.md.", file=out)
+        print(f"ui-check: {len(failures)} problem(s). See docs/RULES.md.", file=out)
         for f in failures:
             print("  " + f, file=out)
         return 2 if "--hook" in args else 1

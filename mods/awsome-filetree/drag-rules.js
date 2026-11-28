@@ -11,7 +11,8 @@ export const CLICK_QUIET_MS = 300; // the click that ends a drag does not count 
 // has scrolled, both in layout px. Rows are all `rowHeight` tall. -1 means no row (below the last one).
 export function rowAt(localY, offsetY, rowHeight, count) {
   const y = localY + offsetY;
-  if (!(y >= 0)) return -1;
+  const inside = y >= 0;
+  if (!inside) return -1;
   const i = Math.floor(y / rowHeight);
   return i < count ? i : -1;
 }

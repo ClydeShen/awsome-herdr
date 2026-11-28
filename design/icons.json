@@ -1,5 +1,5 @@
 {
-  "$comment": "One icon, one meaning (docs/REQUIREMENTS.md §4.5b B5; docs/UI-LESSONS.md L16). Every action icon in the mods (a menu entry or a PaneButton with a label) is listed with its meaning and the labels that say it. scripts/ui-check.py C8 fails on an icon used with a label that isn't listed here, or an icon not listed at all: a new label means either the same meaning (add it) or a new meaning (pick another icon). `exception` records a second meaning the user accepted, with who and when.",
+  "$comment": "One icon, one meaning (docs/REQUIREMENTS.md §4.5b B5; docs/RULES.md L16). Every action icon in the mods (a menu entry or a PaneButton with a label) is listed with its meaning and the labels that say it. scripts/ui-check.py C8 fails on an icon used with a label that isn't listed here, or an icon not listed at all: a new label means either the same meaning (add it) or a new meaning (pick another icon). `exception` records a second meaning the user accepted, with who and when.",
   "icons": {
     "eye": {
       "meaning": "see it in the preview column",

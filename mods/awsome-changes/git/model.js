@@ -208,15 +208,17 @@ function conflictParts(text) {
     .map((text, index) => ({ text, line: index + 1 }));
   const parts = [];
   let plain = [];
-  for (let i = 0; i < lines.length; i++) {
+  let i = 0;
+  while (i < lines.length) {
     const block = /^<{7}( |$)/.test(lines[i].text) ? readBlock(lines, i) : null;
     if (!block) {
       plain.push(lines[i]);
+      i++;
       continue;
     }
     parts.push({ plain }, { block });
     plain = [];
-    i = block.end;
+    i = block.end + 1;
   }
   parts.push({ plain });
   return parts;

@@ -27,7 +27,12 @@ export const orderMethods = {
 
   // Spaces in order, each worktree space moved under its main checkout's.
   ordered({ sp, facts } = this.snapshot()) {
-    const ready = (w) => this.shown.has(w.id) || facts.get(w.id).key in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
+    const ready = (w) => {
+      if (this.shown.has(w.id) || facts.get(w.id).key in this.git) return true;
+      const now = Date.now();
+      this.born[w.id] ??= Date.now();
+      return now - this.born[w.id] > 1500;
+    };
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     const list = sp.map((w, i) => ({ w, i, g: this.git[facts.get(w.id).key] ?? null }));
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));

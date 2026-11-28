@@ -10,7 +10,6 @@
 // only what the person changed. A key there the schema doesn't describe still shows.
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-export const TYPES = ["boolean", "number", "choice", "duration", "size", "key", "text", "list"];
 const DURATION = /^\s*\d+(?:\.\d+)?\s*(ms|s|m|h)\s*$/;
 const SIZE = /^\s*\d+(?:\.\d+)?\s*(B|KB|MB)\s*$/i;
 // "cmd-p", "cmd-alt-shift-]", "ctrl--": keys.json's spelling, without spaces.
@@ -39,7 +38,6 @@ export function setPath(obj, dotted, value) {
     at = at[key];
   }
   at[keys.at(-1)] = value;
-  return obj;
 }
 
 // Removes a.b.c, and any object it leaves empty.
@@ -48,12 +46,11 @@ export function deletePath(obj, dotted) {
   const trail = [obj];
   for (const key of keys.slice(0, -1)) {
     const next = trail.at(-1)[key];
-    if (!isObject(next)) return obj;
+    if (!isObject(next)) return;
     trail.push(next);
   }
   delete trail.at(-1)[keys.at(-1)];
   for (let i = trail.length - 1; i > 0; i--) if (!Object.keys(trail[i]).length) delete trail[i - 1][keys[i - 1]];
-  return obj;
 }
 
 export function equal(a, b) {

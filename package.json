@@ -1,0 +1,27 @@
+{
+  "name": "awsome-herdr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "oxfmt",
+    "lint": "oxfmt --check && oxlint",
+    "deps": "depcruise -c .dependency-cruiser.cjs mods tests scripts",
+    "unused": "knip --no-progress",
+    "ui": "python scripts/ui-check.py",
+    "test": "node --test --test-reporter=dot tests/",
+    "mods": "sh scripts/check-mods.sh",
+    "check": "npm run lint && npm run deps && npm run unused && npm run ui && npm run test && npm run mods",
+    "check:checks": "python scripts/check-checks.py",
+    "commitmsg": "commitlint --config commitlint.config.mjs --edit",
+    "sync": "sh scripts/live-sync.sh"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
+    "dependency-cruiser": "^18.9.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "knip": "^6.49.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0"
+  }
+}

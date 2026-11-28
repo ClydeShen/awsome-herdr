@@ -1,0 +1,9 @@
+{
+  "entry": ["mods/*/main.js", "tests/**/*.test.mjs"],
+  "project": ["mods/**/*.js", "tests/**/*.mjs"],
+  "ignoreDependencies": ["herdr", "gpui-kit", "gpui-base"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreIssues": {
+    "mods/*/{file-icons,settings,syntax,menu,key-caption,confirm,git-status,trash}.js": ["exports"]
+  }
+}

@@ -1596,7 +1596,7 @@ class FileTree extends View {
         ? stamp(e.mtime)
         : "";
     const selected = this.sel.has(rel);
-    // The tooltip says only what the row doesn't (docs/REQUIREMENTS.md §2.5, UI-LESSONS L20): the
+    // The tooltip says only what the row doesn't (docs/REQUIREMENTS.md §2.5, RULES.md L20): the
     // status in words (the row shows it by color), a folder's contents and totals (a folder row
     // shows neither), the time when the row isn't showing it, and the path only if the name is cut off.
     const held = counts

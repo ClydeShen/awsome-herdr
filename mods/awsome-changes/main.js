@@ -181,7 +181,10 @@ class AwsomeChanges extends View {
       const { settings, problems } = await loadSettings("awsome-changes", DEFAULT_SETTINGS);
       for (const problem of problems) console.warn(`awsome-changes mod.json settings: ${problem}`);
       // A limit of zero would empty the panel, so it falls back like a bad value.
-      for (const key of Object.keys(settings.limits)) if (!(settings.limits[key] > 0)) settings.limits[key] = DEFAULT_SETTINGS.limits[key];
+      for (const key of Object.keys(settings.limits)) {
+        const valid = settings.limits[key] > 0;
+        if (!valid) settings.limits[key] = DEFAULT_SETTINGS.limits[key];
+      }
       this.settings = settings;
       if (localStorage.getItem("view") === null && ["tree", "flat"].includes(settings.default.view)) this.view = settings.default.view;
       if (localStorage.getItem("commit-view") === null && ["list", "graph"].includes(settings.default.history)) this.historyView = settings.default.history;

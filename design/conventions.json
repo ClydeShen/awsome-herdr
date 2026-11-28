@@ -1,5 +1,5 @@
 {
-  "$comment": "How well-known software does each interaction we build, and what we do (docs/UI-LESSONS.md L8). Before designing or adopting any interaction, including one inherited from an upstream mod, add it here with at least two references. 'ours' must follow them; 'deviation' says why when it does not. 'code' names strings that must exist in the mod once it is built; 'planned': true skips that until then. scripts/ui-check.py C12 checks this file.",
+  "$comment": "How well-known software does each interaction we build, and what we do (docs/RULES.md L8). Before designing or adopting any interaction, including one inherited from an upstream mod, add it here with at least two references. 'ours' must follow them; 'deviation' says why when it does not. 'code' names strings that must exist in the mod once it is built; 'planned': true skips that until then. scripts/ui-check.py C12 checks this file.",
   "conventions": [
     {
       "id": "key-recording",
@@ -572,7 +572,7 @@
       "code": {
         "awsome-viewer": ["\"Line\"", "line or line:column, 1", "\"Close (Esc)\"", "lineBar("]
       },
-      "deviation": "Not Notepad's dialog: the user wants quick inputs inside the editor they act on, never a popup (docs/UI-LESSONS.md L21)."
+      "deviation": "Not Notepad's dialog: the user wants quick inputs inside the editor they act on, never a popup (docs/RULES.md L21)."
     },
     {
       "id": "toggle-comment",

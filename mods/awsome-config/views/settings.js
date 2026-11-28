@@ -82,7 +82,7 @@ export const settingsMethods = {
     const id = `bc-${mod.name}-${field.key}`;
     const set = (v, cx) => this.change(mod.name, [[field.key, v]], cx);
     const shown = value === undefined ? field.default : value;
-    if (field.type === "boolean") return this.toggle(t, id, shown === true, (cx) => set(!(shown === true), cx));
+    if (field.type === "boolean") return this.toggle(t, id, shown === true, (cx) => set(shown !== true, cx));
     if (field.type === "key") return this.keyField(t, mod, field, value);
     if (field.type === "choice" && field.choices)
       return Object.keys(field.choices).length <= 4

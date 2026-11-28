@@ -2,5 +2,5 @@
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxfmt/configuration_schema.json",
   "printWidth": 160,
   "endOfLine": "lf",
-  "ignorePatterns": ["**/gpui-kit.d.ts", "**/*.md", "mods/awsome-viewer/files/detect-indent.js", "mods/awsome-tabs/123/**", "**/.cache/**"]
+  "ignorePatterns": ["**/gpui-kit.d.ts", "**/*.md", "mods/awsome-viewer/files/detect-indent.js", "**/.cache/**"]
 }
