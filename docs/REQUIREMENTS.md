@@ -1561,7 +1561,7 @@ Comment: <body>
 
 由此定下的规则写在上面的"发送规则"：只在 `idle` / `done` 时发；`null`、`blocked` 不发（未知状态下的回车可能替用户在 agent 的对话框里做了选择）；`started: true` 且进入 `working` 算送达，1.5 秒内没进入才补一次 `hc keys <t> enter`（多按一次回车在空输入框里对所有 CLI 都无事发生，不分 CLI）；约 8 KB 提示，不分段发。Herdr 从终端发送时会包一层 `<hc from="t…">…</hc>`，从 mod 发送时有没有，开工时再看。
 
-### 4.11 Git 操作第一批：同步、分支、stash、撤销提交、AI 生成 commit message（P8a；规格 2026-11-29，预览待确认）
+### 4.11 Git 操作第一批：同步、分支、stash、撤销提交、AI 生成 commit message（P8a；规格 2026-11-29，预览用户确认；已实现并装好，交互待你试）
 
 > 来源：VS Code 内置 Git 扩展（`extensions/git` 的 `package.json`、`actionButton.ts`、`commands.ts`、`statusbar.ts`、`autofetch.ts`，main 4d934bdce2）、Copilot Chat 的 commit message 生成（`gitCommitMessagePrompt.tsx`、设置 `github.copilot.chat.commitMessageGeneration.instructions`）、Herdr 自带的 `prompt` / `picker` / `confirm` mod 和 `herdr.d.ts`、画板 07（提交框与生成）、Herdr mod 的先例（dougcunha `git-client-app`、TomiXRM `git-grapher`、rabeeh-ta / HTHstudy `herdr-git-graph`，只借思路）。范围是 §11 P8 的第一批（用户 2026-11-29 同意分档）。
 >
@@ -1838,7 +1838,7 @@ Comment: <body>
 - §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
 - `Show diff` 从未实现（§4.4 注明了归属）。
 - **冲突解决（P7，待规划）**：现在冲突只能看（`Conflicts` 分组、diff 的 Yours / Incoming、`Stage changes` 标为已解决）；没有"进行中的 merge / rebase"提示、`Continue` / `Abort`、按块采用一边。开工前先调研 VS Code（源代码管理的合并状态、行内 `Accept Current / Incoming / Both`、三方合并编辑器）和 Herdr 能做到的，写全规格。
-- **Git 操作对齐 VS Code（P8；分档用户 2026-11-29 同意；第一批的完整规格见 §4.11，预览待确认）**：现在只有暂存、提交、amend、discard。分三档：
+- **Git 操作对齐 VS Code（P8；分档用户 2026-11-29 同意；第一批见 §4.11，2026-11-29 已实现并装好，交互待你试；`claude -p` 生成已真机验证，其它 agent 的命令行未实测）**：现在只有暂存、提交、amend、discard。分三档：
   - **第一批（必须有）**：① AI 生成 commit message + 说明文字 / 说明文件（画板 07）；② 同步状态 `↓N ↑N` 和 Sync / Pull / Push / Fetch，后台定时 Fetch；③ Publish Branch；④ Commit 下拉补 Commit & Push、Commit & Sync，没有可提交的改动时主按钮变 `Sync Changes ↓N ↑N` / `Publish Branch`；⑤ 切换分支、新建分支；⑥ Undo Last Commit（改动回到暂存区，提交说明放回输入框）；⑦ Stash（含未跟踪）、Pop / Apply 最近一个、从列表选一个 Apply / Pop / Drop、查看 stash 内容（diff，不应用）；⑧ 出错原因就地显示（push 被拒、要登录）。
   - **第二批（和 P7 冲突解决一起）**：Merge、Rebase Branch、Pull (Rebase)；Rename / Delete Branch；History 里对提交右键 Checkout、Create Branch from、Cherry Pick；Stash Staged、Drop All Stashes；Fetch (Prune)；Open File (HEAD)。
   - **以后再说**：Commit Staged / All 及 Amend、Signed Off 变体；Pull from / Push to 指定远端、Fetch From All Remotes、Delete Remote Branch；Remote、Tags；Worktrees（先按 §4.0 定归属）；Clone、Init、Open Repository（和 space 管理重叠）；Stage / Revert Selected Ranges（P5 选行之后）；Checkout (Detached)、Show Git Output。
