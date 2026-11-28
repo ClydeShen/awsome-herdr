@@ -2,7 +2,7 @@
 // commit and amend. The reads themselves are in git-reads.js.
 import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking } from "herdr";
 import { batchMatters } from "./watch-filter.js";
-import { readStatus, readFileStatus, readBranchAndRepo, readCommitted, readRemoteHead, readBehind, readLog, readCommitFiles } from "./reads.js";
+import { readStatus, readFileStatus, readBranchAndRepo, readCommitted, readRemoteHead, readBehind, readLog, readCommitFiles, readRemotes } from "./reads.js";
 import { layoutLanes } from "./model.js";
 
 // Reads must not take optional index locks or start fsmonitor helpers.
@@ -172,10 +172,11 @@ export const gitMethods = {
     this.error = null;
   },
 
-  storeStatus(root, on, { files, hasHead }) {
+  storeStatus(root, on, { files, hasHead, branchInfo }) {
     this.root = root;
     this.on = on;
     this.hasHead = hasHead;
+    this.branchInfo = branchInfo;
     this.total = files.length;
     this.allFiles = files;
     this.files = files.slice(0, this.settings.limits.files);
@@ -188,7 +189,10 @@ export const gitMethods = {
   async readSidebarState(git, context, cx) {
     const committed = await readCommitted(git, this.committed, this.settings.limits.files);
     const { branch, repo } = await readBranchAndRepo(git);
+    // The remotes matter only when there is no upstream: whether Publish Branch can be offered.
+    const remotes = this.branchInfo?.upstream ? null : await readRemotes(git);
     if (!this.isCurrent(context)) return;
+    this.remotes = remotes ?? this.remotes ?? [];
     this.committed = committed;
     this.branch = branch;
     this.repo = repo;

@@ -1,6 +1,7 @@
 // Reading from Git, with no view state: each function takes a `git(args)` runner
 // and returns plain data. Nothing here fetches, so it all reads the last fetch.
 import { changedFiles, parseLog, commitFiles, githubRepo } from "./model.js";
+import { parseBranchLine } from "./ops.js";
 
 const NO_HELPERS = ["--no-renames", "--no-ext-diff", "--no-textconv"];
 // The committer (%cn, %ct) is shown when it isn't the author, as after a rebase (§4.5b B1).
@@ -8,9 +9,20 @@ const LOG_FORMAT = "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%P%x00%D%x00%cn%x0
 
 const lines = (text) => text.split("\n").filter(Boolean);
 
+// The names of the repository's remotes, e.g. ["origin"].
+export async function readRemotes(git) {
+  const result = await git(["remote"]);
+  return result.code === 0 ? lines(result.stdout) : [];
+}
+
+// `--branch` adds a first record with the branch, its upstream and how far apart they are
+// (§4.11), so the sync counts cost no extra process.
 export async function readStatus(git) {
-  const status = await git(["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"]);
+  const status = await git(["status", "--porcelain=v1", "-z", "--branch", "--no-renames", "--untracked-files=all"]);
   if (status.code !== 0) throw Error(status.stderr || "Cannot read changes");
+  const records = status.stdout.split("\0");
+  const branchInfo = parseBranchLine(records[0] ?? "");
+  const entries = branchInfo ? records.slice(1).join("\0") : status.stdout;
 
   const staged = await git(["diff", "--cached", "--numstat", "-z", ...NO_HELPERS]);
   const unstaged = await git(["diff", "--numstat", "-z", ...NO_HELPERS]);
@@ -19,8 +31,9 @@ export async function readStatus(git) {
 
   const head = await git(["rev-parse", "--verify", "HEAD"]);
   return {
-    files: changedFiles(status.stdout, [staged.stdout, unstaged.stdout]),
+    files: changedFiles(entries, [staged.stdout, unstaged.stdout]),
     hasHead: head.code === 0,
+    branchInfo,
   };
 }
 

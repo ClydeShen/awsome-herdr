@@ -1567,7 +1567,7 @@ Comment: <body>
 >
 > **用户 2026-11-29 定的四件事**：① 后台自动 fetch **默认开**，3 分钟一次；② 需要登录时，失败后提供 **`Run in terminal`**；③ commit 说明照 Copilot：**文字和文件可以同时有，都用上**（取代画板 07 的"二选一，文字优先"）；④ 没有暂存时点 Commit，照 VS Code **问要不要全部暂存后提交**。
 
-**边界**（§4.0）：Git 的写操作只有 `awsome-changes` 做（`ui-check` C16）。状态栏的同步项由 `awsome-changes` 登记进 `awsome-statusline.items`；状态栏自带的分支项被点时，`awsome-statusline` 往 `awsome-changes.requests` 写 `{ kind: "checkout", n }`，由 changes 打开分支选择框。生成 commit message 只调用外部 agent 命令行、拿回文字，mod 不认识任何 agent 的内部（对照表只写命令行参数）。设置都走 `awsome-config`。
+**边界**（§4.0）：Git 的写操作只有 `awsome-changes` 做（`ui-check` C16）。状态栏的同步项由 `awsome-changes` 登记进 `awsome-statusline.items`；状态栏自带的分支项被点时，`awsome-statusline` 往 `awsome-changes.requests` 写 `{ kind: "checkout", n }`，由 changes 打开分支选择框。生成 commit message 只调用外部 agent 命令行、拿回文字，mod 不认识任何 agent 的内部（对照表只写命令行参数）。设置都在 awsome-changes 自己的 `mod.json` 的 `settings` 里，awsome-config 读写的也是这个文件；Changes 里就地改设置（第 4、5 节的 `Always` / `Don't ask again`、第 8 节的弹层）也直接写它（用户 2026-11-29：awsome-config 只在设置窗口打开时运行，不能替别的 mod 改设置，所以两边读写同一个文件）。**写法**：只改那一项，`writeTextFile` 带上读到的旧内容做比对（和 awsome-config 一样），不覆盖别人刚改的内容；写 `mod.json` 会让 Herdr 重新加载本 mod，所以**先做完操作再写设置**，提交框里没提交的文字随时存进 `localStorage`、重新加载后恢复（VS Code 也保留输入框的内容）。
 
 **0 一次只做一件 Git 操作**（VS Code：所有 Git 命令 `enablement: !operationInProgress`）
 - 一个操作在跑时（提交、同步、pull、push、fetch、发布、切分支、stash、撤销），其它 Git 写操作都灰掉，tooltip `Another Git operation is running`；后台自动 fetch 不算，遇到它就排在后面。
@@ -1650,7 +1650,7 @@ Comment: <body>
   - `Agent`：下拉（awsome-menu 菜单）：`Auto (Claude Code)`、对照表里装了的每一个、`Custom command…`。
   - 一行说明（11.5、`muted`）：`Both are used: the file first, then the text. Sent with the staged diff only when you click Generate.`
   - 底部：左边链接样式的 `Open settings`（打开 awsome-config 的 Changes 页），右边主按钮 `Done`。
-  - 弹层里改的值经 `awsome-config.requests` 写回（`{ kind: "set", mod: "awsome-changes", key, value }`，§4.0 的请求表；awsome-config 要加这种请求），弹层只是快捷入口；完整的列表（多个文件、多段文字）在 awsome-config 里编辑。弹层显示列表里的第一段文字和第一个文件，列表更长时多一行 `+2 more in settings`。
+  - 点 `Done` 时把改过的值写回 awsome-changes 自己的 `mod.json`（边界一段的写法）；弹层只是快捷入口；完整的列表（多个文件、多段文字）在 awsome-config 里编辑。弹层显示列表里的第一段文字和第一个文件，列表更长时多一行 `+2 more in settings`。
 
 **9 出错**（出错留在原处，§2.6）
 - Git 操作失败：Changes 面板提交框上方现有的错误行（`ansi1`、12、换行）写 `<操作> failed: <原因>`，原因按 Git 的输出归类：被拒（`rejected`）→ `the remote has commits you don't have. Pull first.`；要登录（`Authentication failed`、`could not read Username`、`Permission denied (publickey)`、`Host key verification failed`）→ `sign-in needed.`；没有远端 → `this repository has no remotes.`；本地改动会被覆盖 → `your local changes would be overwritten. Commit or stash them first.`；超时 → `it took longer than 2 minutes.`；其它 → Git 的 stderr 最后一行（最多 200 字）。
@@ -1665,7 +1665,7 @@ Comment: <body>
 
 **不做**（这一批）：第二批和以后的操作（§11 P8）；`Commit (Signed Off)`、`No Verify`；`Push (Force)`（VS Code 默认也关）；`Checkout detached`；取消正在跑的 Git 命令（Herdr 不支持）；进度百分比（`exec` 只在结束时返回）；VS Code 用编辑器写提交说明（`useEditorAsCommitInput`）；保护分支（`branchProtection`）。
 
-**分几步做**（每步单独提交）：① 纯函数：命令和参数、Git 输出的错误归类、`↓ ↑` 文字和 tooltip、分支名检查、提示词组装、agent 对照表，带测试；② 主按钮的状态、`…` 菜单、状态栏同步项、pull / push / fetch / sync / 发布、自动 fetch、错误行和 `Run in terminal`；③ 选择框和输入框：切分支、新建分支、未提交改动时切分支、stash 的存取删看；④ 未暂存时提交、Undo Last Commit；⑤ AI 生成和说明弹层（含 awsome-config 的 `set` 请求）。
+**分几步做**（每步单独提交）：① 纯函数：命令和参数、Git 输出的错误归类、`↓ ↑` 文字和 tooltip、分支名检查、提示词组装、agent 对照表，带测试；② 主按钮的状态、`…` 菜单、状态栏同步项、pull / push / fetch / sync / 发布、自动 fetch、错误行和 `Run in terminal`；③ 选择框和输入框：切分支、新建分支、未提交改动时切分支、stash 的存取删看；④ 未暂存时提交、Undo Last Commit；⑤ AI 生成和说明弹层；就地写设置（只改一项、带比对）和提交框文字的保存与恢复放在 ② 一起做。
 
 ---
 
