@@ -12,11 +12,11 @@
 
 | 内容 | 唯一来源 | 说明 |
 |---|---|---|
-| 工作规则（胶水优先、三平台、设置走 awsome-config、安全约定）、Herdr 能做什么和不能做什么、踩过的坑 | **`CLAUDE.md`** | 每次会话自动读入 |
-| 需求、决定、设计系统和交互模式、键位、执行计划、待决事项 | **本文件** | 不重复抄 `CLAUDE.md` 里的规则 |
+| 给代理的工作方式（流程、命令、踩过的坑） | **`CLAUDE.md`** | 每次会话自动读入 |
+| 规则（检查不了的人工规则、待程序化、Herdr API 参考、界面判断的意图、检查工具的分工） | **`docs/RULES.md`** | 程序检查得了的规则只在检查里，不在文档里重复 |
+| 需求、决定、设计系统和交互模式、键位、执行计划、待办 | **本文件** | 不重复抄 `CLAUDE.md` 和 `docs/RULES.md` 里的规则 |
 | 颜色的具体色值 | **主题 `config/themes/awsome-dark.json`、`awsome-light.json`**（布局 `awsome.json` 的根节点指定这一对）。**灰阶、底色、边框、圆角取自 shadcn/ui 的 Neutral 主题；强调色、状态色、终端 16 色取自 Apple 的系统色**（HIG 官方页面公布的 RGB）。只换算、不调色，对应关系见 §2.3 | 本文件只写"用哪个令牌"；唯一的例外是 §2.4 的 6 个标记色 |
 | 参考项目的借鉴边界 | 第 7 节 | — |
-| Herdr 官方的 mod 规则和最佳实践（带出处） | **`docs/MOD-STANDARDS.md`** | 从官方仓库 `herdr-app` 的 `defaults/AGENTS.md` 和官方 mod 整理；每个 mod 和每次重构都对照它；拿不准时读它引用的原文 |
 
 不另建 `design-system/MASTER.md`：设计系统就是本文件第 2 节加上面的主题。
 
@@ -26,7 +26,7 @@
 
 ### 2.1 原则
 
-1. **贴近 Herdr 原生**（2026-11-26 用户再次强调，`docs/UI-LESSONS.md` L14）：**能复用 Herdr 就复用；新功能扩展的界面和交互要尽可能贴近 Herdr 的设计元素和视觉语言；代码复用不了，就复用它的设计系统和 UI / UX 风格；不能有新的 pattern。** 做新界面先找 Herdr 自带 mod 里同类的元素（`pane`、`menu`、`confirm`、`tabs`、`spaces`、`files`、`peek`），读源码取值。能用 Herdr 自带的组件和 mod 就用（`confirm`、`notify` toast、`tooltip`、`Popover`、`pickFiles`），尺寸、圆角、用语跟 Herdr 自带界面一致。我们的界面放进 Herdr 里，应当像是它本来就有的。
+1. **贴近 Herdr 原生**（2026-11-26 用户再次强调，`docs/RULES.md` L14）：**能复用 Herdr 就复用；新功能扩展的界面和交互要尽可能贴近 Herdr 的设计元素和视觉语言；代码复用不了，就复用它的设计系统和 UI / UX 风格；不能有新的 pattern。** 做新界面先找 Herdr 自带 mod 里同类的元素（`pane`、`menu`、`confirm`、`tabs`、`spaces`、`files`、`peek`），读源码取值。能用 Herdr 自带的组件和 mod 就用（`confirm`、`notify` toast、`tooltip`、`Popover`、`pickFiles`），尺寸、圆角、用语跟 Herdr 自带界面一致。我们的界面放进 Herdr 里，应当像是它本来就有的。
 2. **极简、克制**：一行只放必要的东西；不做彩色标签、竖线装饰、渐变、装饰动画；同一种意思只有一种画法（§2.3）。
 3. **常识优先**：行为跟文件管理器、VS Code、浏览器一致（单击选中、Ctrl/Shift 多选、F2 重命名、Enter 打开、Esc 取消、Backspace / Enter 系列管文件夹的进出）。**不发明新手势**，不让同一个手势在不同面板里意思不同。
 4. **最少步数**：常用动作 1～2 步；危险动作多一步确认，但只多一步。
@@ -68,7 +68,7 @@
 
 ### 2.4 颜色
 
-- **一律用 `theme()` 的语义令牌**，不写死色值（`CLAUDE.md` 的规则）。
+- **一律用 `theme()` 的语义令牌**，不写死色值。
 - **Git 状态：全局唯一一套 5 种**，用在 Files、顶部汇总、Changes、Recent、Repositories 五处：
 
 | 状态 | 字母 | 令牌 | 颜色之外的线索 |
@@ -98,7 +98,7 @@
 - **按平台写的叫法**：`Reveal in File Explorer`（Windows）/ `Reveal in Finder`（macOS）/ `Open in file manager`（Linux）；`Recycle Bin` / `Trash`。Files、Changes、侧边栏用同一套叫法。
 - **快捷键的写法**：菜单右侧、tooltip 括号里，等宽淡色，如 `Up a folder (Ctrl+Alt+Backspace)`；macOS 上显示 `⌘` 等符号。
 - tooltip 只放纯文字，不放可点击的内容。
-- **tooltip 只写元素上看不到的东西**（用户 2026-11-26；`docs/UI-LESSONS.md` L20）。只有三类可以写：① 只靠颜色表达的状态，写成字（§2.4 要求的第二个线索：`Modified`、`Ignored by Git`）；② 元素上没有位置放的事实（`Also staged +3 −1`、`Renamed from …`、`Binary file`、文件夹里有什么、行上没显示时的修改时间、提交的作者和精确时间）；③ 被省略的全文，**只在真的放不下时**才写（按宽度估算）。名字、`+N −N`、已经显示出来的文字一律不再写；三类都没有，就不显示 tooltip。按钮的 tooltip 写名字和快捷键，不在此列。
+- **tooltip 只写元素上看不到的东西**（用户 2026-11-26；`docs/RULES.md` L20）。只有三类可以写：① 只靠颜色表达的状态，写成字（§2.4 要求的第二个线索：`Modified`、`Ignored by Git`）；② 元素上没有位置放的事实（`Also staged +3 −1`、`Renamed from …`、`Binary file`、文件夹里有什么、行上没显示时的修改时间、提交的作者和精确时间）；③ 被省略的全文，**只在真的放不下时**才写（按宽度估算）。名字、`+N −N`、已经显示出来的文字一律不再写；三类都没有，就不显示 tooltip。按钮的 tooltip 写名字和快捷键，不在此列。
 
 ### 2.6 交互模式
 
@@ -178,7 +178,7 @@
 
 ### 2.9 面板框架：Files 和 Changes 共用（P4a，2026-11-26，规格待预览确认）
 
-> 两个面板在布局里是同一个位置（`panel-body`），互相切换时什么都不能跳。**模板是 §4.3 已定的 Files**，Changes 跟着它（用户 2026-11-26："应该是 changes 跟着 files 改"；`docs/UI-LESSONS.md` L15）。数值来源：标题栏是 `design/tokens.json` 的 `paneHeader`（Herdr 的 pane 头部，P2b 的预览列头部已经在用，用户确认过）；行和缩进是 §2.2；颜色是 §2.3、§2.4。两个面板现有的代码都只是初始状态，和本节不一致的地方都要改（差距见 §4.5a）。
+> 两个面板在布局里是同一个位置（`panel-body`），互相切换时什么都不能跳。**模板是 §4.3 已定的 Files**，Changes 跟着它（用户 2026-11-26："应该是 changes 跟着 files 改"；`docs/RULES.md` L15）。数值来源：标题栏是 `design/tokens.json` 的 `paneHeader`（Herdr 的 pane 头部，P2b 的预览列头部已经在用，用户确认过）；行和缩进是 §2.2；颜色是 §2.3、§2.4。两个面板现有的代码都只是初始状态，和本节不一致的地方都要改（差距见 §4.5a）。
 
 **竖线**（整个面板只有这几条，切换面板时位置不变）
 - **x = 10：内容的左边缘**。标题栏的名字（`paneHeader.px` 10）、分支行的分支图标、树和列表第一列（箭头 / 图标 / 第 0 条泳道）、分组标题的箭头，都从这里开始。
@@ -356,7 +356,7 @@
 - 做法：**主人开一个请求表 `<主人>.requests`**，形如 `{ "<请求方 mod>": { kind, ..., n } }`；请求方只写自己名下那一项（读出、改自己、写回），`n` 用 `Date.now()` 区分新旧；主人在渲染里看到新的 `n` 就执行（副作用照例推迟到渲染之后），然后写**它自己的**状态键。这是规矩 3 已经允许的"多方登记"，和 `awsome-statusline.items` 一样。
 - 状态键（`awsome-viewer.slot`、`awsome-viewer.viewers`、`awsome-sidebar.groups`、`space.colors`、`awsome-statusline.click` ……）**只有主人写**。服务型 mod（menu）只把"用户选了什么"写进它自己的 `awsome-menu.choice`，由调用方去执行。
 - Herdr 自带的多方登记表（`mod-icons`、`pane-heads`）照 Herdr 的约定，各 mod 只写自己那一项。
-- 已按此改好（2026-11-28，BASELINE P4-16）：
+- 已按此改好（2026-11-28，重构 P4-16）：
   - `awsome-viewer.requests`：filetree、changes 请求 `preview`（预览列显示一个文件，预览列记下处理过的 `n`，重启不重放）、`show`（已有标签换文件）、`keep`（预览标签转为常驻）。**开新标签**仍由请求方用 Herdr 的 `tab.new`，文件信息在 `props` 里，新标签自己登记；请求方在自己内存里记 1.5 秒"刚请求过的标签"，避免连点开出两个。
   - `awsome-sidebar.requests`：menu 请求 `join`、`newGroup`、`ungroup`、`fold`、`rename`、`groupColor`、`look`；原来写在 menu 里的计算搬进 sidebar（`views/requests.js`，纯函数 `views/request-queue.js` 有测试）。
   - `awsome-statusline.requests`：menu 请求 `click`，由 statusline 写 `awsome-statusline.click`。
@@ -634,7 +634,7 @@
 
 **决定的经过**（以后重读时不用再查）：用户要求在文件树右键加上删除、新建文件、新建文件夹、重命名，并按 VS Code 的行为重排菜单；又说"删除只进回收站，永远不永久删除"。用户已选：① 名字用**行内输入**（VS Code 做法）；② **F2** 重命名，全平台一样，只在文件树有焦点时生效；③ **只改文件树的菜单顺序**（Rename 和 Move to Trash 放在最后一组），§2.6 对别的菜单不变；④ **Windows 的回收站先禁用**，等在真机验证之后再开。
 
-**来源**（规则 0）：
+**来源**（`CLAUDE.md` 流程 1，先看别人怎么做）：
 - VS Code 源码 `fileActions.contribution.ts`，资源管理器菜单分组：`navigation`（New File、New Folder）→ `3_compare` → `5_cutcopypaste` → `6_copypath` → `7_modification`（Rename…、Delete）。新建在文件夹菜单最上面，改名和删除在最后一组。命令名和验证文案同一文件；删除对话框的文案见 `fileActions.ts`。
 - 别的 Herdr mod：只有 linziyanleo/herdr-mods 的 `files-plus` 做了新建、重命名、删除。借它的**技术**：新建用 noclobber（`set -C`）、重命名用 `mv -n`，都不会覆盖已有文件。**不采用**它的删除：它在 Windows 和 Linux 上是永久删除，违反本仓库规则。
 - Herdr 自带 `confirm`：Cancel 在前、Confirm 在后，Enter 确认、Esc 取消。
@@ -973,7 +973,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 > - **Discard 恢复的是"暂存区里的样子"**（`git restore --worktree`），所以已暂存的部分不会丢；这和 VS Code 在 Changes 组里的 Discard 一样。§4.5 写的"从 HEAD 还原"指的是没有暂存时的结果，两者在那时相同。
 > - **两条新检查**：C8 按 `design/icons.json` 检查"一个图标一个意思"（L16）；C3 检查面板里每个滚动列表都留了 `panel.end`（L18）。都在仓库副本里故意造错验证过能拦住。
 
-> 用户试用 P4a 后提出 8 条。用户这次定的：Enter 保持 VS Code 的做法、预览用 Herdr 自带的编辑器、分组叫 `Staged` / `Unstaged`、提交详情用分区式。教训见 `docs/UI-LESSONS.md` L16～L18。B 部分按 `CLAUDE.md` 规则 6 先出预览，确认后才写正式代码。
+> 用户试用 P4a 后提出 8 条。用户这次定的：Enter 保持 VS Code 的做法、预览用 Herdr 自带的编辑器、分组叫 `Staged` / `Unstaged`、提交详情用分区式。教训见 `docs/RULES.md` L16～L18。B 部分按 `CLAUDE.md` 的界面流程先出预览，确认后才写正式代码。
 
 **A 已做（行为，不涉及新界面）**
 1. **选另一条提交，收起的详情块自动展开**：选一条提交就是要看它（`openCommit` 清掉 `h-detail` 的收起状态）。§4.6a 原来写的"换选中时标题跟着换、仍收起"作废。
@@ -1126,7 +1126,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 
 ### 4.6a P4b 的完整规格：awsome-changes 面板的框架和 History 的图视图✅（2026-11-26 规格确认、实现，用户试用通过）
 
-> **需求**：§4.5、§4.6、画板 06（Changes）、09（History）、12（Repositories 列表，多 repo 的主要设计）。**标准是规格和公开来源，任何现有代码（awsome-changes、Files）都只是初始状态**（用户 2026-11-26；`docs/UI-LESSONS.md` L13、L15）。前两版预览被否定的原因见 L15：标题栏 42 高、文字标签和图标按钮混在同一层、计数进了标题栏、上游的 `Menu`、Lucide 图标、内容竖线不齐；第二版又照抄了 Files 的代码，把 Files 的摘要和进度条重复进来，而且没考虑多 repo。
+> **需求**：§4.5、§4.6、画板 06（Changes）、09（History）、12（Repositories 列表，多 repo 的主要设计）。**标准是规格和公开来源，任何现有代码（awsome-changes、Files）都只是初始状态**（用户 2026-11-26；`docs/RULES.md` L13、L15）。前两版预览被否定的原因见 L15：标题栏 42 高、文字标签和图标按钮混在同一层、计数进了标题栏、上游的 `Menu`、Lucide 图标、内容竖线不齐；第二版又照抄了 Files 的代码，把 Files 的摘要和进度条重复进来，而且没考虑多 repo。
 >
 > **布局（用户 2026-11-26 选定）**：标题栏只放 `Changes | History` 两个文字标签；图标工具放在**当前 repo 的分支行**右端（画板 09 也把范围控件放在分支行）。
 >
@@ -1180,7 +1180,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
   - **提交块**：标题是分支名（JetBrains Mono 11、`foreground`），有多个 repo 时后面跟 repo 名（11、`muted`）；`↑2 ↓1`（11、`muted`）。操作：`Show graph`（`git-merge`，开关）、`All branches`（`git-fork`，开关，只在图视图出现）、`Refresh`（`arrows-clockwise`）。**原来的分支行就是这一行**，不再单独占一行；操作按钮也统一成分组标题行的 20 / 16，和 Repositories 的按钮同一种。
   - ~~**详情块**：标题是短哈希。操作：`Copy hash`、`Open on GitHub`、`Close (Esc)`~~。**以 §4.5b B1 为准**（2026-11-26：标题行只留 ×，复制和 GitHub 移进内容；详情块的内容、换选中时自动展开也按 §4.5b）。
   - Repositories：§4.6 已定"折叠后只剩当前一行和 `4 more · 1 has changes`"，照旧（这是已定的，不改成只剩标题行）。
-- **分隔线和高度**：展开的块放进 gpui-component 的 `v_resizable`（拖动、分隔线、按 id 记住高度都是现成的，规则 1 A）；收起的块只画标题行，放在分组外面，按原来的顺序排。分组 id 按"哪几块展开"取名（例如 `history:commits+detail`），每种组合各自记住拖过的高度。只有一块展开时它占满剩下的高度。Repositories 展开时高度由内容决定（最多 5 行，不参与拖动）。
+- **分隔线和高度**：展开的块放进 gpui-component 的 `v_resizable`（拖动、分隔线、按 id 记住高度都是现成的，胶水优先的 A）；收起的块只画标题行，放在分组外面，按原来的顺序排。分组 id 按"哪几块展开"取名（例如 `history:commits+detail`），每种组合各自记住拖过的高度。只有一块展开时它占满剩下的高度。Repositories 展开时高度由内容决定（最多 5 行，不参与拖动）。
 - **详情块的出现和收起**：没有选中提交时没有这一块。单击一条提交 → 选中（`selected` 底，§2.3），详情块出现（第一次占提交块和详情块合计高度的 40%，最小 120，提交块至少留 3 行）；单击另一条 → 换内容；**再单击已选中的那条、Esc、或 ×** → 取消选中，详情块消失。点箭头只是收起（只剩标题行，选中保留，换选中时标题跟着换）。
 - **详情块的内容**（整块竖向滚动）：完整标题（13、medium、`foreground`、换行）；`Clyde Shen · 2026-11-26 14:03`（11、`muted`）；正文 `%b`（13、`muted`、换行，没有就不画）：左右 px 16，上下 8，行间 4。然后一行 `3 files  +162 −17`（11、medium、`muted`，高 28，文字在 x = 16），下面每个文件一行（`sidebar.row` 28：文件图标 16 在图标列、名字 13 用 §2.4 状态色在 x = 40、目录 11 `muted`、右端 `+N −N`），单击打开这条提交对这个文件的 diff，在中间的 diff tab 里（现有的 `pick`，scope `commit`；diff 的 `Full file` 开关可以看整个文件在这次提交时的样子）。悬停时右端换成 `Open file` 图标（§4.5 文件行的同一个动作），用 viewer 在预览列打开**当前版本**（和 Files 的单击一样）。viewer 不加读历史版本（用户 2026-11-26 选 A：照现在的做法；Changes 的打开方式要不要和 P2 统一，P4 再说）。
 - 现有代码的详情页（整页替换、`chevron-left` 返回、px 14、`dim`）是初始状态，整块换掉。
@@ -1451,7 +1451,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 
 ### 4.10 评论和发给 agent：P5（diff 里的 review）+ P6b（编辑器）共用一套（规格 2026-11-28，预览待确认）
 
-> 来源：`docs/research/p6b-p5-send-to-agent.md`、`docs/research/agent-cli-paste.md`（含真机实测）；GitHub PR review、VS Code Comments 面板；四个现有 Herdr review mod（只借思路）。用户 2026-11-28 定：编辑器里用"输入条 + 评论列表"（Herdr 的编辑器不能在行下插入东西）；diff 里照 GitHub 在行下显示；一轮 review 跨文件一起发。
+> 来源：见本节末尾的「依据」；GitHub PR review、VS Code Comments 面板；四个现有 Herdr review mod（只借思路）。用户 2026-11-28 定：编辑器里用"输入条 + 评论列表"（Herdr 的编辑器不能在行下插入东西）；diff 里照 GitHub 在行下显示；一轮 review 跨文件一起发。
 
 **边界**（§4.0）：评论归被评论内容的主人：编辑器里的归 `awsome-viewer`，diff 里的归 `awsome-changes`，各自只写自己的键。发送用 Herdr 的 `hc send`，mod 不认识任何 agent CLI。只装 viewer 或只装 changes 时，各自照样能评论和发送（发送时只带上自己的评论）。
 
@@ -1477,7 +1477,7 @@ Comment: <body>
 - 代码围栏的反引号比代码里最长的一串多一个；超过约 8 KB 时在发送框里提示 `Long reviews may paste slowly in some agents.`（不分段）。
 - 用户在发送框写的总说明放在第一句后面。
 
-**3 发送规则**（真机实测得出，`docs/research/agent-cli-paste.md`）
+**3 发送规则**（真机实测得出，见「依据」）
 - 默认发给当前 space 里聚焦的 agent（没有聚焦的就选这个 space 里最近用过的），发送框里能换。
 - 只在 Herdr 明确报 `idle` 或 `done` 时能发。`working` → 按钮变成 `Send anyway`，下面一行说明 `<name> is working. The comments arrive as its next message.`。`blocked` → 不能发，`<name> is waiting for you.`。状态未知（`null`，比如停在它自己的启动对话框上）→ 不能发，`<name> is not ready.`。
 - 用 `hc send --json <终端> <文字>`；回 `started: true` 且 1.5 秒内进入 `working` 算送达；没进入就补一次 `hc keys <终端> enter`（实测：多按的回车对空输入无害）。送达后 toast `Sent 5 comments to Claude Code`，评论删掉；失败 toast 错误，评论保留。
@@ -1518,6 +1518,46 @@ Comment: <body>
 
 **分几步做**（每步单独提交）：① `review.js`（数据、格式、发送规则，纯函数 + 测试）和发送框；② 编辑器的评论条和列表；③ diff 的选行和行下评论；④ 选区发给 agent；⑤ 终端链接。
 
+**依据**（调研 2026-11-28，只读调研，克隆的第三方仓库只读过、没有运行；没查到的一律标"未验证"）
+
+*决定表*（用户 2026-11-28 定：基础问题照最佳实践 / VS Code，不用问）
+
+| 问题 | 定 | 理由 |
+|---|---|---|
+| 顺序 | 先做共用的评论模型和 formatter（纯函数，viewer 和 changes 各一份逐字节相同的拷贝），再接编辑器和 diff | P5 和 P6b 一起设计 |
+| 送达 | 一整轮 review 用 `hc send`（带 Enter）；选区、`@path` 这类短引用"放进输入框"（剪贴板 + `terminal.paste`，不按 Enter） | VS Code：`Add Selection to Chat` 只放进输入框，`Submit review` 才发出；`hc send` 不碰剪贴板和焦点 |
+| 发给谁 | 默认当前 space 聚焦的 agent，发前写出名字、可换；working 时确认，blocked 时不发 | `hc send` 对 blocked 默认也拒绝 |
+| 行号写法 | `path:12-18` | agent 无关；Herdr 的终端链接也认；`@file#5-10` 只有 Claude Code 认 |
+| 存哪里 | 评论归被评论内容的主人，重启后草稿还在 | §4.0 的主人规则；三个现有 review mod 都保留草稿 |
+| 终端链接 | viewer 用 `link_handlers` 接所有文件；Windows 反斜杠路径点不了，写进规格 | VS Code 终端 Ctrl+点击任何路径都打开编辑器 |
+| agent 打开文件 | 只靠输出里的 `path:line` 链接 | 零代码、agent 无关；`herdr-app do tab.new --mod awsome-viewer --props '{...}'` 要给 agent 装说明，以后看需要 |
+| 渲染的 Markdown 里评论 | 不做，只在源码视图 | viewer 默认就是源码 |
+| 建议改动 `suggestedCode` | 不带，格式留扩展位 | P6c 才需要 |
+
+*通道和格式的结论*
+- 四个现有 Herdr review mod 全部用 `hc send`，没有人用剪贴板、MCP 或写文件，所以这是社区共识：herdr-reviewer（https://github.com/vytasgavelis/herdr-reviewer ，`{path, from, to, text, whole, quote}`，agent 忙先确认再 `--force`，超过 8 KB 提示）、herdr-code-review（https://github.com/sangit0/herdr-code-review ，`hc send --if idle`，只允许 idle / done，超过 60000 字符拒绝，发完删除评论）、herdr-annotator（https://github.com/jakub-tucek/herdr-annotator ）、Juhas（https://github.com/rgonek/Juhas ）。没有一个做"点终端里的 `path:line` 跳到编辑器"，也没有"agent 主动打开文件"。Plannotator（https://github.com/backnotprop/plannotator ）的评论模型和 Markdown 导出格式可借，但它回传靠每个 agent 一套钩子 / 插件，违反 agent 无关，不要。
+- 评论字段取 GitHub PR review 评论（https://docs.github.com/en/rest/pulls/comments ：`path`、`line`、`side`、`start_line`、`body`）；格式用纯 Markdown：开头一句说明（"Code and line numbers are snapshots from when each comment was saved; verify them against the current files."，取自 herdr-code-review）+ 每条 `### path:lines` + 围栏代码引用 + `Comment:`；围栏长度比代码里最长的反引号串多一个（Plannotator 的做法）。diff 与编辑器的差别只在 `side`。
+- 终端链接：Herdr 已检测路径和 `:line:column`、`:5-12`、`#L5`，直接给 mod `{path, line, column}`（`herdr-app/defaults/AGENTS.md:974` 起，`herdr-app/defaults/herdr.d.ts:462`）；纯文件名和反斜杠路径不会被送来。给一个已打开的 mod 发命令带不了路径，"打开某文件"只能 `tab.new` 带 `mod` / `props`。
+- 编辑器没有"选区变化"事件，选区只能在渲染或用户动作里读（`EditorState.selected_range()`）；`TextView` 有 `on_selection_change`。
+- 其它工具：Claude Code 的 IDE 集成用 `@app.ts#5-10`（https://code.claude.com/docs/en/ide-integrations ）；aider 用 `AI!` / `AI?` 注释监视文件（https://aider.chat/docs/usage/watch.html ）；Zed 的 "add selection to thread"（https://zed.dev/docs/ai/agent-panel ）。所有 agent 都读得懂的只有纯文本 Markdown。
+
+*括号粘贴 + 回车的兼容性*（多数 CLI 没有官方文档，结论来自 issue、论坛和 Herdr 自己的文档）
+- `hc send` 发 `ESC[200~` + 文字（换行是 `\n`）+ `ESC[201~` + `\r`，用括号粘贴，多行不会被逐行提交；看不出粘贴和回车是不是同一次写入。
+- Herdr 自己：`agent prompt` 先发文本、约 300 ms 后再单独发回车（提交 `bb29eed`，`AGENT_PROMPT_SUBMIT_DELAY`，#1878），因为 Cursor CLI 在"结束标记与回车同一次写入"时文本进框但回车不提交（Cursor 论坛 166674、herdr #1869）；Herdr 文档："On Windows, Codex receives a paste boundary before Enter so submission does not depend on prompt size."（https://herdr.dev/docs/preview/agent-automation/ ）。维护者不愿为每个 CLI 打补丁，我们同样不为单个 CLI 写分支。
+- 风险：Claude Code 有"结束标记后同一 chunk 还有别的键时粘贴内容被丢弃"的报告（claude-code #91205，未修；对 `\r` 是否同样未验证）；Codex on Windows 靠 paste-burst 启发式，大段粘贴有时序问题（codex PR #5585）；Gemini 大段粘贴自动提交（Google AI 论坛 134113）；OpenCode、Claude Code 长粘贴折叠成占位符，折叠后仍可提交。载荷里含 `ESC[201~` 会提前结束粘贴，要先剔除。
+- 编排工具通行做法（tmux 社区经验，来源质量一般）：`paste-buffer -p` 粘贴，Enter 单独 `send-keys`，之间约 0.1 s。
+
+*真机实测*（2026-11-28，`hc run --bg` 起不进窗口的终端，等 Herdr 报 `idle`，`hc send --json` 发固定 3 行消息，测完关掉）
+
+| CLI | 结果 |
+|---|---|
+| Claude Code 2.1.332 | 3 行作为一条消息收到、提交一次；`started: true`，1.5 秒后 `working`；`working` 时多按一次回车没有造成重复提交或空消息：兜底回车是安全的 |
+| Antigravity CLI 1.5.18 | 同上，不需要兜底 |
+| Codex 0.166.0 | **没测成**：启动时先后弹"有新版本（Update now 默认选中）"和"是否信任这个文件夹"，期间 Herdr 报 `null`；脚本在状态未知时发了消息，回车落在 Update 对话框上，Codex 退出；核对版本和文件都没变，没有造成改动。没替用户选"信任文件夹" |
+| oh-my-pi | 本机没装 |
+
+由此定下的规则写在上面的"发送规则"：只在 `idle` / `done` 时发；`null`、`blocked` 不发（未知状态下的回车可能替用户在 agent 的对话框里做了选择）；`started: true` 且进入 `working` 算送达，1.5 秒内没进入才补一次 `hc keys <t> enter`（多按一次回车在空输入框里对所有 CLI 都无事发生，不分 CLI）；约 8 KB 提示，不分段发。Herdr 从终端发送时会包一层 `<hc from="t…">…</hc>`，从 mod 发送时有没有，开工时再看。
+
 ---
 
 ## 5. 执行计划
@@ -1548,7 +1588,7 @@ Comment: <body>
 
 ### 5.2 每个阶段怎么做
 
-1. **开工前**：按 `CLAUDE.md` 规则 0、1，先看现成的实现和接口，做一个小验证（能打包、`herdr-app check` 通过、能跑通一次）。自己写的逻辑变多时先告诉你。
+1. **开工前**：按 `CLAUDE.md` 流程 1、2，先看现成的实现和接口，做一个小验证（能打包、`herdr-app check` 通过、能跑通一次）。自己写的逻辑变多时先告诉你。
 2. **做完我自己验证**：`herdr-app check mods/<name>`、`herdr-app status` 没有 `errors`；静态界面用 `herdr-app shot` 截图确认（切布局后等 20 秒再拍）；长列表先量渲染时间。
 3. **你来试**：我不能点击、右键、拖拽，所以每个阶段结束时给你一张**操作清单**（下表），你试完反馈手感。
 4. **提交**：每个阶段单独提交，提交说明用英文；不推送，除非你说。
@@ -1662,3 +1702,44 @@ Comment: <body>
 - **整批算一步**，`Ctrl+Z` 一次撤销整批。
 - 三个系统用同一套最严格的合法性检查：不允许 `\ : * ? " < > |`，不允许以空格或句点结尾，不允许 Windows 保留名（CON、NUL 等）。
 - 自己写的少量逻辑（模式 + 预览 + 冲突检查），不依赖外部库。
+
+---
+
+## 11. 待办
+
+只收"还没做完"的事：待决定的、没做的、等用户试的。做完或否决的就删，不留历史（历史在 git 里）。
+
+### 11.1 待决定
+
+- ❓ 平铺的默认快捷键 `Ctrl+Shift+G`（P1c，已推迟）在用户机器上实测；Repositories 的 `Next repository with changes` 键位：实测后定（§6、§8）。
+- ❓ 在 Linux 上实测 `Ctrl+Alt+Backspace`（X11 历史上是"杀掉图形界面"）（§8）。
+- ❓ §8 的"实现说明"（文件树键位改成 `mod:awsome-filetree` 分区）可能已过时：核实现状后，已做的从 §8 删掉。
+- ❓ `awsome-tabs`：未加前缀的共享键（`mod-icons`、`pane-heads` 现在由 `awsome-changes` 写）归谁、改什么前缀；面板记忆（Files / Changes 的记忆）归谁；工具栏的 Git / Files 按钮是否应当只在对应 mod 装了时才显示（现在取决于布局，不取决于 mod 在不在）。
+- ❓ `awsome-config` 往用户 `keys.json` 写了几十个捕获键（含 `ctrl-g`、`ctrl-s`、`ctrl-v`，只在设置对话框有焦点时生效）：要不要改成只在对话框打开时写、关闭时移除，还是保持（P3）。
+- ❓ `awsome-changes`：`discard` 对新文件的回收站、`Reveal`、`.gitignore` 追加，归 `awsome-changes` 还是 `awsome-filetree`（§4.0 的"谁拥有什么"）。
+- ❓ `awsome-sidebar`：Agents 列表、底栏、面板开关各自的主人，是否拆出去，并在 §4.0 登记；Lists 和 PanelToggle 这两条不在发布的布局里的路径，删掉还是写明；`views/ui.js` 与 `awsome-changes` 的 `views/ui.js` 是否合并成一个服务 mod。
+- ❓ `awsome-sidebar` 的 space 列表是否虚拟化：先量行数和帧时间再定。
+- ❓ `awsome-filetree` 同时有 `config.json` 和 `mod.json` 的 `settings` 两份设置，同一个 `open` 键含义不同（设置只走 `awsome-config`，应并成一份）。
+
+### 11.2 没做的
+
+- **§4.10（P5 + P6b）** 规格 2026-11-28 写完，预览未确认，五步都没做：① `review.js`（数据、格式、发送规则，纯函数 + 测试）和发送框；② 编辑器的评论条和列表；③ diff 的选行和行下评论；④ 选区发给 agent；⑤ 终端链接。发送规则还要真机确认：兜底回车在各 CLI 上都生效（Claude Code、Antigravity 已测，Codex 被启动对话框挡住没测成、oh-my-pi 没装；Cursor、Gemini、OpenCode、Copilot 未测）；`hc send` 走 `send_paste` 还是 `agent prompt` 的路径（有没有 300 ms 延迟），若没有可向 Herdr 提 issue；从 mod 发送时有没有 `<hc from>` 外层。
+- §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
+- `Show diff` 从未实现（§4.4 注明了归属）。
+- 还没拆的大文件：`awsome-filetree` 的 `main.js`（1192 行）、`awsome-changes` 的 `views/ui.js`（734 行）；以后改到它们时顺手按职责拆。`awsome-changes` 的 `views/ui.js` 里没用的导出（`BranchLine`、`GroupHeader`、`HeaderTab`、`IconButton`、`MenuDivider`、`MenuLabel`、`PanelHeader`、`Row`）删掉。
+- `awsome-changes`：`limits.files` 的代码默认值、`mod.schema.json`、`mod.json`（200）三处对齐成一个；`discard` 留下的 `refs/awsome-changes/discard/*` 快照从不清理，加上限或清理；watch 事件对 `.git/` 和被忽略的目录也触发完整刷新，要过滤并合并突发事件；每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）；颜色明暗改读 `settings().dark`；`sidebar.js` 里 `cutOff()` 的窗口像素和设计像素要除以 `settings().zoom`；`awsome-changes.rendered` 这类给 `ui-open-check` 用的探针每次尺寸变化都写共享状态，改成先比较再写。
+- `awsome-statusline`：布局里的图标仍从 `mods/workspace-chrome/` 读（官方 mod，不在时失效），拷进本 mod；第一帧尺寸未知时画出全部项再收缩（`avail = Infinity`），改用上次宽度或缩放 1 的估算；agent 项的图标宽度与 6 px 圆点不符；三个 mod 各有一份 `keyFor` / `keyCaps`，合并成一份。
+- `awsome-icons`：消费者（changes、filetree、viewer）各自对同一个文件夹跑一个监视循环，量过再决定是否合并；`init` 在 `herdr-app check` 时启动加载，补 `checking()`。
+- `awsome-viewer`：`mod-icons`、`pane-heads` 未加前缀的键（见上）；`close` 里不要 await 文件写和起进程；确认后再核对"viewer 写 `awsome-changes.selection` / `diff-tabs`"是否已改为请求。
+
+### 11.3 等用户试的
+
+重构的每一步我只能截图，不能点、拖、右键，下面是还没反馈的：
+
+- Changes：换到另一个仓库的终端时 Changes 跟着换；历史图谱往下滚能继续加载；打开 diff 标签，标题的增删数和内容和以前一样；Changes 面板整体（拆文件后）。
+- Sidebar：分组改名（菜单里 Rename）、工作树嵌套、拖放、置顶、"最近"排序；右键 space 的 Group / New group / Remove from group；分组的 Rename、Collapse、Ungroup、Appearance（颜色、图标、再点取消）。
+- Tabs：切 space 时恢复各自的 Files / Changes 面板；新标签自动命名；拖动标签；拖工具栏按钮排序、拖进 ⋮ 隐藏（弹层里不动超过 15 秒视为放弃）。
+- Viewer：在编辑器里移动光标时行列跟着变；切换文件、认领标签、放大预览列、未保存草稿；预览和文件标签（拆分后）；状态栏的缩进和行尾菜单。
+- Filetree：单击预览、双击开标签、连点同一个文件（只应有一个标签）；搜索；设置对话框打开、内容完整、关掉无残留。
+- Viewer 的"Open in" 编辑器列表现在有 VS Code，失败用 toast 提示。
+- 各阶段"需要你亲手试的"清单见 §5.2。
