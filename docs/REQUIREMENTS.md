@@ -1122,6 +1122,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 - 评论数据**采用 GitHub PR review 评论的标准字段**（`path`、`side`、`line`、`start_line`、`body`）。
 - 最后统一发给 agent 整改：复用 `Send to agent`，默认发给当前 space 的主 agent，发之前可改。
 - 做之前先把数据结构给你看一眼。
+- **2026-11-28：完整规格见 §4.10**（和 P6b 共用一套评论、格式和发送规则）。
 
 ### 4.6a P4b 的完整规格：awsome-changes 面板的框架和 History 的图视图✅（2026-11-26 规格确认、实现，用户试用通过）
 
@@ -1447,6 +1448,75 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 - 名字取登记项的 `name`（新字段，如 viewer 的 `Cursor position`、`Indentation`、`Encoding`、`Line endings`、`Wrap lines`、`Read-only`）；没有 `name` 用 `id`。
 - 隐藏的项记在 `shared("awsome-statusline.hidden")`（键 `"<mod>.<id>"` 的列表，只有 awsome-statusline 写），和标签栏工具栏的排列一样是界面状态，**不放进 awsome-config**（原先写的是 config 设置；VS Code 也只在状态栏上右键改，记在界面状态里）。
 - 现在不在栏上的项（比如没有打开编辑器时 viewer 的那几项）不出现在菜单里，和 VS Code 一样；它们隐藏的状态保留，下次出现时仍然隐藏。
+
+### 4.10 评论和发给 agent：P5（diff 里的 review）+ P6b（编辑器）共用一套（规格 2026-11-28，预览待确认）
+
+> 来源：`docs/research/p6b-p5-send-to-agent.md`、`docs/research/agent-cli-paste.md`（含真机实测）；GitHub PR review、VS Code Comments 面板；四个现有 Herdr review mod（只借思路）。用户 2026-11-28 定：编辑器里用"输入条 + 评论列表"（Herdr 的编辑器不能在行下插入东西）；diff 里照 GitHub 在行下显示；一轮 review 跨文件一起发。
+
+**边界**（§4.0）：评论归被评论内容的主人：编辑器里的归 `awsome-viewer`，diff 里的归 `awsome-changes`，各自只写自己的键。发送用 Herdr 的 `hc send`，mod 不认识任何 agent CLI。只装 viewer 或只装 changes 时，各自照样能评论和发送（发送时只带上自己的评论）。
+
+**1 评论的数据**（字段取 GitHub PR review 评论；两个 mod 用逐字节相同的 `review.js`，C5）
+- `{ id, root, on, path, side, line, start_line, body, code, at }`：`path` 相对 `root`（`/` 分隔）；`side` 是 `"RIGHT"`（新内容、上下文、编辑器）或 `"LEFT"`（diff 里删掉的行）；`line` 是最后一行，`start_line` 是第一行（只有一行时等于 `line`）；`code` 是写评论时那几行的文字快照（文件后来改了也能看出评论的是什么）；`at` 是时间。
+- 存在共享状态，一个键一个主人：`shared("awsome-viewer.comments")`、`shared("awsome-changes.comments")`，值是评论的列表。存在共享状态里所以重启后还在（草稿不丢，三个现有 review mod 都这样），另一个 mod 也读得到（发送时汇总）。
+- 发出去以后从列表里删掉（herdr-code-review 的做法）；另一个 mod 的评论由它自己删：发送方往 `<主人>.requests` 写 `{ kind: "sent", ids }`（§4.0 的请求表规矩）。
+
+**2 发给 agent 的文字**（纯 Markdown，所有 agent 都能读；格式取 Plannotator / herdr-code-review 的共同形态）
+```
+Please address these review comments:
+
+### src/app.ts:12-18
+```ts
+<code 快照>
+```
+Comment: <body>
+
+### docs/plan.md:40
+...
+```
+- 行号写 `path:12-18`（单行 `path:40`）；diff 里删掉的行写 `path:12-18 (removed lines)`。不用 `@file#L` 这类只有某个 agent 认识的写法。
+- 代码围栏的反引号比代码里最长的一串多一个；超过约 8 KB 时在发送框里提示 `Long reviews may paste slowly in some agents.`（不分段）。
+- 用户在发送框写的总说明放在第一句后面。
+
+**3 发送规则**（真机实测得出，`docs/research/agent-cli-paste.md`）
+- 默认发给当前 space 里聚焦的 agent（没有聚焦的就选这个 space 里最近用过的），发送框里能换。
+- 只在 Herdr 明确报 `idle` 或 `done` 时能发。`working` → 按钮变成 `Send anyway`，下面一行说明 `<name> is working. The comments arrive as its next message.`。`blocked` → 不能发，`<name> is waiting for you.`。状态未知（`null`，比如停在它自己的启动对话框上）→ 不能发，`<name> is not ready.`。
+- 用 `hc send --json <终端> <文字>`；回 `started: true` 且 1.5 秒内进入 `working` 算送达；没进入就补一次 `hc keys <终端> enter`（实测：多按的回车对空输入无害）。送达后 toast `Sent 5 comments to Claude Code`，评论删掉；失败 toast 错误，评论保留。
+- 没有 agent 时发送框写 `No agent in this space`，按钮灰掉（不替用户启动 agent）。
+
+**4 编辑器里（P6b，awsome-viewer）**
+- **加评论**：头部行的工具组加一个 PaneButton `Comment on selection`（图标 `chat-circle`），任何时候可点：有选区就评论选中的那几行，没有就评论光标所在的一行。点了以后头部下面出现**评论条**，和 Go to line 操作条同一个位置、同一套尺寸（§4.8：`p 10`、`gap 8`、底部 1px `border`、`background` 底；同一时间只有一种条）：
+  - 左边标签 `Lines 12–18`（单行 `Line 12`；11.5、`dim`）。
+  - 输入框是 Changes 提交框的样子（§4.5a 3：`px 10`、`py 8`、4 行高、字号 12、圆角 8、1px `border`，聚焦 `accent`），占位 `Leave a comment`；`Ctrl+Enter`（macOS `Cmd+Enter`）添加（GitHub 的快捷键），Esc 或 × 收起不保存。
+  - 按钮 `Add comment`（§2.2 文字按钮）；编辑已有评论时变成 `Save`，左边多一个红色的 `Delete`（危险操作和保存隔开，§4.8 的做法）。
+- **评论列表**：编辑器下方一个可以收起的区块，只有这个文件有评论时才出现。
+  - 标题行：§2.9 的分组标题（高 28、箭头槽在 x = 10、`Comments` 11 medium `muted`、计数徽标）；右端一个 PaneButton `Send review…`（`paper-plane-right`，打开发送框，第 6 节），总在显示（发送是主要动作，不藏在悬停里）。
+  - 每条一行（§2.9 列表行 28）：左边 `12–18`（JetBrains Mono 11、`dim`，宽 56）、评论文字（13、`foreground`，放不下省略，tooltip 全文）；悬停时行尾出现 × `Delete comment`。点一行 = 跳到那几行并选中、评论条打开成编辑状态。
+  - 区块最多占 viewer 高度的 30%，再多就在区块里滚动；收起状态记在 viewer 的 `localStorage`。
+- **选区发给 agent**（不写评论，只是把引用交给 agent，像 VS Code 的 `Add Selection to Chat`）：头部工具组 PaneButton `Send selection to agent`（`paper-plane-right`）：把 `path:12-18` 加上代码块**放进**聚焦 agent 的输入框，不按回车（剪贴板 + `terminal.paste`，和文件树已有的 `Send to agent` 同一条路，用后还原剪贴板），用户接着写问题。同样受第 3 节的状态规则限制（未知、`blocked` 不放）。
+
+**5 diff 里（P5，awsome-changes）**
+- **选行**：单击 diff 的一行 = 选中这一行（`selected` 底，§2.3）；Shift + 单击 = 从上次选的行扩到这一行；只能在同一边（新 / 旧）里连续选，跨过另一边的行时选区停在边界。Esc 清除选区。
+- **加评论**：diff 头部的工具组加 PaneButton `Comment on selected lines`（`chat-circle`，没有选行时灰掉，tooltip `Select lines first`）；点了出现和编辑器同一个评论条（在 diff 头部下面）。
+- **评论显示在行下**（GitHub）：被评论范围的最后一行下面插一个评论块（虚拟列表里的一行，高度按文字行数算）：左右各缩进到代码列，`raised` 底、1px `border`、圆角 8、`px 10 py 6`；第一行 `12–18`（Mono 11、`dim`），下面是评论文字（13、`foreground`、换行）。被评论的行左边 2px `accent` 竖线（和 diff 的增删色条同一个位置的另一层）。点评论块 = 在评论条里编辑（虚拟列表的行里不能放按钮，所以整块就是一个点击目标）。
+- **发送**：diff 头部 PaneButton `Send review…`（`paper-plane-right`，没有评论时灰掉）。Changes 面板的文件行上，有评论的文件在行尾计数前多一个 12px `chat-circle`（`dim`）。
+
+**6 发送框**（一个对话框，照 awsome-menu 的确认框家族：宽 420、`pad 18`、`gap 12`、标题 15）
+- 标题 `Send review`；下面 `5 comments in 3 files`（13、`muted`）。
+- `To` 一行：当前选中的 agent（程序图标 16 + 名字 + 状态点），点开是这个 space 的 agent 列表（awsome-menu 的菜单），只列 agent。
+- 总说明输入框（提交框的样子，2 行高，占位 `Add a note for the agent (optional)`）。
+- 状态说明一行（第 3 节的文字，`working` 时 `dim`，不能发时 `blocked` 色）。
+- 按钮：`Cancel`、`Send`（或 `Send anyway`），Enter 发送（输入框里是 `Ctrl+Enter`），Esc 取消。
+- 汇总：同时读 `awsome-viewer.comments` 和 `awsome-changes.comments`，同一个 `root` 下的都带上；按文件、行号排序。
+
+**7 终端里点 `path:line` 跳进编辑器**（P6b）：viewer 的 `mod.json` 声明 `link_handlers`（所有文件），导出 `link.js` 的 `handleLink`：Herdr 已经认出路径和 `:行`、`:行:列`、`:5-12`、`#L5`，交给 viewer 在全局预览位打开并跳到那一行（§4.7 搜索结果的同一条路）。限制写明：Windows 的反斜杠路径和不带目录的纯文件名，Herdr 不会交过来。
+
+**有去有回**（登记 `design/flows.json`）：评论条（去：`Comment on …` 按钮；回：Esc、×、`Add comment` 后收起）；评论列表的一条 → 跳到行（回：再点别的、或收起列表）；发送框（去：`Send review…`；回：Esc、`Cancel`）；终端链接 → 预览位（回：预览位的 × / Esc）。
+
+**性能**：评论只在增删改时写一次共享状态（不在打字时写）；diff 的评论块在评论列表变化时并进行列表，算一次行高后缓存；发送是一次 `hc send` 加最多一次 `hc keys`；没有定时器（1.5 秒的确认用一次性 `cx.timer.after`）。
+
+**不做**：评论回复和讨论串（发给 agent 的是一轮意见，不是对话）；把评论写到 GitHub；建议改动（`suggestedCode`，P6c 再说）；渲染的 Markdown 视图里评论（§4.8 默认源码）；替用户启动 agent。
+
+**分几步做**（每步单独提交）：① `review.js`（数据、格式、发送规则，纯函数 + 测试）和发送框；② 编辑器的评论条和列表；③ diff 的选行和行下评论；④ 选区发给 agent；⑤ 终端链接。
 
 ---
 
