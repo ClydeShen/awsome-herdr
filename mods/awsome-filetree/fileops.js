@@ -123,6 +123,15 @@ export function renamePlan(platform, from, to, tag = "0") {
   return [posix(POSIX_RENAME, from, to)];
 }
 
+// The exec calls that move one item to a new place (drag to move, and the undo of a move). Refuses an
+// existing target: Move-Item would replace a file, and mv would move into a folder of that name.
+export function movePlan(platform, from, to) {
+  if (platform === "windows") {
+    return [powershell(`if (Test-Path -LiteralPath ${psQuote(to)}) { exit 1 }; Move-Item -LiteralPath ${psQuote(from)} -Destination ${psQuote(to)} -ErrorAction Stop`)];
+  }
+  return [posix(POSIX_RENAME, from, to)];
+}
+
 // Undo of a just-created item only. Applies only when the item is still empty: a file with 0 bytes
 // or a folder with no children. Anything else makes the command fail and leaves the item alone.
 export function removeEmptyPlan(platform, kind, abs) {

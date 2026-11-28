@@ -20,6 +20,7 @@ import { trashPlan, MESSAGES, validateName, psQuote } from "./fileops.js";
 import { editRow } from "./editrow.js";
 import { commitEdit } from "./editcommit.js";
 import { undoLast } from "./editundo.js";
+import { dragMethods } from "./drag-move.js";
 import { searchMethods, SEARCH_DEFAULTS } from "./search-view.js";
 import { platformOf } from "./platform.js";
 import { loadSettings } from "./settings.js"; // identical copy of awsome-viewer's settings reader
@@ -213,6 +214,7 @@ class FileTree extends View {
     this.gitDecor = false;
     if (this.menu || this.ask || this.trash) { this.handle = cx.focus_handle(); this.handle.focus(); this.at = -1; return; }
     this.sel = new Set(); this.anchor = ""; this.lastDown = null;
+    this.drag = null; this.lastRows = []; this.listBox = null; this.quietUntil = 0; // drag-move.js
     this.edit = null; this.undo = [];
     this.openPreview = "slot"; this.previewDelay = 250; this.waiting = null;
     this.confirmDelete = true; // confirm.delete in mod.json; read below
@@ -358,7 +360,7 @@ class FileTree extends View {
   }
 
   reset(root, on, cx) {
-    this.edit = null; this.undo = [];
+    this.edit = null; this.undo = []; this.dropDragState();
     if (this.ctx?.root) this.saved.set(this.ctx.key, { folders: this.folders, cursor: this.cursor });
     const key = JSON.stringify([root, on]), s = this.saved.get(key);
     this.cancelWait();
@@ -681,6 +683,8 @@ class FileTree extends View {
   // A virtual list's rows can't hold handlers, so the list reports the row and
   // a second press on the same row within 450 ms is the double-click.
   press(rel, cx) {
+    // The click that ends a drag (drag-move.js) is not a click.
+    if (Date.now() < this.quietUntil) { this.lastDown = null; return; }
     const rows = this.rows(), r = rows.find((x) => x.rel === rel);
     if (!r || r.edit) return; // the name row being typed in is not an item
     // The list reports no modifiers, so the mouse-down above it noted them (see render).
@@ -887,6 +891,8 @@ class FileTree extends View {
   }
 
   key(e, cx) {
+    // While a drag is on, Esc cancels it and the other keys wait (docs/REQUIREMENTS.md §4.4).
+    if (this.drag?.active) { if (e.key === "escape") this.cancelDrag(cx); cx.stop_propagation(); return; }
     if (this.edit) { if (e.key === "escape") { this.cancelEdit(cx); cx.stop_propagation(); } return; }
     // The Search view has its own keys; one it does not take goes on (to its input when that has focus).
     if (this.view === "search" && !this.file) {
@@ -999,9 +1005,11 @@ class FileTree extends View {
         ? [...held, sum?.[0] || sum?.[1] ? `+${grouped(sum[0] ?? 0)} −${grouped(sum[1] ?? 0)}` : ""]
         : [(status ? GIT_WORD[status][0].toUpperCase() + GIT_WORD[status].slice(1) : undefined) ?? (ignored ? "Ignored by Git" : ""), meta && !this.showSize ? "" : e.mtime ? `Changed ${fullStamp(e.mtime)}` : ""]),
     ].filter(Boolean).join(" · ");
-    return h_flex().id(`ft-${rel}`).h(P.tree).flex_none().relative().pl(P.rowPx + depth * P.indent).pr(P.rowPx).gap(P.treeGap).items_center().rounded(P.radius).cursor_pointer().when(Boolean(tip), (el) => el.tooltip(tip))
+    return h_flex().id(`ft-${rel}`).h(P.tree).flex_none().relative().pl(P.rowPx + depth * P.indent).pr(P.rowPx).gap(P.treeGap).items_center().rounded(P.radius).when(!this.drag?.active, (el) => el.cursor_pointer()).when(Boolean(tip), (el) => el.tooltip(tip))
       .when(selected, (el) => el.bg(t.selected)).when(!selected, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.ringed(rel), (el) => el.child(this.ring(t, Math.min(R, 4))))
+      // The drop target folder: a 1px accent outline on the selection's rectangle (drag-move.js).
+      .when(this.isDragTarget(rel), (el) => el.child(div().absolute().inset_0().rounded(P.radius).border_1().border_color(t.accent)))
       .children(Array.from({ length: depth }, (_, d) => div().absolute().left(P.rowPx + d * P.indent + P.chevron / 2).top(0).bottom(0).w(1).bg(t.border)))
       .child(e.dir ? svg(UI(`caret-${open ? "down" : "right"}`)).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
       .child(image(iconOf(this.fileIcons, rel, e.dir, open, settings().dark !== false)).size(16).flex_none())
@@ -1115,6 +1123,7 @@ class FileTree extends View {
     }
     const t = theme(), look = frameLook(), R = look.radius, now = Date.now();
     const rows = this.file || this.view === "search" ? [] : this.rows();
+    this.lastRows = rows; // the drag handlers find the row under the pointer in this list (drag-move.js)
     if (this.scrollTo !== null && this.scrollTo !== undefined) {
       const at = rows.findIndex((r) => r.rel === this.scrollTo);
       if (at >= 0) { this.scroll.scroll_to_item(at, "center"); this.scrollTo = null; }
@@ -1148,6 +1157,7 @@ class FileTree extends View {
 
     const root = v_flex().id(NAME).size_full().min_h(0).overflow_hidden().bg(t.background).text_color(t.foreground).text_size(13)
       .track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
+      .on_window_mouse_up("left", (e, cx) => this.dragWindowUp(e, cx))
       .on_size_change((size, cx) => { if (Math.abs(size.width - this.width) > 4) { this.width = size.width; cx.notify(); } })
       .child(header);
 
@@ -1174,6 +1184,7 @@ class FileTree extends View {
       .child(div().flex_1().min_h(0).relative().px(4)
         .on_mouse_down("left", (e, cx) => {
           this.lastDown = { mods: e.modifiers, count: e.click_count };
+          this.dragDown(e, ROW);
           // Below the last row only: with the list scrolled it is taller than the view, so this never fires.
           if (this.sel.size && e.local_position && e.local_position.y / (settings().zoom ?? 1) > this.rows().length * ROW + 4) { this.clearSelection(); cx.notify(); }
         })
@@ -1182,6 +1193,11 @@ class FileTree extends View {
         .on_mouse_down("right", (e, cx) => {
           if (this.root && !this.hits && !this.edit && e.local_position && e.local_position.y / (settings().zoom ?? 1) > this.rows().length * ROW + 4) { this.openBlankMenu(); cx.notify(); }
         })
+        // Drag to move (drag-move.js): the list container, since a virtual list's rows take no handlers.
+        .on_mouse_move((e, cx) => this.dragMove(e, cx, ROW))
+        .on_mouse_up("left", (_e, cx) => this.dragUp(cx))
+        .on_hover((hovered, cx) => { if (!hovered) this.dragLeave(cx); })
+        .when(this.dragBlocked(), (el) => el.cursor_not_allowed())
         // One more item at the end: panel.end of space, so the last row isn't flush with the
         // panel's edge and the end reads as the end (§4.5b B4).
         .child(v_virtual_list("ft-rows", rows.length + 1, [...rows.map((r) => (r.edit && (r.edit.error || r.edit.warning) ? ROW + MSG : ROW)), P.end], (i) => rows[i]?.rel ?? "ft-end", (range) => {
@@ -1199,6 +1215,7 @@ class FileTree extends View {
             else { this.cursor = rel; this.anchor = rel; this.openMenu(rel, r.e.dir); }
             cx.notify();
           }))
+        .children(this.dragOverlays(t, R, (rel, dir) => iconOf(this.fileIcons, rel, dir, false, settings().dark !== false)))
         .child(Scrollbar.vertical("ft-rows").viewport_from_layout().absolute().inset_0())
         .when(Boolean(note), (el) => el.child(div().absolute().top(4).left(0).right(0).px(10).text_size(12).text_color(t.dim).child(note))))
       .when(this.limited, (el) => el.child(div().px(10).py(3).text_size(11).text_color(t.dim).child(`Folders show their first ${PER_FOLDER} entries`)))
@@ -1207,6 +1224,6 @@ class FileTree extends View {
   }
 }
 
-Object.assign(FileTree.prototype, entryMethods, dataMethods, searchMethods);
+Object.assign(FileTree.prototype, entryMethods, dataMethods, searchMethods, dragMethods);
 
 export default FileTree;

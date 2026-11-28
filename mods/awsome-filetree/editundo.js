@@ -20,7 +20,7 @@ async function undoNow(tree, cx) {
   const entry = tree.undo.pop();
   const platform = platformOf(tree);
   const rel = (abs) => abs.slice(tree.root.length).replace(/^[\\/]+/, "");
-  const paths = entry.kind === "create" ? [entry.abs] : [entry.from, entry.to];
+  const paths = entry.kind === "create" ? [entry.abs] : entry.kind === "move" ? entry.items.flatMap((i) => [i.from, i.to]) : [entry.from, entry.to];
   try {
     if (!paths.every((p) => p.startsWith(tree.root))) {
       notify({ title: "Outside this folder", level: "error", timeout: 3000 });
@@ -36,6 +36,8 @@ async function undoNow(tree, cx) {
       tree.index = null;
       tree.refresh(cx, [dirOf(rel(entry.abs))]);
       tree.cursor = tree.anchor = dirOf(rel(entry.abs));
+    } else if (entry.kind === "move") {
+      await tree.moveBack(cx, entry.items);
     } else {
       const from = rel(entry.from), to = rel(entry.to);
       for (const plan of renamePlan(platform, entry.to, entry.from, String(Date.now()))) {

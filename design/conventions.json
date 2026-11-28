@@ -1319,6 +1319,29 @@
           "Results truncated"
         ]
       }
+    },
+    {
+      "id": "files-drag-move",
+      "what": "Moving files by dragging them in the tree",
+      "references": [
+        {
+          "app": "VS Code (Explorer)",
+          "behavior": "Drag starts after a small move; dragging a selected item takes the whole selection; the target folder (or the folder of the file under the pointer) is highlighted, the root highlights the whole tree; hovering a collapsed folder expands it; a name clash asks to replace; Ctrl+Z undoes the move. It confirms the move by default (explorer.confirmDragAndDrop)."
+        },
+        {
+          "app": "Windows Explorer / macOS Finder",
+          "behavior": "Dropping on a folder moves into it with the folder highlighted; a spring-loaded folder opens while hovered; Ctrl+Z / Cmd+Z undoes; a name clash asks."
+        }
+      ],
+      "ours": "6px to start; the selection moves together, with a chip '3 items' by the pointer; the folder (or the file's folder) gets a 1px accent outline, the root outlines the whole list; no highlight and a not-allowed cursor where it can't go; 600 ms hover expands a folder; no confirmation (Ctrl+Z undoes); a clash skips that item with a message.",
+      "herdr": "awsome-tabs' drag chip (offset from the pointer, accent border, raised) at the panel's row height; the panel's own row and outline values.",
+      "deviation": "No confirmation (VS Code asks by default): moving is undoable, and §2.6 asks only before losing work. A clash is skipped, not replaced: replacing would lose a file.",
+      "code": {
+        "awsome-filetree": [
+          "is already in",
+          "cursor_not_allowed"
+        ]
+      }
     }
   ]
 }

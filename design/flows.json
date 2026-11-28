@@ -820,6 +820,25 @@
         "keys": "",
         "code": []
       }
+    },
+    {
+      "id": "files-drag-move",
+      "mod": "awsome-filetree",
+      "to": "files moved into another folder",
+      "forward": {
+        "mouse": "drag rows onto a folder",
+        "keys": "",
+        "code": [
+          "movePlan"
+        ]
+      },
+      "back": {
+        "mouse": "drag them back",
+        "keys": "Esc while dragging; Ctrl+Z (Cmd+Z) after",
+        "code": [
+          "kind === \"move\""
+        ]
+      }
     }
   ]
 }
