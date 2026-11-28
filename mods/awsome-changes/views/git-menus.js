@@ -205,6 +205,8 @@ export const gitMenuMethods = {
       "checkout-stash": () => this.checkoutDirty("checkout-stash", a.paths, cx),
       "checkout-migrate": () => this.checkoutDirty("checkout-migrate", a.paths, cx),
       "checkout-force": () => this.checkoutDirty("checkout-force", a.paths, cx),
+      "stage-all": () => this.stageAllAnswered(false, cx),
+      "stage-all-always": () => this.stageAllAnswered(true, cx),
     };
     handlers[action.slice("git:".length)]?.();
   },

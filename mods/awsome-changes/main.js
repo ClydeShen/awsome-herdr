@@ -27,6 +27,7 @@ import { discardMethods } from "./git/discard.js";
 import { remoteOpsMethods } from "./git/remote-ops.js";
 import { gitMenuMethods } from "./views/git-menus.js";
 import { gitPickerMethods } from "./views/git-pickers.js";
+import { commitGenerateMethods } from "./views/commit-generate.js";
 
 const STATUS_POLL_MS = 10000;
 // Preferences a person may change in the installed mod.json under `settings`.
@@ -41,6 +42,8 @@ const DEFAULT_SETTINGS = {
   sync: { confirm: true },
   push: { confirmPublish: true },
   fetch: { auto: true, period: "3m" },
+  // §4.11 sections 4, 7, 8: smart commit, and the agent that writes commit messages.
+  commit: { stageAll: "ask", instructionText: "", instructionFiles: [], agent: "auto", command: "", timeout: "60s" },
 };
 
 function savedCollapsed() {
@@ -365,6 +368,7 @@ Object.assign(
   remoteOpsMethods,
   gitMenuMethods,
   gitPickerMethods,
+  commitGenerateMethods,
 );
 
 export default AwsomeChanges;

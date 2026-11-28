@@ -176,6 +176,112 @@
             }
           },
           "title": "Discard"
+        },
+        "sync": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Sync",
+          "properties": {
+            "confirm": {
+              "title": "Ask before syncing",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "push": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Push",
+          "properties": {
+            "confirmPublish": {
+              "title": "Ask before publishing a branch",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "fetch": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Fetch",
+          "properties": {
+            "auto": {
+              "title": "Fetch automatically",
+              "description": "Only while the window is active; never pulls or pushes.",
+              "type": "boolean",
+              "default": true
+            },
+            "period": {
+              "title": "Every",
+              "type": "string",
+              "format": "duration",
+              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
+              "default": "3m"
+            }
+          }
+        },
+        "commit": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Commit",
+          "properties": {
+            "stageAll": {
+              "title": "Commit with nothing staged",
+              "type": "string",
+              "enum": ["ask", "always", "never"],
+              "x-labels": {
+                "ask": "Ask",
+                "always": "Stage all",
+                "never": "Don't commit"
+              },
+              "default": "ask"
+            },
+            "instructionText": {
+              "title": "Instruction text",
+              "description": "How the agent writes commit messages.",
+              "type": "string",
+              "default": ""
+            },
+            "instructionFiles": {
+              "title": "Instruction files",
+              "description": "From the repository's root, or absolute. Read before the text.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": []
+            },
+            "agent": {
+              "title": "Agent",
+              "type": "string",
+              "enum": ["auto", "claude", "codex", "gemini", "opencode", "cursor", "copilot", "custom"],
+              "x-labels": {
+                "auto": "Auto",
+                "claude": "Claude Code",
+                "codex": "Codex",
+                "gemini": "Gemini",
+                "opencode": "OpenCode",
+                "cursor": "Cursor",
+                "copilot": "Copilot",
+                "custom": "Custom command"
+              },
+              "default": "auto"
+            },
+            "command": {
+              "title": "Custom command",
+              "description": "Used when Agent is Custom command; the prompt is added as the last argument.",
+              "type": "string",
+              "default": ""
+            },
+            "timeout": {
+              "title": "Give up after",
+              "type": "string",
+              "format": "duration",
+              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
+              "default": "60s"
+            }
+          }
         }
       }
     }

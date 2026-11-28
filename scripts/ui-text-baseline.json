@@ -40,7 +40,7 @@
   "mods/awsome-changes/review.js": ["Code and line numbers are snapshots from when each comment was saved; verify them against the current files."],
   "mods/awsome-changes/git/ops.js": [
     "Pull stopped with conflicts. Resolve them in Conflicts.",
-    "Write a git commit message for the changes in the diff on standard input.",
+    "Write a git commit message for the changes in the diff below.",
     "Recent commit subjects, for style only (do not copy them):",
     "The diff was cut to fit; write the message from what is there.",
     "Reply with the commit message only: no code fences, no quotes, no explanation.",

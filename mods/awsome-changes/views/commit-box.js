@@ -1,4 +1,4 @@
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { PANEL as P, Menu, MenuOption, TextBox, SplitButton, SplitTrigger, TextButton, PaneButton } from "./ui.js";
@@ -18,8 +18,15 @@ export const commitBoxMethods = {
       .pb(8)
       .gap(8)
       .when(Boolean(this.note), (el) => el.child(this.renderNote(t)))
-      .child(TextBox({ id: "commit-message", state: this.input, focused: this.typing, label: "Commit message" }))
+      .child(
+        div()
+          .relative()
+          .w_full()
+          .child(TextBox({ id: "commit-message", state: this.input, focused: this.typing, label: "Commit message", tools: true }))
+          .child(this.boxTools()),
+      )
       .child(this.renderCommitButton())
+      .when(Boolean(this.generateHint()), (el) => el.child(this.renderGenerateHint(t)))
       .when(Boolean(hint), (el) =>
         el.child(
           div()
@@ -47,6 +54,18 @@ export const commitBoxMethods = {
       )
       .when(Boolean(this.signIn), (el) => el.child(TextButton({ id: "note-terminal", label: "Run in terminal", onClick: () => this.runInTerminal() })))
       .child(PaneButton({ id: "note-close", icon: "x", label: "Dismiss", onClick: (cx) => this.dismissNote(cx) }));
+  },
+
+  // Generating, a fallback's reason, or an instruction file that wasn't found (§4.11 section 7).
+  renderGenerateHint(t) {
+    const hint = this.generateHint();
+    return h_flex()
+      .gap(6)
+      .items_center()
+      .text_size(P.secondary)
+      .text_color(hint.warn ? t.working : t.muted)
+      .when(Boolean(hint.spin), (el) => el.child(svg("mods/awsome-changes/icons/spinner.svg").size(12).flex_none().spin(900)))
+      .child(div().flex_1().min_w(0).whitespace_normal().child(hint.text));
   },
 
   commitBoxHint() {
@@ -82,7 +101,7 @@ export const commitBoxMethods = {
       });
     const b = this.branchInfo ?? {};
     const kind = primaryAction({
-      canCommit: amend || this.stagedCount > 0,
+      canCommit: amend || this.stagedCount > 0 || this.smartCommit(),
       upstream: b.upstream,
       ahead: b.ahead ?? 0,
       behind: b.behind ?? 0,
@@ -114,7 +133,7 @@ export const commitBoxMethods = {
       label: this.commitButtonLabel(),
       enabled: this.canCommit(),
       reason: this.commitBlocker(),
-      onClick: (cx) => this.commit(cx),
+      onClick: (cx) => this.commitOrAsk(cx),
       menu: this.renderCommitMenu(),
     });
   },
@@ -130,7 +149,7 @@ export const commitBoxMethods = {
     if (!amend) {
       const then = (after) => (cx) => {
         this.commitMenuOpen = false;
-        this.commit(cx, after);
+        this.commitOrAsk(cx, after);
       };
       options.push(div().h(1).mx(7).my(4).bg(theme().border));
       options.push(MenuOption({ id: "commit-push", icon: UI("arrow-up"), label: "Commit & push", selected: false, onClick: then("push") }));

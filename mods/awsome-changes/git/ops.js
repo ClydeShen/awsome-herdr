@@ -205,10 +205,10 @@ export function parseStashList(stdout) {
   return list;
 }
 
-// The agent command lines. The prompt goes last (the caller appends it) and the diff arrives on
-// stdin. Only command lines are here: the mod does not know any agent's internals.
+// The agent command lines. The prompt, with the diff after it, goes last as one argument (Herdr's
+// exec has no stdin). Only command lines are here: the mod does not know any agent's internals.
 export const AGENT_COMMANDS = Object.freeze({
-  claude: Object.freeze(["claude", "-p", "--no-session-persistence", "--tools", ""]),
+  claude: Object.freeze(["claude", "-p", "--no-session-persistence", "--tools="]),
   codex: Object.freeze(["codex", "exec", "--ephemeral", "-s", "read-only", "--skip-git-repo-check"]),
   gemini: Object.freeze(["gemini", "-p"]),
   opencode: Object.freeze(["opencode", "run"]),
@@ -232,6 +232,13 @@ export function pickAgent(setting, known) {
   if (!Object.prototype.hasOwnProperty.call(AGENT_COMMANDS, setting)) return null;
   const entry = known.find((k) => k.key === setting);
   return entry?.installed ? { key: setting, name: entry.name } : null;
+}
+
+// How much diff fits in one argument: Windows caps a command line at 32,767 characters, and a
+// .cmd shim (Cursor's agent) at 8,191; macOS and Linux take far more.
+export function diffLimit(platform, key) {
+  if (platform !== "windows") return 60000;
+  return key === "cursor" ? 6000 : 24000;
 }
 
 function utf8Length(code) {
@@ -258,9 +265,9 @@ export function truncateDiff(diff, limitBytes) {
   return { text, truncated: true };
 }
 
-// The prompt for the agent. The diff itself goes on stdin; this text is the argument.
+// The prompt for the agent; the diff follows it in the same argument.
 export function messagePrompt({ repo, branch, subjects, instructions, truncated }) {
-  const lines = ["Write a git commit message for the changes in the diff on standard input."];
+  const lines = ["Write a git commit message for the changes in the diff below."];
   if (instructions.length > 0) lines.push("Follow these instructions:", ...instructions);
   lines.push(`Repository: ${repo}. Branch: ${branch}.`);
   if (subjects.length > 0) {

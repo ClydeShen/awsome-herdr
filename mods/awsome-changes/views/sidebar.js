@@ -90,6 +90,12 @@ export const sidebarMethods = {
   // Ctrl+Enter (macOS Cmd+Enter) commits from the message box; 1 and 2 switch views, as in Files;
   // the arrows, Enter and Space work the changed files (§4.5a); Esc closes a commit's details.
   key(event, cx) {
+    // Esc stops waiting for a message being generated (§4.11 section 7).
+    if (event.key === "escape" && this.generating) {
+      cx.stop_propagation();
+      this.stopGenerating(cx);
+      return;
+    }
     if (this.typing) {
       const mod = event.modifiers.control || event.modifiers.platform;
       // Ctrl+Z (macOS Cmd+Z) right after Undo or Generate brings back what was typed before.
@@ -99,7 +105,7 @@ export const sidebarMethods = {
       }
       if (event.key === "enter" && mod && this.canCommit()) {
         cx.stop_propagation();
-        this.commit(cx);
+        this.commitOrAsk(cx);
       }
       return;
     }

@@ -56,7 +56,7 @@
     },
     "x": {
       "meaning": "close or remove",
-      "labels": ["Close (Esc)", "Close preview", "Remove from group", "Close agent…", "Dismiss"]
+      "labels": ["Close (Esc)", "Close preview", "Remove from group", "Close agent…", "Dismiss", "Close"]
     },
     "git-diff": {
       "meaning": "the diff",
@@ -197,6 +197,26 @@
     "cloud-arrow-up": {
       "meaning": "publish: give the branch a remote branch",
       "labels": ["Publish branch"]
+    },
+    "sparkle": {
+      "meaning": "generate with AI",
+      "labels": ["Generate commit message"]
+    },
+    "file-text": {
+      "meaning": "the instructions an agent follows",
+      "labels": ["Commit instruction"]
+    },
+    "stop": {
+      "meaning": "stop waiting for a running job",
+      "labels": ["Stop (Esc)"]
+    },
+    "robot": {
+      "meaning": "an AI agent",
+      "labels": ["Auto", "Claude Code"]
+    },
+    "terminal": {
+      "meaning": "a command line",
+      "labels": ["Custom command…"]
     }
   },
   "labelless": {

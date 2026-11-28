@@ -1633,8 +1633,8 @@ Comment: <body>
 
 **7 AI 生成 commit message**（画板 07 的样子；Copilot 的做法）
 - **两个按钮**在提交框右下角（框内，`p 4`，间距 2；输入框底部内边距从 7 改成 28，给这一行按钮留出位置，文字不被盖住，多了在框里滚动），PaneButton 的样子：`sparkle` = `Generate commit message`；`file-text` = `Commit instruction`，设了说明时图标右上角一个 6px `accent` 圆点。
-- **发给 agent 的内容**（Copilot 同款）：已暂存的 diff（暂存区空时用工作区的全部改动，和第 4 节一致）、仓库名和分支名、最近 5 条提交的标题（只作风格参考）、说明（第 8 节，文件在前、文字在后）。diff 最多 60 KB，超出截断并在提示词里写明。提示词要求只回提交说明本身、不要代码块和引号；回来的文字去掉代码块围栏和首尾引号再填入。
-- **怎么交给 agent**：`exec` 没有标准输入，Windows 的 `.cmd` 外壳命令行又只有约 8K 字符，所以 diff 和说明写进本 mod 的临时文件，用 shell 重定向喂给 agent 的标准输入（`sh -c` / `cmd /c`），提示词本身作为参数。用完删掉临时文件（mod 自己的临时文件，`trash-only-delete` 的例外）。
+- **发给 agent 的内容**（Copilot 同款）：已暂存的 diff（暂存区空时用工作区的全部改动，和第 4 节一致）、仓库名和分支名、最近 5 条提交的标题（只作风格参考）、说明（第 8 节，文件在前、文字在后）。diff 截断的长度见下一条，截断时在提示词里写明。提示词要求只回提交说明本身、不要代码块和引号；回来的文字去掉代码块围栏和首尾引号再填入。
+- **怎么交给 agent**（2026-11-29 改）：提示词和 diff 合成一个参数传，不经 shell（原来的"临时文件 + shell 重定向"在 Windows `cmd` 上转义不可靠）。Windows 命令行最长 32,767 字符、`.cmd` 外壳（Cursor 的 `agent`）8,191，所以 diff 截到 Windows 24 KB、`.cmd` 外壳 6 KB、macOS / Linux 60 KB；本机的 Claude Code、Codex、OpenCode 都是 `.exe`。
 - **用哪个 agent**：设置 `commit.agent`：`auto`（默认：`knownAgents()` 里第一个装了、并且在对照表里的）、对照表里的某一个、或 `custom`（再填 `commit.command`）。对照表（只写命令行，实现时逐个实测"只输出答案"）：Claude Code `claude -p --no-session-persistence --tools ""`；Codex `codex exec --ephemeral -s read-only --skip-git-repo-check`；Gemini `gemini -p`；OpenCode `opencode run`；Cursor `agent -p`；Copilot `copilot -p`。实测不过的不放进表里（可以用 `custom`）。
 - **状态**：
   - 生成中：`sparkle` 换成 `stop`（tooltip `Stop (Esc)`），提交框下面的提示行写 `Generating with Claude Code…`（转圈、`muted`）；输入框和 Commit 照常能用。点停止或 Esc = 不再等这次结果（进程跑完被丢弃，Herdr 不能杀掉它）。
@@ -1643,16 +1643,16 @@ Comment: <body>
   - 暂存区和工作区都空：`sparkle` 灰掉，tooltip `Nothing to commit`。远程机器上的仓库：照样用远程机器上的 agent（`exec` 带 `on`）；那台机器上没有 → 同"失败"。
 - **只在点按钮时发送**：不点就不会把代码发给任何 agent（README 写明）。
 
-**8 commit 说明**（Copilot 的 `commitMessageGeneration.instructions`：一个列表，每项是一段文字或一个文件，都用上）
-- 设置 `commit.instructions`：列表，每项 `{ "text": "…" }` 或 `{ "file": "路径" }`。文件路径相对**仓库根目录**（所以每个仓库可以有自己的说明文件），也可以是绝对路径；读不到的文件跳过，并在生成后的提示行写 `Instruction file not found: <路径>`。没有约定的默认文件名（Copilot 也没有）。
+**8 commit 说明**（Copilot 的 `commitMessageGeneration.instructions`：文字和文件都用上）
+- 设置两项：`commit.instructionText`（一段文字）和 `commit.instructionFiles`（文件路径的列表）。效果同 Copilot 的 `{ text }` / `{ file }` 列表（文件在前、文字在后，都用上），但拆成两项：awsome-config 的列表只支持字符串，这样两项都能在设置窗口里直接改（2026-11-29）。文件路径相对**仓库根目录**（每个仓库可以有自己的说明文件），也可以是绝对路径；读不到的文件跳过，并在提示行写 `Instruction file not found: <路径>`。没有约定的默认文件名（Copilot 也没有）。
 - **弹层**（画板 07；点 `file-text` 打开，贴着按钮，Herdr 的 `Popover`；宽 360、`popover` 底、1px `border`、圆角 8、`p 12`、`gap 10`）：
   - 标题 `Commit instruction`（13 semibold）+ 右上角 ×。
   - `Instruction text`：多行输入框（提交框的样子，高 64），占位 `e.g. Conventional Commits, imperative mood, under 72 characters`。
   - `Instruction file`：单行输入框（等宽 12）+ 右边文字按钮 `Browse…`（`pickFiles()`，只在本机可用；选到仓库里的文件时存成相对路径）。
   - `Agent`：下拉（awsome-menu 菜单）：`Auto (Claude Code)`、对照表里装了的每一个、`Custom command…`。
-  - 一行说明（11.5、`muted`）：`Both are used: the file first, then the text. Sent with the staged diff only when you click Generate.`
+  - 一行说明（11.5、`muted`）：`Both are used, the file first.`（"只在点生成时发送"写在 README，弹层里不重复）
   - 底部：左边链接样式的 `Open settings`（打开 awsome-config 的 Changes 页），右边主按钮 `Done`。
-  - 点 `Done` 时把改过的值写回 awsome-changes 自己的 `mod.json`（边界一段的写法）；弹层只是快捷入口；完整的列表（多个文件、多段文字）在 awsome-config 里编辑。弹层显示列表里的第一段文字和第一个文件，列表更长时多一行 `+2 more in settings`。
+  - 点 `Done` 时把改过的值写回 awsome-changes 自己的 `mod.json`（边界一段的写法）；弹层只是快捷入口；多个说明文件在 awsome-config 里编辑。弹层编辑那段文字和第一个文件；文件不止一个时多一行 `+2 more in settings`。
 
 **9 出错**（出错留在原处，§2.6）
 - Git 操作失败：Changes 面板提交框上方现有的错误行（`ansi1`、12、换行）写 `<操作> failed: <原因>`，原因按 Git 的输出归类：被拒（`rejected`）→ `the remote has commits you don't have. Pull first.`；要登录（`Authentication failed`、`could not read Username`、`Permission denied (publickey)`、`Host key verification failed`）→ `sign-in needed.`；没有远端 → `this repository has no remotes.`；本地改动会被覆盖 → `your local changes would be overwritten. Commit or stash them first.`；超时 → `it took longer than 2 minutes.`；其它 → Git 的 stderr 最后一行（最多 200 字）。

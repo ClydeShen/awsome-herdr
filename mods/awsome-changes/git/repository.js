@@ -401,7 +401,7 @@ export const gitMethods = {
   commitBlocker() {
     if (this.canCommit() || this.busy || this.loading) return null;
     if (this.conflicts) return "Resolve conflicts first";
-    if (this.commitMode !== "amend" && !this.stagedCount) return "Stage changes first";
+    if (this.commitMode !== "amend" && !this.stagedCount && !this.smartCommit()) return "Stage changes first";
     if (!this.message.trim()) return "Enter a commit message";
     return null;
   },
@@ -409,12 +409,12 @@ export const gitMethods = {
   canCommit() {
     if (!this.input || !this.message.trim() || !this.root || this.busy || this.loading || this.conflicts || this.contextKey() !== this.context) return false;
     // A message-only amend is valid; a new commit needs something staged.
-    return Boolean(this.commitMode === "amend" ? this.hasHead && this.amendHead && !this.amendLoading : this.stagedCount);
+    return Boolean(this.commitMode === "amend" ? this.hasHead && this.amendHead && !this.amendLoading : this.stagedCount || this.smartCommit());
   },
 
   // Both use the index as it is, never `-a`. A failure keeps the draft, and a
   // success keeps anything typed while it ran. `after`: "push" or "sync" runs next (§4.11 section 4).
-  commit(cx, after = null) {
+  commit(cx, after = null, { stageAll = false } = {}) {
     if (!this.canCommit()) return;
     const { root, on, context } = this;
     const draft = this.message;
@@ -431,6 +431,11 @@ export const gitMethods = {
           // Another tool may have moved HEAD since Amend was chosen.
           const head = await this.git(["rev-parse", "--verify", "HEAD"], root, on);
           if (head.code !== 0 || head.stdout.trim() !== expected) throw Error("The latest commit changed. Choose Amend again before retrying.");
+        }
+        // Smart commit (§4.11 section 4): everything is staged first, new files too.
+        if (stageAll) {
+          const add = await this.git(["add", "-A"], root, on);
+          if (add.code !== 0) throw Error((add.stderr || add.stdout).trim());
         }
         const result = await this.git(["commit", ...(amend ? ["--amend"] : []), "-m", draft.trim()], root, on);
         if (result.code !== 0) throw Error((result.stderr || result.stdout).trim());
