@@ -424,16 +424,16 @@
     {
       "id": "diff-view-toggles",
       "mod": "awsome-changes",
-      "to": "every diff shown whole, or side by side",
+      "to": "every diff shown whole, or side by side or inline",
       "forward": {
         "mouse": "the switch on a diff's header",
         "keys": "",
         "code": ["diffViewButtons(", "toggleFullFile("]
       },
       "back": {
-        "mouse": "the same switch again",
+        "mouse": "the same full-file switch again; the other button of the Inline / Side by side pair",
         "keys": "",
-        "code": ["setDiffLayout(split ? \"inline\" : \"split\""]
+        "code": ["theLayout(\"inline\")", "theLayout(\"split\")"]
       }
     },
     {

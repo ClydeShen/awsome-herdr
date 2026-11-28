@@ -148,14 +148,18 @@ export const diffMethods = {
     setShared("awsome-changes.full-file", full);
   },
 
-  // How a diff is shown (§4.5b B3): two switches that hold state, so always visible, beside the
-  // diff they change (L16). Both act on every diff tab.
+  // How a diff is shown (§4.5b B3): state, so always visible, beside the diff it changes (L16), and
+  // acting on every diff tab. Full file is an on/off switch; the layout is a pair of which exactly
+  // one is chosen, as the viewer's Rendered view / Source.
   diffViewButtons() {
     const full = this.fullFile();
     const split = (shared("awsome-changes.diff-layout") ?? this.diffLayout) === "split";
+    const theLayout = (layout) => (cx) => {
+      if ((layout === "split") !== split) this.setDiffLayout(layout, cx);
+    };
     return h_flex()
       .flex_none()
-      .gap(PANEL.groupGap)
+      .gap(PANEL.gap)
       .items_center()
       .child(
         PaneButton({
@@ -169,14 +173,15 @@ export const diffMethods = {
           },
         }),
       )
+      .child(div().w(1).h(PANEL.separator).flex_none().bg(theme().border))
       .child(
-        PaneButton({
-          id: "diff-split",
-          icon: "columns",
-          label: split ? "Show inline" : "Show side by side",
-          active: split,
-          onClick: (cx) => this.setDiffLayout(split ? "inline" : "split", cx),
-        }),
+        h_flex()
+          .id("diff-layout")
+          .flex_none()
+          .gap(PANEL.groupGap)
+          .items_center()
+          .child(PaneButton({ id: "diff-inline", icon: "rows", label: "Inline", active: !split, onClick: theLayout("inline") }))
+          .child(PaneButton({ id: "diff-split", icon: "columns", label: "Side by side", active: split, onClick: theLayout("split") })),
       );
   },
 

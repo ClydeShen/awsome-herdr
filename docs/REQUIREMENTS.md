@@ -1079,7 +1079,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 
 **B3 Diff 的头部**（awsome-changes 画的 pane 头部）
 - 左边不变：图标、文件名、目录、`+N −N`。右边两组，中间一条 1 × 12 的 `border` 分隔线（`paneHeader.separator`），和预览列头部的分法一样（§4.4a：文件视图组 ｜ 预览列操作组）：
-  - **diff 显示方式**（始终显示，因为它是状态）：`arrows-out-line-vertical` 全文开关（提示 `Show full file` / `Show changes only`），`columns` 分栏开关（提示 `Show side by side` / `Show inline`）。打开时 `selected` 底 + `foreground`。对所有 diff tab 同时生效（现在的 `Full file` 就是这样）。
+  - **diff 显示方式**（始终显示，因为它是状态）：`arrows-out-line-vertical` 全文开关（提示 `Show full file` / `Show changes only`），一条 1×12 的分隔线，然后是二选一的一对：`rows` = `Inline`、`columns` = `Side by side`，当前的用 `selected` 底 + `foreground`（用户 2026-11-29：分栏和合并应是一组二选一，和 viewer 的 `Rendered view` / `Source` 一样）。全文开关打开时 `selected` 底 + `foreground`。对所有 diff tab 同时生效（现在的 `Full file` 就是这样）。
   - **pane 操作**（照 Herdr 的 pane：鼠标在头部时才显示）：向右分屏、向下分屏、放大、关闭。
 - `Full file` 文字按钮去掉（同一行只有一种按钮，L15）；Changes 面板标题栏的 `Side-by-side diff` 去掉（同一个功能只出现一次）。`default.diff` 设置保留，它是默认值。
 
@@ -1095,7 +1095,8 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 | `arrow-square-out` | 离开 Herdr（系统程序、浏览器） | `Open in default app`、`Open on GitHub` |
 | `copy` | 复制 | `Copy … path`、`Copy full hash` |
 | `arrows-out-line-vertical` / `arrows-in-line-vertical` | 展开 / 收起 | diff 的 `Show full file` / Files 的 `Collapse all` |
-| `columns` | 左右分栏 | diff 的 `Show side by side` |
+| `columns` | 左右分栏 | diff 的 `Side by side` |
+| `rows` | 合并成一列（新旧行交替） | diff 的 `Inline` |
 | `arrow-counter-clockwise` | 回到原来的样子 | `Discard changes…`；设置对话框的 `Reset`（同一个意思，不同时出现） |
 
 - ~~待你定：`Rendered view` 也用 `eye`~~：用户选保留 `eye`（2026-11-26），登记为例外。完整的表在 `design/icons.json`，C8 检查。

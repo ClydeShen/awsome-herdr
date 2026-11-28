@@ -420,9 +420,9 @@
           "behavior": "Unified / Split chosen on the diff view itself, remembered for every file."
         }
       ],
-      "ours": "Two always-visible PaneButtons on the diff's header (Show full file / Show changes only, Show side by side / Show inline), parted by a 1x12 line from the pane's own buttons, which show on hover; they act on every diff tab. The Changes panel no longer has its own side-by-side switch.",
+      "ours": "Always-visible PaneButtons on the diff's header: the full-file switch (Show full file / Show changes only), a 1x12 line, then the layout as a pair of which one is chosen (Inline / Side by side, the chosen one with the selected fill), as the viewer's Rendered view / Source (user 2026-11-29); parted by a 1x12 line from the pane's own buttons, which show on hover; they act on every diff tab. The Changes panel no longer has its own side-by-side switch.",
       "code": {
-        "awsome-changes": ["diffViewButtons(", "Show side by side", "Show full file"]
+        "awsome-changes": ["diffViewButtons(", "Side by side", "Inline", "Show full file"]
       },
       "herdr": "Herdr's pane header: its 14px icon buttons and hover-only pane actions; the separator is the one the preview column's header uses."
     },
