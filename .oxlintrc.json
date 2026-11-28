@@ -262,9 +262,12 @@
         "mods/awsome-config/views/recorder.js",
         "mods/awsome-config/views/settings.js",
         "mods/awsome-config/views/shared.js",
+        "mods/awsome-filetree/draw.js",
         "mods/awsome-filetree/editundo.js",
         "mods/awsome-filetree/git-status.js",
+        "mods/awsome-filetree/keys.js",
         "mods/awsome-filetree/main.js",
+        "mods/awsome-filetree/menu-entries.js",
         "mods/awsome-filetree/menu.js",
         "mods/awsome-filetree/search-parse.js",
         "mods/awsome-filetree/search-view.js",
@@ -302,13 +305,18 @@
         "mods/awsome-config/main.js",
         "mods/awsome-config/model.js",
         "mods/awsome-filetree/data.js",
+        "mods/awsome-filetree/draw.js",
         "mods/awsome-filetree/editcommit.js",
         "mods/awsome-filetree/editundo.js",
         "mods/awsome-filetree/gitread.js",
+        "mods/awsome-filetree/keys.js",
         "mods/awsome-filetree/listing.js",
         "mods/awsome-filetree/main.js",
+        "mods/awsome-filetree/menu-entries.js",
         "mods/awsome-filetree/menu.js",
+        "mods/awsome-filetree/preview.js",
         "mods/awsome-filetree/search-view.js",
+        "mods/awsome-filetree/trash-edit.js",
         "mods/awsome-menu/main.js",
         "mods/awsome-menu/menu.js",
         "mods/awsome-sidebar/git/pr-status.js",
@@ -334,7 +342,8 @@
         "mods/awsome-changes/git/model.js",
         "mods/awsome-changes/syntax.js",
         "mods/awsome-filetree/editcommit.js",
-        "mods/awsome-filetree/main.js",
+        "mods/awsome-filetree/keys.js",
+        "mods/awsome-filetree/look.js",
         "mods/awsome-filetree/search-rows.js",
         "mods/awsome-filetree/util.js",
         "mods/awsome-sidebar/git/checkouts.js",
@@ -353,6 +362,7 @@
         "mods/awsome-changes/views/history-commits.js",
         "mods/awsome-config/views/settings.js",
         "mods/awsome-filetree/main.js",
+        "mods/awsome-filetree/menu-entries.js",
         "mods/awsome-viewer/views/viewer-status.js"
       ],
       "rules": { "sonarjs/no-nested-template-literals": "off" }
@@ -364,10 +374,6 @@
     {
       "files": ["tests/**/*.mjs", "scripts/**/*.mjs"],
       "rules": { "require-await": "off", "max-lines": "off" }
-    },
-    {
-      "files": ["mods/awsome-filetree/main.js"],
-      "rules": { "max-lines": ["error", { "max": 1980, "skipBlankLines": true, "skipComments": true }] }
     }
   ]
 }

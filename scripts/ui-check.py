@@ -403,7 +403,7 @@ def c9_tokens():
     # The panel frame Files and Changes share (docs/REQUIREMENTS.md §2.9) and the History graph
     # (§4.6a). The frame's values are the pane header's, the sidebar's and the confirm dialog's:
     # they stay equal, so neither panel can drift from the other (L15).
-    for mod, rel, const, key in (("awsome-filetree", "main.js", "PANEL", "panel"),
+    for mod, rel, const, key in (("awsome-filetree", "look.js", "PANEL", "panel"),
                                  ("awsome-changes", "views/ui.js", "PANEL", "panel"),
                                  ("awsome-changes", "views/ui.js", "HISTORY", "history")):
         f = P("mods", mod, *rel.split("/"))

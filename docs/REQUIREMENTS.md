@@ -1726,11 +1726,10 @@ Comment: <body>
 - **§4.10（P5 + P6b）** 规格 2026-11-28 写完，预览未确认，五步都没做：① `review.js`（数据、格式、发送规则，纯函数 + 测试）和发送框；② 编辑器的评论条和列表；③ diff 的选行和行下评论；④ 选区发给 agent；⑤ 终端链接。发送规则还要真机确认：兜底回车在各 CLI 上都生效（Claude Code、Antigravity 已测，Codex 被启动对话框挡住没测成、oh-my-pi 没装；Cursor、Gemini、OpenCode、Copilot 未测）；`hc send` 走 `send_paste` 还是 `agent prompt` 的路径（有没有 300 ms 延迟），若没有可向 Herdr 提 issue；从 mod 发送时有没有 `<hc from>` 外层。
 - §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
 - `Show diff` 从未实现（§4.4 注明了归属）。
-- 还没拆的大文件：`awsome-filetree` 的 `main.js`（1192 行）、`awsome-changes` 的 `views/ui.js`（734 行）；以后改到它们时顺手按职责拆。`awsome-changes` 的 `views/ui.js` 里没用的导出（`BranchLine`、`GroupHeader`、`HeaderTab`、`IconButton`、`MenuDivider`、`MenuLabel`、`PanelHeader`、`Row`）删掉。
+- 还没拆的大文件：`awsome-changes` 的 `views/ui.js`（734 行）；以后改到它时顺手按职责拆。`awsome-changes` 的 `views/ui.js` 里没用的导出（`BranchLine`、`GroupHeader`、`HeaderTab`、`IconButton`、`MenuDivider`、`MenuLabel`、`PanelHeader`、`Row`）删掉。
 - `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）；颜色明暗改读 `settings().dark`；`sidebar.js` 里 `cutOff()` 的窗口像素和设计像素要除以 `settings().zoom`；`awsome-changes.rendered` 这类给 `ui-open-check` 用的探针每次尺寸变化都写共享状态，改成先比较再写。
 - `awsome-statusline`：agent 项的图标宽度与 6 px 圆点不符；三个 mod 各有一份 `keyFor` / `keyCaps`，合并成一份。
 - `awsome-icons`：消费者（changes、filetree、viewer）各自对同一个文件夹跑一个监视循环，量过再决定是否合并。
-- `awsome-filetree`：`herdr-app check` 报 "a reload stranded script tasks that will never settle"（拆 `main.js` 前就有）。
 - `awsome-viewer`：`mod-icons`、`pane-heads` 未加前缀的键（见上）；确认后再核对"viewer 写 `awsome-changes.selection` / `diff-tabs`"是否已改为请求。
 
 ### 11.3 等用户试的

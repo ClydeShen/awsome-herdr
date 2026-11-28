@@ -24,11 +24,9 @@
     "Should be a size such as \"60KB\" or \"2MB\".",
     "Should be a key such as \"cmd-alt-p\"."
   ],
-  "mods/awsome-filetree/main.js": [
-    "Start one, then send the path again",
-    "Cannot preview this file (binary, too large, or unreadable)",
-    "Files Claude reads and writes here show up in this list"
-  ],
+  "mods/awsome-filetree/main.js": ["Files Claude reads and writes here show up in this list"],
+  "mods/awsome-filetree/menu-entries.js": ["Start one, then send the path again"],
+  "mods/awsome-filetree/preview.js": ["Cannot preview this file (binary, too large, or unreadable)"],
   "mods/awsome-sidebar/views/spaces-machines.js": [
     "This machine was rebuilt or replaced. Click to connect to the new one.",
     "Agents stop when you disconnect. Click for the fix."
