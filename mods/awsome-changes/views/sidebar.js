@@ -57,6 +57,9 @@ export const sidebarMethods = {
     if (this.mode === "diff") return this.renderDiff();
     if (this.mode === "menu") return this.renderRowMenu();
     if (this.mode === "ask") return this.renderAsk();
+    if (this.mode === "more") return this.renderMoreMenu();
+    if (this.mode === "pick") return this.renderPicker();
+    if (this.mode === "input") return this.renderInputDialog();
     // The graph asks for its next page while it draws (wantMore). Arm one check after this draw;
     // it reads the flag and loads, outside the draw. It is armed only while history is unfinished.
     if (this.mode === "sidebar" && this.tab === "commit" && !this.commitsDone && !this.moreArmed) {
@@ -89,6 +92,11 @@ export const sidebarMethods = {
   key(event, cx) {
     if (this.typing) {
       const mod = event.modifiers.control || event.modifiers.platform;
+      // Ctrl+Z (macOS Cmd+Z) right after Undo or Generate brings back what was typed before.
+      if (event.key === "z" && mod && this.restoreReplaced(cx)) {
+        cx.stop_propagation();
+        return;
+      }
       if (event.key === "enter" && mod && this.canCommit()) {
         cx.stop_propagation();
         this.commit(cx);

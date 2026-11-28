@@ -129,7 +129,8 @@ export function TextBox({ id, state, focused, label, height = 84 }) {
 }
 
 // A primary action and, joined to it, the trigger for choosing another one.
-export function SplitButton({ id, icon, label, enabled, reason, onClick, menu }) {
+// `spinning`: an operation runs (§4.11), the icon turns as Herdr's spinner does.
+export function SplitButton({ id, icon, label, enabled, reason, onClick, menu, spinning = false, tip = null }) {
   const t = theme();
   return h_flex()
     .id(id)
@@ -155,13 +156,14 @@ export function SplitButton({ id, icon, label, enabled, reason, onClick, menu })
         .text_color(enabled ? t.foreground : t.dim)
         .accessibility_label(label)
         .when(!enabled && Boolean(reason), (el) => el.tooltip(reason))
+        .when(enabled && Boolean(tip), (el) => el.tooltip(tip))
         .when(enabled, (el) =>
           el
             .cursor_pointer()
             .hover((s) => s.bg(t.hover))
             .on_click((_e, cx) => onClick(cx)),
         )
-        .child(UiIcon(icon, 14))
+        .child(spinning ? UiIcon(icon, 14).spin(SPIN_MS) : UiIcon(icon, 14))
         .child(label),
     )
     .child(menu);
@@ -234,7 +236,7 @@ export function MenuOption({ id, icon, label, selected, onClick }) {
     .aria_selected(Boolean(selected))
     .hover((s) => s.bg(t.hover))
     .on_click((_e, cx) => onClick(cx))
-    .child(Icon(icon, 14).text_color(t.muted))
+    .child((icon.includes("/") ? UiIcon(icon, 14) : Icon(icon, 14)).text_color(t.muted))
     .child(div().flex_1().child(label))
     .when(selected, (el) => el.child(Icon("check", 14)));
 }

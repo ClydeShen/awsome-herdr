@@ -1,7 +1,10 @@
 import { div } from "gpui-kit";
-import { v_flex } from "gpui-base";
+import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
-import { PANEL as P, Menu, MenuOption, TextBox, SplitButton, SplitTrigger } from "./ui.js";
+import { PANEL as P, Menu, MenuOption, TextBox, SplitButton, SplitTrigger, TextButton, PaneButton } from "./ui.js";
+import { primaryAction, syncLabel, syncTooltip } from "../git/ops.js";
+
+const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 
 export const commitBoxMethods = {
   renderCommitBox() {
@@ -14,15 +17,7 @@ export const commitBoxMethods = {
       .pt(2)
       .pb(8)
       .gap(8)
-      .when(Boolean(this.note), (el) =>
-        el.child(
-          div()
-            .text_size(P.text)
-            .text_color(t.ansi1)
-            .whitespace_normal()
-            .child(this.note ?? ""),
-        ),
-      )
+      .when(Boolean(this.note), (el) => el.child(this.renderNote(t)))
       .child(TextBox({ id: "commit-message", state: this.input, focused: this.typing, label: "Commit message" }))
       .child(this.renderCommitButton())
       .when(Boolean(hint), (el) =>
@@ -36,7 +31,26 @@ export const commitBoxMethods = {
       );
   },
 
+  // The error in place (§4.11 section 9): Run in terminal when Git needs a sign-in, and a ×.
+  renderNote(t) {
+    return h_flex()
+      .gap(8)
+      .items_start()
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .text_size(P.text)
+          .text_color(t.ansi1)
+          .whitespace_normal()
+          .child(this.note ?? ""),
+      )
+      .when(Boolean(this.signIn), (el) => el.child(TextButton({ id: "note-terminal", label: "Run in terminal", onClick: () => this.runInTerminal() })))
+      .child(PaneButton({ id: "note-close", icon: "x", label: "Dismiss", onClick: (cx) => this.dismissNote(cx) }));
+  },
+
   commitBoxHint() {
+    if (this.replaced !== null && this.replaced !== undefined) return "Ctrl+Z restores your previous message.";
     if (this.amendLoading) return "Loading the latest commit…";
     if (this.conflicts) return "Resolve conflicts and stage the files before committing.";
     if (this.commitMode === "amend") {
@@ -51,8 +65,49 @@ export const commitBoxMethods = {
     return this.commitMode === "amend" ? "Amend" : "Commit";
   },
 
+  // The main button changes with the state (§4.11 section 1, VS Code's action button): Commit, then
+  // Publish branch, then Sync changes; an operation in progress shows its own label, turning.
   renderCommitButton() {
     const amend = this.commitMode === "amend";
+    const running = this.runningLabel();
+    if (running)
+      return SplitButton({
+        id: "commit",
+        icon: UI("arrows-clockwise"),
+        label: running,
+        enabled: false,
+        spinning: true,
+        onClick: () => {},
+        menu: this.renderCommitMenu(),
+      });
+    const b = this.branchInfo ?? {};
+    const kind = primaryAction({
+      canCommit: amend || this.stagedCount > 0,
+      upstream: b.upstream,
+      ahead: b.ahead ?? 0,
+      behind: b.behind ?? 0,
+      hasRemote: (this.remotes ?? []).length > 0,
+    }).kind;
+    if (kind === "publish")
+      return SplitButton({
+        id: "commit",
+        icon: UI("cloud-arrow-up"),
+        label: "Publish branch",
+        enabled: !this.busy,
+        tip: `Publish branch "${b.branch}"`,
+        onClick: (cx) => this.askPublish(cx),
+        menu: this.renderCommitMenu(),
+      });
+    if (kind === "sync")
+      return SplitButton({
+        id: "commit",
+        icon: UI("arrows-down-up"),
+        label: `Sync changes ${syncLabel(b.behind, b.ahead)}`,
+        enabled: !this.busy,
+        tip: syncTooltip(b),
+        onClick: (cx) => this.askSync(cx),
+        menu: this.renderCommitMenu(),
+      });
     return SplitButton({
       id: "commit",
       icon: amend ? "pencil-simple" : "check",
@@ -70,6 +125,16 @@ export const commitBoxMethods = {
     const options = [MenuOption({ id: "mode-commit", icon: "commit", label: "Commit", selected: !amend, onClick: choose("commit") })];
     if (this.hasHead) {
       options.push(MenuOption({ id: "mode-amend", icon: "amend", label: "Amend", selected: amend, onClick: choose("amend") }));
+    }
+    // Then the commit runs a push or a sync (VS Code's second group).
+    if (!amend) {
+      const then = (after) => (cx) => {
+        this.commitMenuOpen = false;
+        this.commit(cx, after);
+      };
+      options.push(div().h(1).mx(7).my(4).bg(theme().border));
+      options.push(MenuOption({ id: "commit-push", icon: UI("arrow-up"), label: "Commit & push", selected: false, onClick: then("push") }));
+      options.push(MenuOption({ id: "commit-sync", icon: UI("arrows-down-up"), label: "Commit & sync", selected: false, onClick: then("sync") }));
     }
     return Menu({
       id: "commit-menu",

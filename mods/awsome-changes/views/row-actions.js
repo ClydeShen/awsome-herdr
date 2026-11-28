@@ -1,8 +1,6 @@
 import { div } from "gpui-kit";
 import { setShared, notify, openOverlay, closeOverlay, props, window, exec } from "herdr";
 import { menuView, menuHeight, menuWidth, menuKey } from "../menu.js";
-import { confirmView, confirmHeight, confirmKey, CONFIRM } from "../confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
-import { codeFont } from "./ui.js";
 
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 
@@ -96,7 +94,12 @@ export const rowActionMethods = {
       );
   },
 
-  rowAction({ action, path, paths, scope }, cx) {
+  rowAction({ action, path, paths, scope, dontAsk, value, extra }, cx) {
+    // The Git operations: the More actions menu, their dialogs and the status bar (§4.11).
+    if (action.startsWith("git:")) {
+      this.gitAction(action, { dontAsk, value, extra, paths }, cx);
+      return;
+    }
     // The confirmation dialog's yes: discard exactly the files it listed.
     if (action === "discard-confirmed") {
       this.discard(paths ?? [], cx);
@@ -149,33 +152,9 @@ export const rowActionMethods = {
     });
   },
 
-  // The confirmation (§2.6, the shared confirm.js), opened as a dialog copy of this mod.
+  // The confirmation (§2.6, the shared confirm.js), as a dialog copy of this mod (git-menus.js openAsk).
   openDiscardDialog(files) {
-    const text = this.discardText(files);
-    openOverlay({
-      mod: "awsome-changes",
-      kind: "dialog",
-      frame: "none",
-      width: CONFIRM.width,
-      height: confirmHeight(text),
-      props: { ask: { context: this.context, paths: files.map((f) => f.path), text } },
-    });
-  },
-
-  renderAsk() {
-    const close = () => closeOverlay(props().overlay);
-    const { context, paths, text } = this.ask;
-    const yes = () => {
-      close();
-      setShared("awsome-changes.row-action", { action: "discard-confirmed", context, paths, at: Date.now() });
-    };
-    return div()
-      .size_full()
-      .track_focus(this.menuHandle)
-      .on_key_down((ev, cx) => {
-        if (confirmKey(ev.key, yes, close)) cx.stop_propagation();
-      })
-      .child(confirmView({ id: "changes-discard", ...text, onConfirm: yes, onCancel: close, mono: codeFont() }));
+    this.openAsk({ reply: "discard-confirmed", text: this.discardText(files), paths: files.map((f) => f.path) });
   },
 
   // The toast after a discard (§2.6: a short note for work done in the background).

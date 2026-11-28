@@ -55,7 +55,23 @@ export function confirmKey(key, onConfirm, onCancel) {
   return false;
 }
 
-export function confirmView({ id, title, names = [], note, action, danger = true, dontAsk = null, onToggle, onConfirm, onCancel, mono, other = null }) {
+// `extra`: a second plain button between Cancel and the action ({ label, onClick }), for a choice of
+// three (Herdr's confirm has two).
+export function confirmView({
+  id,
+  title,
+  names = [],
+  note,
+  action,
+  danger = true,
+  dontAsk = null,
+  onToggle,
+  onConfirm,
+  onCancel,
+  mono,
+  other = null,
+  extra = null,
+}) {
   const t = theme();
   const shown = names.slice(0, CONFIRM.shown),
     more = names.length - shown.length;
@@ -138,6 +154,7 @@ export function confirmView({ id, title, names = [], note, action, danger = true
         )
         .child(div().flex_1())
         .child(button(`${id}-no`, "Cancel", t.raised, t.foreground, t.input, (cx) => onCancel(cx)))
+        .when(Boolean(extra), (el) => el.child(button(`${id}-extra`, extra.label, t.raised, t.foreground, t.input, (cx) => extra.onClick(cx))))
         .child(button(`${id}-yes`, action, fill, danger ? inkOn(fill, t) : t.foreground, danger ? fill : t.input, (cx) => onConfirm(cx))),
     );
 }

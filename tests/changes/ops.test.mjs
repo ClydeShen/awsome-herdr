@@ -143,7 +143,7 @@ test("the sync tooltip for ahead only, singular and plural", () => {
 });
 
 test("the sync tooltip when in step with the upstream", () => {
-  assert.equal(syncTooltip({ behind: 0, ahead: 0, upstream: "origin/main" }), "Synchronize Changes");
+  assert.equal(syncTooltip({ behind: 0, ahead: 0, upstream: "origin/main" }), "Synchronize changes");
 });
 
 test("the primary action commits first when there is something to commit", () => {

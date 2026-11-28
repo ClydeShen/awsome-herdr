@@ -1567,6 +1567,8 @@ Comment: <body>
 >
 > **用户 2026-11-29 定的四件事**：① 后台自动 fetch **默认开**，3 分钟一次；② 需要登录时，失败后提供 **`Run in terminal`**；③ commit 说明照 Copilot：**文字和文件可以同时有，都用上**（取代画板 07 的"二选一，文字优先"）；④ 没有暂存时点 Commit，照 VS Code **问要不要全部暂存后提交**。
 
+> **用语**：按钮和菜单照 §2.5 用 sentence case（`Undo last commit`、`Publish branch`），和 Herdr、我们其它菜单一致；VS Code 原文是每个词首字母大写，不照搬（2026-11-29，预览图里还是首字母大写的写法）。
+
 **边界**（§4.0）：Git 的写操作只有 `awsome-changes` 做（`ui-check` C16）。状态栏的同步项由 `awsome-changes` 登记进 `awsome-statusline.items`；状态栏自带的分支项被点时，`awsome-statusline` 往 `awsome-changes.requests` 写 `{ kind: "checkout", n }`，由 changes 打开分支选择框。生成 commit message 只调用外部 agent 命令行、拿回文字，mod 不认识任何 agent 的内部（对照表只写命令行参数）。设置都在 awsome-changes 自己的 `mod.json` 的 `settings` 里，awsome-config 读写的也是这个文件；Changes 里就地改设置（第 4、5 节的 `Always` / `Don't ask again`、第 8 节的弹层）也直接写它（用户 2026-11-29：awsome-config 只在设置窗口打开时运行，不能替别的 mod 改设置，所以两边读写同一个文件）。**写法**：只改那一项，`writeTextFile` 带上读到的旧内容做比对（和 awsome-config 一样），不覆盖别人刚改的内容；写 `mod.json` 会让 Herdr 重新加载本 mod，所以**先做完操作再写设置**，提交框里没提交的文字随时存进 `localStorage`、重新加载后恢复（VS Code 也保留输入框的内容）。
 
 **0 一次只做一件 Git 操作**（VS Code：所有 Git 命令 `enablement: !operationInProgress`）
@@ -1576,43 +1578,43 @@ Comment: <body>
 **1 Commit 主按钮**（现有的通栏分体按钮，§4.5a 3；VS Code `actionButton.ts`）
 - 主按钮按顺序取第一个成立的：
   1. 有可提交的改动（暂存区有，或第 4 节的"未暂存时提交"开着时工作区有）→ `Commit`（`check`）；
-  2. 当前分支没有上游 → `Publish Branch`（`cloud-arrow-up`），tooltip `Publish Branch "<分支>"`；
-  3. 和上游有差 → `Sync Changes 1↓ 2↑`（`arrows-down-up`；先 ↓ 后 ↑，和 VS Code 一样；为 0 的一边也写出来），tooltip 按 VS Code：`Pull 1 commit from origin/main` / `Push 2 commits to origin/main` / `Pull 1 and push 2 commits between origin/main`；
+  2. 当前分支没有上游 → `Publish branch`（`cloud-arrow-up`），tooltip `Publish branch "<分支>"`；
+  3. 和上游有差 → `Sync changes 1↓ 2↑`（`arrows-down-up`；先 ↓ 后 ↑，和 VS Code 一样；为 0 的一边也写出来），tooltip 按 VS Code：`Pull 1 commit from origin/main` / `Push 2 commits to origin/main` / `Pull 1 and push 2 commits between origin/main`；
   4. 都不是 → `Commit`，灰掉，tooltip `Nothing to commit`（暂存区和工作区都空）或 `Enter a commit message`。
 - 运行中：图标换成 Herdr 的转圈（`spin`），文字 `Committing…` / `Publishing…` / `Syncing…`，按钮灰掉。
-- 右侧下拉（awsome-menu 的菜单，§2.6）：`Commit`（`check`）、`Commit (Amend)`（`pencil-simple`）｜分隔线｜`Commit & Push`（`arrow-up`）、`Commit & Sync`（`arrows-down-up`）。`Commit & Push` 在没有上游时先走第 5 节的发布确认。merge / rebase 进行中没有下拉（VS Code 一样；那时主按钮是 `Continue`，归 P7）。
+- 右侧下拉（awsome-menu 的菜单，§2.6）：`Commit`（`check`）、`Commit (amend)`（`pencil-simple`）｜分隔线｜`Commit & push`（`arrow-up`）、`Commit & sync`（`arrows-down-up`）。`Commit & push` 在没有上游时先走第 5 节的发布确认。merge / rebase 进行中没有下拉（VS Code 一样；那时主按钮是 `Continue`，归 P7）。
 
 **2 面板头部的 `…` 菜单**（VS Code 源代码管理标题栏的 More Actions）
 - 头部工具组最后一个 PaneButton：`dots-three`，tooltip `More actions`。Changes 和 History 两个视图都有，内容一样。
 - 菜单（awsome-menu，§2.6 的分组和分隔线；子菜单用 `caret-right`；条目不带图标，和 VS Code 的这个菜单一样）：
   - `Pull`、`Push`、`Checkout to…`、`Fetch`
   - ──
-  - `Commit ▸`：`Commit`、`Commit (Amend)`、`Undo Last Commit`
-  - `Pull, Push ▸`：`Sync`｜`Pull`｜`Push`｜`Fetch`
-  - `Branch ▸`：`Create Branch…`、`Create Branch From…`｜`Publish Branch…`
-  - `Stash ▸`：`Stash`、`Stash (Include Untracked)`｜`Apply Latest Stash`、`Apply Stash…`｜`Pop Latest Stash`、`Pop Stash…`｜`Drop Stash…`｜`View Stash…`
-- 不可用的条目变灰并在 tooltip 写原因（§2.6）：没有远端 `This repository has no remotes`；没有上游的 `Pull` / `Sync` → `The branch has no upstream. Publish it first.`；没有 stash 的取 / 删 / 看 → `There are no stashes`；没有改动的 `Stash` → `There are no changes to stash`；没有提交的 `Undo Last Commit` → `There is no commit to undo`；其它操作在跑 → 第 0 节。
+  - `Commit ▸`：`Commit`、`Commit (amend)`、`Undo last commit`
+  - `Pull, push ▸`：`Sync`｜`Pull`｜`Push`｜`Fetch`
+  - `Branch ▸`：`Create branch…`、`Create branch from…`｜`Publish branch…`
+  - `Stash ▸`：`Stash`、`Stash (include untracked)`｜`Apply latest stash`、`Apply stash…`｜`Pop latest stash`、`Pop stash…`｜`Drop stash…`｜`View stash…`
+- 不可用的条目变灰并在 tooltip 写原因（§2.6）：没有远端 `This repository has no remotes`；没有上游的 `Pull` / `Sync` → `Publish the branch first`；没有 stash 的取 / 删 / 看 → `There are no stashes`；没有改动的 `Stash` → `There are no changes to stash`；没有提交的 `Undo last commit` → `There is no commit to undo`；其它操作在跑 → 第 0 节。
 - 第二批和以后的条目（Merge、Rebase、Rename / Delete Branch、Remote、Tags、Worktrees、Clone……）这一批不出现，不占位。
 
 **3 状态栏**（VS Code `statusbar.ts`；§4.9 的登记方式）
 - **分支项**（statusline 自带）：可以点，点了 = `Checkout to…`（第 6 节的选择框）；tooltip `<分支>, Checkout Branch…`。分支名旁不加 VS Code 的 `*` `+` 标记（改动数已经在 Changes 里）。
 - **同步项**（awsome-changes 登记，放在分支项右边）：
-  - 有上游：`arrows-down-up` + `1↓ 2↑`（两边都为 0 时只有图标），tooltip 同第 1 节，都为 0 时 `Synchronize Changes`；点了 = `Sync`。
-  - 没有上游：只有 `cloud-arrow-up`，tooltip `Publish Branch`；点了 = `Publish Branch…`。
+  - 有上游：`arrows-down-up` + `1↓ 2↑`（两边都为 0 时只有图标），tooltip 同第 1 节，都为 0 时 `Synchronize changes`；点了 = `Sync`。
+  - 没有上游：只有 `cloud-arrow-up`，tooltip `Publish branch`；点了 = `Publish branch…`。
   - 运行中图标转圈，tooltip `Synchronizing Changes…`，点击无效。
   - 自动 fetch 因为要登录而停了：图标后加 `!`（`working` 色），tooltip 加一句 `Automatic fetch paused: sign-in needed`。
   - 不是 Git 仓库时不登记。
 
 **4 提交**
 - 现有的提交（§4.5a）不变，加上：
-- **未暂存时提交**（VS Code smart commit）：暂存区空、工作区有改动时 `Commit` 可用；点了先问（共用确认框 §2.6）：标题 `Stage all changes and commit?`，说明 `There are no staged changes.`，按钮左边 `Always`（以后不问，设置 `commit.stageAll` = `always`）、`Cancel`、主按钮 `Stage All & Commit`。设置 `commit.stageAll`：`ask`（默认）/ `always` / `never`（`never` 时回到现在：按钮灰掉，tooltip `Stage changes first`）。awsome-config 里能改回。
+- **未暂存时提交**（VS Code smart commit）：暂存区空、工作区有改动时 `Commit` 可用；点了先问（共用确认框 §2.6）：标题 `Stage all changes and commit?`，说明 `There are no staged changes.`，按钮左边 `Always`（以后不问，设置 `commit.stageAll` = `always`）、`Cancel`、主按钮 `Stage all & commit`。设置 `commit.stageAll`：`ask`（默认）/ `always` / `never`（`never` 时回到现在：按钮灰掉，tooltip `Stage changes first`）。awsome-config 里能改回。
 - **Commit & Push / Commit & Sync**：提交成功后接着第 5 节的 push 或 sync；提交成功但 push 失败时，提交保留，错误按第 9 节显示。
-- **Undo Last Commit**（VS Code `undoCommit`）：`git reset --soft HEAD~`，改动回到暂存区；**被撤销的提交说明填回输入框**（替换现有内容；原来有字时，输入框下面一行 `Your previous message was replaced. Ctrl+Z restores it.`，`Ctrl+Z` 换回，下一次编辑或提交后这行消失）。最后一个提交是 merge 提交时先问：`Undo the merge commit?`，红色 `Undo merge commit`。撤销的是第一个提交：`git update-ref -d HEAD` 再全部取消暂存，文件变成未跟踪（VS Code 一样）。完成后 toast `Undid commit <短哈希>`。
+- **Undo Last Commit**（VS Code `undoCommit`）：`git reset --soft HEAD~`，改动回到暂存区；**被撤销的提交说明填回输入框**（替换现有内容；原来有字时，输入框下面一行 `Ctrl+Z restores your previous message.`，`Ctrl+Z` 换回，下一次编辑或提交后这行消失）。最后一个提交是 merge 提交时先问：`Undo the merge commit?`，红色 `Undo merge commit`。撤销的是第一个提交：`git update-ref -d HEAD` 再全部取消暂存，文件变成未跟踪（VS Code 一样）。完成后 toast `Undid commit <短哈希>`。
 
 **5 同步、pull、push、fetch、发布**（VS Code `_sync`、`_push`、`publish`）
 - `Pull` = `git pull`（遵守用户自己的 `pull.rebase` 配置）；`Push` = `git push`；`Fetch` = `git fetch`（当前远端）；`Sync` = 先 pull，领先才 push（VS Code 一样）。
 - **第一次 Sync 先确认**（VS Code `git.confirmSync`，默认开）：共用确认框，标题 `Sync with origin/main?`，说明 `This pulls and pushes commits from and to "origin/main".`，`Don't ask again` 勾选框（共用确认框已有），主按钮 `Sync`。设置 `sync.confirm`（默认开）。
-- **没有上游时 push / Commit & Push**：先问 `Publish branch "x"?`，说明 `The branch has no remote branch.`，`Don't ask again`，主按钮 `Publish Branch`；确认后 `git push -u <远端> <分支>`。只有一个远端时直接用它；多个时先出远端选择框（第 6 节的样子，标题 `Publish to`）；没有远端：错误 `This repository has no remotes.`。设置 `push.confirmPublish`（默认开）。
+- **没有上游时 push / Commit & Push**：先问 `Publish branch "x"?`，说明 `The branch has no remote branch.`，`Don't ask again`，主按钮 `Publish branch`；确认后 `git push -u <远端> <分支>`。只有一个远端时直接用它；多个时先出远端选择框（第 6 节的样子，标题 `Publish to`，占位 `Pick a remote`）；没有远端：错误 `This repository has no remotes.`。设置 `push.confirmPublish`（默认开）。
 - **不交互、快速失败**：Herdr 的 `exec` 没有输入通道，Git 要问用户名、密码、SSH 口令或主机指纹时不能卡住等到超时。做法（实现时三个平台各实测一次）：SSH 走 `-c core.sshCommand="ssh -o BatchMode=yes"`（只在用户没配 `core.sshCommand` 时加）；HTTPS 让 Git 不在终端里问（`GIT_TERMINAL_PROMPT=0`，Herdr 的 `exec` 设不了环境变量，按平台经 `env` / `cmd /c set` 传）。Windows 上 Git Credential Manager 自己弹的登录窗口照常出现（它不靠终端）。
 - **超时**：fetch、push、发布 2 分钟；pull、sync 10 分钟（Herdr 的上限）。超时按失败处理（第 9 节）。Herdr 不能取消正在跑的命令，所以运行中没有 `Cancel`。
 - **结果**：push 成功 toast `Pushed 2 commits to origin/main`；pull 成功 `Pulled 3 commits from origin/main`（没有新提交时 `Already up to date`）；sync 合并成一句；手动 fetch 不发 toast（↓ 的数字就是结果）。完成后刷新状态。pull 停在冲突上：`Pull stopped with conflicts. Resolve them in Conflicts.`（冲突组已有；解决归 P7）。
@@ -1620,14 +1622,14 @@ Comment: <body>
 
 **6 选择框和输入框**（照 Herdr 自带的 `picker` 和 `prompt`：一个对话框，作为本 mod 的副本打开，§2.6）
 - **外框**：宽 440，`popover` 底，圆角 8，`p 18`；标题 15 semibold，右上角 `Esc` 小签（11、`dim`，可点）。
-- **选择框**（`Checkout to`、`Create branch from`、`Apply stash` / `Pop stash` / `Drop stash` / `View stash`、`Publish to`）：标题下一个搜索框（高 36、`px 10`、圆角 9、1px `accent` 边框、`background` 底、字号 12.8，占位写这个框要选什么：`Select a branch to checkout`、`Select a ref to create the branch from`、`Pick a stash to apply`……）；下面是列表，最高 320，超出滚动；行高 32、`px 10`、圆角 7，悬停 `hover`、键盘当前行 `selected`；分组小标题 11 `muted`（`Branches`、`Remote branches`）；`↑` `↓` 移动，Enter 选，Esc 关。
+- **选择框**（`Checkout to`、`Create branch from`、`Apply stash` / `Pop stash` / `Drop stash` / `View stash`、`Publish to`）：标题下一个搜索框（高 36、`px 10`、圆角 9、1px `accent` 边框、`background` 底、字号 12.8，占位写这个框要选什么：`Select a branch to checkout`、`Select a ref to branch from`、`Pick a stash to apply`……）；下面是列表，最高 320，超出滚动；行高 32、`px 10`、圆角 7，悬停 `hover`、键盘当前行 `selected`；分组小标题 11 `muted`（`Branches`、`Remote branches`）；`↑` `↓` 移动，Enter 选，Esc 关。
   - **分支选择**：搜索框为空时最上面两行是命令：`+ Create new branch…`、`+ Create new branch from…`（VS Code 一样）；打字后它们移到最下面，第一行变成 `+ Create new branch "<打的字>"`（没有同名分支时）。分支行：名字（等宽 12.8，当前分支后加 `check` 14）、右边短哈希和相对时间（11、`dim`）。本地分支在前，远程分支在后；选远程分支 = 建同名本地分支并跟踪它（VS Code 一样）。
   - **stash 选择**：行 `#0  On main: <说明>`、右边相对时间；没有 stash 时一行 `This repository has no stashes.`（`muted`）。
 - **输入框**（`Create branch`、`Stash`）：照 `prompt`：输入框上方标签（11.5、`muted`）、输入框（高 36，样子同上，聚焦 `accent`、否则 `input`）、下面一行提示（11.5）、按钮行（`Cancel`、主按钮，§2.2 文字按钮；Enter = 主按钮）。
-  - **新建分支**：标签 `Branch name`；边打边查：同名 → `Branch "x" already exists`（`ansi1`，主按钮灰掉）；空白换成 `-`、去掉 Git 不允许的字符后和输入不同 → `The new branch will be "x"`（`muted`）；`git check-ref-format --branch` 不通过 → `Not a valid branch name`。主按钮 `Create Branch`；建好就切过去（`git switch -c <名字> [<起点>]`）。
+  - **新建分支**：标签 `Branch name`；边打边查：同名 → `Branch "x" already exists`（`ansi1`，主按钮灰掉）；空白换成 `-`、去掉 Git 不允许的字符后和输入不同 → `The new branch will be "x"`（`muted`）；`git check-ref-format --branch` 不通过 → `Not a valid branch name`。主按钮 `Create branch`；建好就切过去（`git switch -c <名字> [<起点>]`）。
   - **stash**：标签 `Message (optional)`，输入框预填空，主按钮 `Stash`。没有改动时不打开，直接 toast `There are no changes to stash.`。`Stash` = `git stash push [-m]`，`Include Untracked` 加 `-u`。
-- **切分支时有未提交的改动**（VS Code 的三个选择）：共用确认框：标题 `Your changes would be overwritten by checkout`，说明 `Stash them, take them with you, or discard them.`；按钮：左边红色 `Force Checkout`（丢掉改动，再问一次不必：按钮本身是红的危险动作，§2.6），右边 `Cancel`、`Stash & Checkout`、主按钮 `Migrate Changes`（先 stash 含未跟踪，切换，再 pop；pop 冲突时停下并说明）。共用的 `confirm.js` 要加第三个右侧按钮，各份拷贝一起改（C5）。
-- **stash 的取、删、看**：`Apply` = `git stash apply stash@{N}`，`Pop` = `git stash pop stash@{N}`，`Latest` 是 `stash@{0}`；`Drop` 先确认：`Drop stash #0?`，名单框里是它的说明，红色 `Drop Stash`。`View Stash…` = 选中的 stash 在 History 的提交详情里打开（stash 本身就是一个提交：文件列表、点文件看 diff，复用 §4.6a 的详情块），只看不应用；详情块标题写 `Stash #0 · <说明>`。
+- **切分支时有未提交的改动**（VS Code 的三个选择）：共用确认框：标题 `Your changes are in the way`，没有说明（四个按钮已经说清楚，§2.1 克制）；按钮：左边红色 `Force checkout`（丢掉改动，再问一次不必：按钮本身是红的危险动作，§2.6），右边 `Cancel`、`Stash & checkout`、主按钮 `Migrate changes`（先 stash 含未跟踪，切换，再 pop；pop 冲突时停下并说明）。共用的 `confirm.js` 要加第三个右侧按钮，各份拷贝一起改（C5）。
+- **stash 的取、删、看**：`Apply` = `git stash apply stash@{N}`，`Pop` = `git stash pop stash@{N}`，`Latest` 是 `stash@{0}`；`Drop` 先确认：`Drop stash #0?`，名单框里是它的说明，红色 `Drop stash`。`View stash…` = 选中的 stash 在 History 的提交详情里打开（stash 本身就是一个提交：文件列表、点文件看 diff，复用 §4.6a 的详情块），只看不应用；详情块标题写 `Stash #0 · <说明>`。
 
 **7 AI 生成 commit message**（画板 07 的样子；Copilot 的做法）
 - **两个按钮**在提交框右下角（框内，`p 4`，间距 2；输入框底部内边距从 7 改成 28，给这一行按钮留出位置，文字不被盖住，多了在框里滚动），PaneButton 的样子：`sparkle` = `Generate commit message`；`file-text` = `Commit instruction`，设了说明时图标右上角一个 6px `accent` 圆点。
@@ -1636,7 +1638,7 @@ Comment: <body>
 - **用哪个 agent**：设置 `commit.agent`：`auto`（默认：`knownAgents()` 里第一个装了、并且在对照表里的）、对照表里的某一个、或 `custom`（再填 `commit.command`）。对照表（只写命令行，实现时逐个实测"只输出答案"）：Claude Code `claude -p --no-session-persistence --tools ""`；Codex `codex exec --ephemeral -s read-only --skip-git-repo-check`；Gemini `gemini -p`；OpenCode `opencode run`；Cursor `agent -p`；Copilot `copilot -p`。实测不过的不放进表里（可以用 `custom`）。
 - **状态**：
   - 生成中：`sparkle` 换成 `stop`（tooltip `Stop (Esc)`），提交框下面的提示行写 `Generating with Claude Code…`（转圈、`muted`）；输入框和 Commit 照常能用。点停止或 Esc = 不再等这次结果（进程跑完被丢弃，Herdr 不能杀掉它）。
-  - 完成：结果替换输入框内容；原来有字时提示行写 `Your previous message was replaced. Ctrl+Z restores it.`（同第 4 节）。
+  - 完成：结果替换输入框内容；原来有字时提示行写 `Ctrl+Z restores your previous message.`（同第 4 节）。
   - 失败或超时（`commit.timeout`，默认 60 秒）：用文件名拼一句（`Update README.md, sync.sh and 1 more`）填入，提示行写原因（`working` 色）：`claude not found. Message made from file names.` / `Claude Code took longer than 60s. Message made from file names.` / `Claude Code failed: <stderr 最后一行>. Message made from file names.`。
   - 暂存区和工作区都空：`sparkle` 灰掉，tooltip `Nothing to commit`。远程机器上的仓库：照样用远程机器上的 agent（`exec` 带 `on`）；那台机器上没有 → 同"失败"。
 - **只在点按钮时发送**：不点就不会把代码发给任何 agent（README 写明）。

@@ -24,6 +24,9 @@ import { rowActionMethods } from "./views/row-actions.js";
 import { diffMethods } from "./views/diff.js";
 import { paneHeaderMethods } from "./views/pane-header.js";
 import { discardMethods } from "./git/discard.js";
+import { remoteOpsMethods } from "./git/remote-ops.js";
+import { gitMenuMethods } from "./views/git-menus.js";
+import { gitPickerMethods } from "./views/git-pickers.js";
 
 const STATUS_POLL_MS = 10000;
 // Preferences a person may change in the installed mod.json under `settings`.
@@ -34,6 +37,10 @@ const DEFAULT_SETTINGS = {
   panel: { toggle: false },
   confirm: { discard: true },
   discard: { snapshot: true },
+  // §4.11: the confirmations of Sync and Publish, and the automatic fetch (user 2026-11-29: on).
+  sync: { confirm: true },
+  push: { confirmPublish: true },
+  fetch: { auto: true, period: "3m" },
 };
 
 function savedCollapsed() {
@@ -54,12 +61,33 @@ class AwsomeChanges extends View {
       this.hovered = false;
       return;
     }
-    // Discard's confirmation: this mod opened again as a dialog (the shared confirm.js).
+    // A confirmation (discard, sync, publish, …): this mod opened again as a dialog (the shared confirm.js).
     if (p.ask) {
       this.mode = "ask";
       this.ask = p.ask;
+      this.askDontAsk = false;
       this.menuHandle = cx.focus_handle();
       this.menuHandle.focus();
+      return;
+    }
+    // The More actions menu (§4.11 section 2): a popup copy, with submenus.
+    if (p.more) {
+      this.mode = "more";
+      this.more = p.more;
+      this.moreState = { at: -1, open: null, subAt: -1 };
+      this.menuHandle = cx.focus_handle();
+      this.menuHandle.focus();
+      return;
+    }
+    // A picker or an input of the Git operations (§4.11 section 6): a dialog copy.
+    if (p.pick) {
+      this.mode = "pick";
+      this.initPickCopy(p.pick);
+      return;
+    }
+    if (p.input) {
+      this.mode = "input";
+      this.initInputCopy(p.input, cx);
       return;
     }
     // A row's right-click menu: this mod opened again as a popup (as Awsome Files does).
@@ -148,7 +176,10 @@ class AwsomeChanges extends View {
     this.amendLoading = false;
     this.amendHead = null;
     this.typing = false;
-    this.makeInput("");
+    // What was typed survives a reload: writing mod.json reloads this mod (§4.11, Boundary).
+    this.replaced = null;
+    this.makeInput(localStorage.getItem("draft") ?? "");
+    this.message = this.input.value();
   }
 
   // Enter makes a new line; Ctrl+Enter (macOS Cmd+Enter) commits. The placeholder names the
@@ -162,6 +193,9 @@ class AwsomeChanges extends View {
     this.input.on("change", (_e, cx) => {
       this.message = this.input.value();
       this.messageRevision++;
+      // A message put in by Undo or Generate can come back with Ctrl+Z until the next edit.
+      if (!this.putting) this.replaced = null;
+      this.saveDraft();
       cx.notify();
     });
     this.input.on("focus", (_e, cx) => {
@@ -241,6 +275,7 @@ class AwsomeChanges extends View {
     this.windowActive = active;
     if (!active) return;
     const now = Date.now();
+    this.autoFetchIfDue(cx);
     if (!refocused && !this.changed && now < this.pollAt) return;
     this.changed = false;
     this.pollAt = now + this.pollEvery;
@@ -324,6 +359,9 @@ Object.assign(
   diffMethods,
   paneHeaderMethods,
   discardMethods,
+  remoteOpsMethods,
+  gitMenuMethods,
+  gitPickerMethods,
 );
 
 export default AwsomeChanges;

@@ -52,7 +52,7 @@ export function syncTooltip({ behind, ahead, upstream }) {
   }
   if (behind > 0) return `Pull ${behind} ${commits(behind)} from ${upstream}`;
   if (ahead > 0) return `Push ${ahead} ${commits(ahead)} to ${upstream}`;
-  return "Synchronize Changes";
+  return "Synchronize changes";
 }
 
 // What the main commit button does, first rule that holds.

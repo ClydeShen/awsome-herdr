@@ -413,8 +413,8 @@ export const gitMethods = {
   },
 
   // Both use the index as it is, never `-a`. A failure keeps the draft, and a
-  // success keeps anything typed while it ran.
-  commit(cx) {
+  // success keeps anything typed while it ran. `after`: "push" or "sync" runs next (§4.11 section 4).
+  commit(cx, after = null) {
     if (!this.canCommit()) return;
     const { root, on, context } = this;
     const draft = this.message;
@@ -443,6 +443,8 @@ export const gitMethods = {
           }
           this.commitMode = "commit";
           this.amendHead = null;
+          this.saveDraft();
+          if (after) this.afterGit(() => (after === "push" ? this.pushNow(cx) : this.askSync(cx)), cx);
         }
       } catch (error) {
         if (this.isCurrent(context)) this.note = `${amend ? "Amend" : "Commit"} failed: ${error.message}`;

@@ -37,6 +37,11 @@ export const sidebarHeaderMethods = {
     });
   },
 
+  // VS Code's More actions (§4.11 section 2), the last tool in both views.
+  moreButton() {
+    return PaneButton({ id: "more-actions", icon: "dots-three", label: "More actions", onClick: (cx) => this.openMoreMenu(cx) });
+  },
+
   refreshButton() {
     return PaneButton({
       id: "refresh",
@@ -59,6 +64,7 @@ export const sidebarHeaderMethods = {
         onClick: (cx) => this.setView(tree ? "flat" : "tree", cx),
       }),
       this.refreshButton(),
+      this.moreButton(),
     ];
   },
 
@@ -85,6 +91,7 @@ export const sidebarHeaderMethods = {
           ]
         : []),
       this.refreshButton(),
+      this.moreButton(),
     ];
   },
 
