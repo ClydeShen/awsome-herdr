@@ -25,7 +25,7 @@
 | `scripts/ui-check.py`（`ui`） | 项目的数据和界面规则：设计令牌、图标含义、规格和代码对得上、共享副本、一个键一个写者、Git 只由 changes 写；md / py / sh 的 LF | JS、JSON 的 LF 和格式（oxfmt）；单文件的语法规则（逐步迁进 oxlint 的项目规则） |
 | Node 测试（`test`） | 纯函数的行为（规格的可执行版本） | |
 | `herdr-app check`（`mods`，只查有改动的 mod） | 在 Herdr 里真正加载一次，看运行时错误 | 静态规则 |
-| commitlint（`commitmsg`，提交信息钩子） | 提交说明的格式 | |
+| commitlint（`commitmsg`，提交信息钩子） | 提交说明的格式（Conventional Commits） | `footer-leading-blank` 关掉：正文里以 `词:` 开头的行会被误认成脚注 |
 
 加一条新规则：先按上表定归哪个工具；在 `scripts/check-checks.py` 加一个故意造错的用例；从本文件删掉它的文字。
 
