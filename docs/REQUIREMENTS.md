@@ -864,7 +864,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 **预览位的头部和外框**（2026-11-26，用户确认预览；原则："预览文件的 UI / UX 尽可能贴近 Herdr 原生 pane 的表达方式和视觉语言"）
 
 - **来源**：Herdr 自带 `pane` mod（`~/.config/herdr-app/mods/pane/main.js`）：头部行高 30、左右 10、间距 8、字号 12；按钮是 14px 图标、`p(3)`、圆角 4，平时 `dim`，悬停变 `foreground` 加 `hover` 底；按钮**只在鼠标移到头部时显示**。外框取布局里 `main` 的 pane 外框：`background` 底、1px `border`、圆角 10、聚焦时 1px `accent` 边框（布局的 `focus` 对 mod 块不生效，改由 viewer 自己画，见 §4.4b）。
-- **头部**：文件图标、文件名（中等粗细）、文件夹（`dim`）；右边两组图标按钮，组间一条 1px × 12px 的 `border` 线（同文件树标题栏）。
+- **头部**：文件图标、文件名（中等粗细）；不显示所在目录（§4.4c）；右边两组图标按钮，组间一条 1px × 12px 的 `border` 线（同文件树标题栏）。
   - **文件视图组**（只有 Markdown 文件，**始终显示**，是状态）：`eye` = `Rendered view`、`code` = `Source`，当前的用 `selected` 底。它是文件的显示方式，和预览列无关，所以与下一组分开；在普通 tab 里的 viewer 也是这一组。
   - **预览列操作组**（只在预览列，**鼠标在头部时显示**）：`tabs` = `Open in tab`、放大（§4.4b）、`x` = `Close preview`；按钮间距 2。
 - 图标全部取 Awsome Icons 里的 Phosphor 图标。文字按钮 `Expand all`、`Keep tab` 不是预览列的操作；打开到编辑器见 §4.4c。
@@ -912,10 +912,10 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 **来源**：Herdr 的 `pane` 头部（关闭在最右）；按钮外观沿用本头部的 `paneHeader` 令牌。
 
 - **按钮**：只有图标 `arrow-square-out`（"离开 Herdr，进系统里的应用"，和 `Open in default app` 同一个意思），14px、内距 3、圆角 4，平时 `dim`，悬停 `foreground` + `hover` 底，菜单打开时 `foreground` + `selected` 底。tooltip 和无障碍名称：`Open in editor`。
-- **位置**：文件名右边（有只读标记时在它右边），和左右间距沿用头部的 8；文件夹文字排在按钮后面。**始终显示**（和现在一样），不随悬停出现。
+- **位置**：文件名右边（有只读标记时在它右边），和左右间距沿用头部的 8。按钮后面不显示所在目录（用户 2026-11-29："旁边不需要显示目录"），只在需要时用 `dim` 写 `Deleted`、`Preview`。**始终显示**（和现在一样），不随悬停出现。
 - **菜单**：内容、宽度 200、方向键 / Enter / Esc 都不变；改为左边缘对齐按钮（`top_left`）。
 - **关闭**：预览列头部最右边永远是 `Close preview`（悬停时显示，和现在一样）。
-- **窄列**：按钮和右侧操作组不收缩；先收缩文件夹文字，再把文件名截成 `…`。关闭按钮在最小宽度 280 下也完整可见。
+- **窄列**：按钮和右侧操作组不收缩；先收缩状态文字，再把文件名截成 `…`。关闭按钮在最小宽度 280 下也完整可见。
 - **没找到编辑器、远程机器上的文件**：不显示按钮（和现在一样）。
 - **独立 tab**（标题画在 pane 头部时）：浮在文件右上角的操作组位置和顺序不变，里面的 `Open in ▾` 换成同一个图标按钮，菜单仍右对齐。pane 头部归 `awsome-changes`，它的关闭按钮本来就在最右。
 
@@ -1476,7 +1476,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 - 存在 `shared("awsome-changes.comments")`（列表），重启后草稿还在。发出去以后从列表里删掉。
 
 **2 发给 agent 的文字**（纯 Markdown，所有 agent 都能读）
-```
+````
 Please address these review comments:
 
 ### src/app.ts:12-18
@@ -1484,7 +1484,7 @@ Please address these review comments:
 <code 快照>
 ```
 Comment: <body>
-```
+````
 - 行号写 `path:12-18`（单行 `path:40`）；删掉的行写 `path:12-18 (removed lines)`。不用 `@file#L` 这类只有某个 agent 认识的写法。
 - 开头一句说明：`Code and line numbers are snapshots from when each comment was saved; verify them against the current files.`；总结（弹层里写的）放在第一句后面。
 - 代码围栏的反引号比代码里最长的一串多一个；载荷里的 `ESC[201~` 先剔除；超过约 8 KB 时在弹层里提示 `Long reviews may paste slowly in some agents.`（不分段）。

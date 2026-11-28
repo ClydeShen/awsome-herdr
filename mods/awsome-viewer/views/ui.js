@@ -51,7 +51,8 @@ export function IconButton({ id, icon, label, onClick, disabled = false, spinnin
 
 // Herdr's own pane-header button (mods/pane): a 14px icon in p3, radius 4, dim until the pointer
 // is on it. `active` marks the chosen one of a pair, with the selected fill the file tree's
-// tool buttons use. The icon is a Phosphor one from Awsome Icons, by name.
+// tool buttons use. The icon is a Phosphor one from Awsome Icons, by name. Without onClick it is
+// a menu's trigger, and the click goes to the menu.
 export function PaneButton({ id, icon, label, onClick, active = false }) {
   const t = theme();
   return div()
@@ -65,10 +66,12 @@ export function PaneButton({ id, icon, label, onClick, active = false }) {
     .hover((s) => s.bg(t.hover).text_color(t.foreground))
     .accessibility_label(label)
     .tooltip(label)
-    .on_click((_e, cx) => {
-      cx.stop_propagation();
-      onClick(cx);
-    })
+    .when(Boolean(onClick), (el) =>
+      el.on_click((_e, cx) => {
+        cx.stop_propagation();
+        onClick(cx);
+      }),
+    )
     .child(svg(`mods/awsome-icons/ui/${icon}.svg`).size(14));
 }
 
@@ -97,27 +100,6 @@ export function TextButton({ id, icon, label, onClick, disabled = false, active 
     )
     .when(Boolean(icon), (el) => el.child(Icon(icon, 12)))
     .child(label);
-}
-
-// The same, as the trigger of a menu.
-export function MenuButton({ id, label }) {
-  const t = theme();
-  return h_flex()
-    .id(id)
-    .h(26)
-    .flex_none()
-    .px(8)
-    .gap(5)
-    .items_center()
-    .rounded(6)
-    .border_1()
-    .border_color(t.border)
-    .text_size(TEXT.small)
-    .cursor_pointer()
-    .accessibility_label(label)
-    .hover((s) => s.bg(t.hover))
-    .child(label)
-    .child(Icon("chevron-down", 11).text_color(t.dim));
 }
 
 export function Message(text, error = false) {

@@ -293,7 +293,8 @@ export const viewerMethods = {
       .text_color(t.foreground)
       .text_size(TEXT.body);
     if (this.slot) this.slotFrame(root, t);
-    if (!inHeader && head)
+    if (!inHeader && head) {
+      const openIn = this.openInButton("top_left");
       root.child(
         h_flex()
           .id("viewer-bar")
@@ -310,13 +311,15 @@ export const viewerMethods = {
           .border_color(t.border)
           .text_size(TEXT.small)
           .child(FileIcon({ icons: this.fileIcons, path: this.file.path, color: t.dim, t }))
-          .child(div().flex_none().truncate().max_w(260).font_medium().child(head.title))
+          .child(div().min_w(0).truncate().max_w(260).font_medium().child(head.title))
           .when(Boolean(this.readOnlyReason()), (el) =>
             el.child(div().id("viewer-read-only").flex_none().tooltip(this.readOnlyReason()).child(Icon("pencil-simple-slash").text_color(t.dim))),
           )
-          .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(head.detail))
-          .child(this.viewerActions()),
+          .when(Boolean(openIn), (el) => el.child(openIn))
+          .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(this.headState().join(" · ")))
+          .child(this.viewerActions({ floating: false })),
       );
+    }
     // The operation bar shows over the editor only; the image, problem, preview and changed-lines
     // views have no editor for it to work on.
     const editorShown = !(this.file && isImage(this.file.path)) && !this.problem && this.text !== undefined && !this.showsPreview() && !this.gutterOn;
@@ -340,7 +343,7 @@ export const viewerMethods = {
           .p(3)
           .rounded(7)
           .bg(`${t.background.slice(0, 7)}E6`)
-          .child(this.viewerActions()),
+          .child(this.viewerActions({ floating: true })),
       );
     return root;
   },

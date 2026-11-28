@@ -301,7 +301,7 @@
           "behavior": "Icon buttons on the right of the editor tab row; Markdown's Open Preview is its own icon, separate from the editor's split and close actions."
         }
       ],
-      "ours": "The Markdown view (rendered or source) is its own pair of icon buttons, always shown; the preview column's Open in tab and close are a second group, shown while the pointer is on the header, as Herdr's pane header does.",
+      "ours": "The Markdown view (rendered or source) is its own pair of icon buttons, always shown; the preview column's Open in tab and close are a second group, shown while the pointer is on the header, as Herdr's pane header does. Open in editor is an icon button beside the file name, always shown, so Close is the last button in the header's top right (user 2026-11-29); where the actions float over a file whose title is in the pane header, it is the last of them.",
       "code": {
         "awsome-viewer": ["PaneButton("]
       },

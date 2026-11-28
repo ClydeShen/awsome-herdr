@@ -5,9 +5,14 @@ import { baseName, hunkKey, isMarkdown } from "../files/model.js";
 import { editorId, foundEditors } from "../actions/outside.js";
 import { fileIcon, isLight } from "../files/file-icons.js";
 import { hideSlot, zoomIn, zoomOut, zoomState, zoomStillFits } from "../actions/zoom.js";
-import { MenuButton, PaneButton, TextButton } from "./ui.js";
+import { PaneButton, TextButton } from "./ui.js";
 
 export const viewerChromeMethods = {
+  // What the header says about the file besides its name.
+  headState() {
+    return [this.deleted ? "Deleted" : null, this.viewerEntry()?.preview ? "Preview" : null].filter(Boolean);
+  },
+
   // What the pane's header row says, the same row a diff uses: file, folder, and whether
   // this is the shared tab. `*` marks unsaved edits (Notepad's mark: the sidebar's `●` already
   // means an agent wants you).
@@ -19,7 +24,7 @@ export const viewerChromeMethods = {
     const picture = fileIcon(this.fileIcons, file.path, { light: isLight(theme().background) });
     return {
       title: `${this.dirty() ? "*" : ""}${name}`,
-      detail: [folder, this.deleted ? "Deleted" : null, this.viewerEntry()?.preview ? "Preview" : null].filter(Boolean).join(" · "),
+      detail: [folder, ...this.headState()].filter(Boolean).join(" · "),
       // color: a full-colour picture, which Awsome Changes' pane header draws untinted.
       ...(picture ? { icon: picture, color: true } : { icon: "mods/awsome-viewer/icons/file.svg" }),
     };
@@ -49,10 +54,38 @@ export const viewerChromeMethods = {
     return find(layout()) === "awsome-changes";
   },
 
-  viewerActions() {
+  // The menu of editors found on this computer, or null: none found, or the file is on another
+  // machine. anchor: which edge of the button the menu lines up with.
+  openInButton(anchor) {
+    const file = this.file;
+    const editors = !file || file.on ? [] : foundEditors();
+    if (!editors.length) return null;
+    return div()
+      .flex_none()
+      .child(
+        this.chooser({
+          id: "viewer-open-in",
+          accessibilityLabel: "Open in editor",
+          width: 200,
+          anchor,
+          trigger: PaneButton({ id: "viewer-open-in-trigger", icon: "arrow-square-out", label: "Open in editor", active: this.openMenu === "viewer-open-in" }),
+          choices: editors.map((e) => ({ id: editorId(e), label: e.name })),
+          onChoose: (id) => {
+            this.openInEditor(
+              editors.find((e) => editorId(e) === id),
+              file.path,
+            );
+          },
+        }),
+      );
+  },
+
+  // floating: the actions stand alone over the file, so the editor menu goes with them; in a
+  // header row it sits beside the file name instead, and Close stays the last button.
+  viewerActions({ floating }) {
     const file = this.file;
     const preview = this.viewerEntry()?.preview;
-    const editors = file?.on ? [] : foundEditors();
+    const openIn = floating ? this.openInButton("top_right") : null;
     const markdown = Boolean(file && isMarkdown(file.path));
     const previewing = this.showsPreview();
     const showView = (view) => (cx) => {
@@ -64,6 +97,7 @@ export const viewerChromeMethods = {
     const allOpen = openable.length > 0 && openable.every((key) => this.openHunks.has(key));
     return h_flex()
       .id("viewer-actions")
+      .flex_none()
       .gap(6)
       .items_center()
       .when(markdown, (el) =>
@@ -115,23 +149,7 @@ export const viewerChromeMethods = {
           }),
         ),
       )
-      .when(editors.length > 0, (el) =>
-        el.child(
-          this.chooser({
-            id: "viewer-open-in",
-            accessibilityLabel: "Open in an editor",
-            width: 200,
-            trigger: MenuButton({ id: "viewer-open-in-trigger", label: "Open in" }),
-            choices: editors.map((e) => ({ id: editorId(e), label: e.name })),
-            onChoose: (id) => {
-              this.openInEditor(
-                editors.find((e) => editorId(e) === id),
-                file.path,
-              );
-            },
-          }),
-        ),
-      );
+      .when(Boolean(openIn), (el) => el.child(openIn));
   },
 
   // Whether this viewer has the keyboard: its editor, its line bar, or the column itself.
