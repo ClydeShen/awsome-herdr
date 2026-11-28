@@ -55,6 +55,17 @@ for m in "$@"; do
 
   repo_files "mods/$m" > "$tmp/repo"
   while IFS= read -r f; do
+    # Settings files hold the user's choices (awsome-config writes them in the live copy): merge, never overwrite.
+    case "$f" in
+      mod.json | config.json)
+        if [ -f "$live/$f" ]; then
+          if ! cmp -s "mods/$m/$f" "$live/$f"; then
+            python -B scripts/merge-settings.py "mods/$m/$f" "$live/$f" || die "cannot merge $f"
+            echo "merged (your values kept): mods/$m/$f"
+          fi
+          continue
+        fi ;;
+    esac
     if ! cmp -s "mods/$m/$f" "$live/$f"; then
       mkdir -p "$(dirname "$live/$f")" && cp "mods/$m/$f" "$live/$f" || die "copy of $f failed"
       echo "copied: mods/$m/$f"
@@ -88,7 +99,13 @@ fi
 # Pass 4: the live copy is exactly the repo's, and has no probe.
 for m in "$@"; do
   live="$home/mods/$m"
-  diff -rq -x .cache -x gpui-kit.d.ts -x jsconfig.json "mods/$m" "$live" > "$tmp/diff"
+  diff -rq -x .cache -x gpui-kit.d.ts -x jsconfig.json -x mod.json -x config.json "mods/$m" "$live" > "$tmp/diff"
+  # The settings files may differ (the user's values); every key the repo has must be there.
+  for f in mod.json config.json; do
+    [ -f "mods/$m/$f" ] || continue
+    [ -f "$live/$f" ] || die "live $live lacks $f"
+    python -B scripts/merge-settings.py --check "mods/$m/$f" "$live/$f" || die "live $live/$f lacks settings the repo has"
+  done
   # An empty folder carries no code (git does not track one), so diff's "Only in ...: <folder>" for it is not a difference.
   : > "$tmp/real"
   while IFS= read -r line; do
