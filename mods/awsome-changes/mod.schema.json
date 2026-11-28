@@ -17,13 +17,7 @@
       "description": "The mod's name, as Herdr shows it."
     },
     "place": {
-      "enum": [
-        "left",
-        "right",
-        "top",
-        "bottom",
-        "none"
-      ],
+      "enum": ["left", "right", "top", "bottom", "none"],
       "description": "Where Herdr first docks the mod. \"none\": only where a layout or another mod puts it."
     },
     "size": {
@@ -40,11 +34,7 @@
       "description": "How mod.open shows it.",
       "properties": {
         "kind": {
-          "enum": [
-            "dialog",
-            "popup",
-            "window"
-          ]
+          "enum": ["dialog", "popup", "window"]
         },
         "width": {
           "type": "number",
@@ -55,9 +45,7 @@
           "minimum": 0
         },
         "frame": {
-          "enum": [
-            "none"
-          ],
+          "enum": ["none"],
           "description": "\"none\": no frame around it."
         }
       }
@@ -73,10 +61,7 @@
           "properties": {
             "status": {
               "title": "Git refresh",
-              "type": [
-                "string",
-                "integer"
-              ],
+              "type": ["string", "integer"],
               "format": "duration",
               "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
               "default": "10s"
@@ -126,10 +111,7 @@
             "view": {
               "title": "File list",
               "type": "string",
-              "enum": [
-                "tree",
-                "flat"
-              ],
+              "enum": ["tree", "flat"],
               "x-labels": {
                 "tree": "Tree",
                 "flat": "Flat"
@@ -139,10 +121,7 @@
             "diff": {
               "title": "Diff layout",
               "type": "string",
-              "enum": [
-                "inline",
-                "split"
-              ],
+              "enum": ["inline", "split"],
               "x-labels": {
                 "inline": "Inline",
                 "split": "Side by side"
@@ -152,10 +131,7 @@
             "history": {
               "title": "History view",
               "type": "string",
-              "enum": [
-                "list",
-                "graph"
-              ],
+              "enum": ["list", "graph"],
               "x-labels": {
                 "list": "List",
                 "graph": "Graph"

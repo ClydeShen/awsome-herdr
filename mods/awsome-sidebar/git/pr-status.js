@@ -7,8 +7,7 @@ export const PR_POLL_MS = 60000;
 const GIT_TIMEOUT_MS = 10000;
 const GH_TIMEOUT_MS = 20000;
 export const prPlaceKey = (machine, folder) => JSON.stringify([machine ?? null, folder]);
-const PR_FIELDS =
-  "id,number,title,url,state,isDraft,headRefName,headRepository,updatedAt,statusCheckRollup,reviewDecision,mergeStateStatus";
+const PR_FIELDS = "id,number,title,url,state,isDraft,headRefName,headRepository,updatedAt,statusCheckRollup,reviewDecision,mergeStateStatus";
 
 /** Terminal PR states win over draft/CI flags left over from when it was open. */
 export function prAppearance(pr, colors) {
@@ -16,25 +15,20 @@ export function prAppearance(pr, colors) {
   if (pr.state === "CLOSED") return { icon: "closed", color: colors.ansi1, label: "Closed" };
   if (pr.isDraft) return { icon: "draft", color: colors.dim, label: "Draft" };
   const failed = (pr.statusCheckRollup ?? []).some((check) =>
-    ["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"].includes(
-      String(check.conclusion || check.state || check.status).toUpperCase(),
-    ),
+    ["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"].includes(String(check.conclusion || check.state || check.status).toUpperCase()),
   );
   const open = (color, label, ready = false) => ({ icon: "pull-request", color, label, ready });
   if (pr.mergeStateStatus === "DIRTY") return open(colors.ansi1, "Conflicts");
   if (failed) return open(colors.ansi1, "Checks failed");
   if (pr.reviewDecision === "CHANGES_REQUESTED") return open(colors.ansi3, "Changes requested");
   // CLEAN is GitHub's own "mergeable now": an empty decision means no review is required.
-  if (pr.mergeStateStatus === "CLEAN" && (pr.reviewDecision === "APPROVED" || !pr.reviewDecision))
-    return open(colors.ansi2, "Ready to merge", true);
+  if (pr.mergeStateStatus === "CLEAN" && (pr.reviewDecision === "APPROVED" || !pr.reviewDecision)) return open(colors.ansi2, "Ready to merge", true);
   return open(colors.ansi2, "Open");
 }
 
 /** Only github.com remotes are supported. Never pass an arbitrary remote URL to gh. */
 export function githubRepository(url) {
-  return /^(?:https?:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(
-    url.trim(),
-  )?.[1];
+  return /^(?:https?:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url.trim())?.[1];
 }
 
 /**
@@ -51,15 +45,10 @@ export class PRStatusObserver {
   }
 
   refresh(places, cx) {
-    this.places = new Map(
-      places
-        .filter((place) => place.folder)
-        .map((place) => [prPlaceKey(place.machine, place.folder), place]),
-    );
+    this.places = new Map(places.filter((place) => place.folder).map((place) => [prPlaceKey(place.machine, place.folder), place]));
     for (const key of this.entries.keys()) if (!this.places.has(key)) this.entries.delete(key);
     for (const key of this.checked.keys()) if (!this.places.has(key)) this.checked.delete(key);
-    for (const [key, value] of this.cache)
-      if (Date.now() - value.at >= PR_POLL_MS) this.cache.delete(key);
+    for (const [key, value] of this.cache) if (Date.now() - value.at >= PR_POLL_MS) this.cache.delete(key);
     if (this.busy) return;
 
     const due = [...this.places].filter(([key, place]) => {
@@ -107,8 +96,7 @@ export class PRStatusObserver {
   }
 
   async lookup(place) {
-    const git = (args) =>
-      exec("git", ["--no-optional-locks", ...args], { cwd: place.folder, on: place.machine, timeout: GIT_TIMEOUT_MS });
+    const git = (args) => exec("git", ["--no-optional-locks", ...args], { cwd: place.folder, on: place.machine, timeout: GIT_TIMEOUT_MS });
     const head = await git(["symbolic-ref", "--quiet", "--short", "HEAD"]);
     if (head.code !== 0) {
       if (head.code === 1 || /not a git repository/i.test(head.stderr ?? "")) return [];
@@ -118,19 +106,10 @@ export class PRStatusObserver {
     // Explicit worktree bindings survive local branch renames and take
     // precedence over guessing a PR from matching head branch names.
     const association = await git(["config", "--get", `branch.${branch}.herdr-pr`]);
-    if (association.code !== 0 && association.code !== 1)
-      throw new Error("Cannot read PR association");
+    if (association.code !== 0 && association.code !== 1) throw new Error("Cannot read PR association");
     const binding = /^([\w.-]+\/[\w.-]+)#([1-9][0-9]*)$/.exec(association.stdout?.trim() ?? "");
     if (binding) {
-      const pr = await this.query([
-        "pr",
-        "view",
-        binding[2],
-        "--repo",
-        binding[1],
-        "--json",
-        PR_FIELDS,
-      ]);
+      const pr = await this.query(["pr", "view", binding[2], "--repo", binding[1], "--json", PR_FIELDS]);
       return [{ ...pr, repository: binding[1] }];
     }
 
@@ -147,34 +126,18 @@ export class PRStatusObserver {
     const candidates = [];
     const knownHeads = new Set([...repositories].map((repo) => repo.toLowerCase()));
     for (const repository of repositories) {
-      const found = await this.query([
-        "pr",
-        "list",
-        "--repo",
-        repository,
-        "--head",
-        branch,
-        "--state",
-        "all",
-        "--limit",
-        "100",
-        "--json",
-        PR_FIELDS,
-      ]);
+      const found = await this.query(["pr", "list", "--repo", repository, "--head", branch, "--state", "all", "--limit", "100", "--json", PR_FIELDS]);
       for (const pr of found) {
         // Branch names are not unique across forks. Only show PRs whose head
         // repository is one of this checkout's remotes, not somebody else's fork.
-        if (
-          pr.headRefName === branch &&
-          knownHeads.has(pr.headRepository?.nameWithOwner?.toLowerCase())
-        ) {
+        if (pr.headRefName === branch && knownHeads.has(pr.headRepository?.nameWithOwner?.toLowerCase())) {
           candidates.push({ ...pr, repository });
         }
       }
     }
-    const matches = [
-      ...new Map(candidates.map((pr) => [pr.id ?? `${pr.repository}#${pr.number}`, pr])).values(),
-    ].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+    const matches = [...new Map(candidates.map((pr) => [pr.id ?? `${pr.repository}#${pr.number}`, pr])).values()].sort((a, b) =>
+      (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
+    );
     // A reused branch should show its current PR, not a historical merged one.
     const open = matches.filter((pr) => pr.state === "OPEN");
     return open.length ? open : matches.slice(0, 1);
@@ -187,8 +150,7 @@ export class PRStatusObserver {
     // Stamp when the call started, like the poll does, so the next poll never lands on this entry.
     const at = Date.now();
     const result = await exec("gh", args, { timeout: GH_TIMEOUT_MS });
-    if (result.code !== 0)
-      throw new Error((result.stderr || "GitHub unavailable; check gh auth login").trim());
+    if (result.code !== 0) throw new Error((result.stderr || "GitHub unavailable; check gh auth login").trim());
     const data = JSON.parse(result.stdout);
     this.cache.set(key, { at, data });
     return data;

@@ -57,16 +57,10 @@ export const rowMethods = {
       return [group];
     };
     const remote = [
-      ...new Set([
-        ...rows.map((r) => r.w.machine).filter(Boolean),
-        ...this.machines.map((m) => m.name),
-        ...Object.keys(this.reconnecting),
-      ]),
+      ...new Set([...rows.map((r) => r.w.machine).filter(Boolean), ...this.machines.map((m) => m.name), ...Object.keys(this.reconnecting)]),
     ].sort();
     if (!remote.length) {
-      return this.machineLoading(null, snap.sp) && !rows.length
-        ? [this.loadingRow(null, t, collapsed)]
-        : this.layoutRows(rows, draw, t, collapsed);
+      return this.machineLoading(null, snap.sp) && !rows.length ? [this.loadingRow(null, t, collapsed)] : this.layoutRows(rows, draw, t, collapsed);
     }
     return [null, ...remote].flatMap((m) => {
       const head = this.machineHeader(m, t, collapsed);
@@ -75,9 +69,7 @@ export const rowMethods = {
       if (this.folded.has(m)) return items;
       const mine = rows.filter((r) => (r.w.machine ?? null) === m);
       if (mine.length) return [...items, ...this.layoutRows(mine, draw, t, collapsed)];
-      const placeholder = this.machineLoading(m, snap.sp)
-        ? this.loadingRow(m, t, collapsed)
-        : this.newSpaceRow(m, t, collapsed);
+      const placeholder = this.machineLoading(m, snap.sp) ? this.loadingRow(m, t, collapsed) : this.newSpaceRow(m, t, collapsed);
       return [...items, placeholder];
     });
   },
@@ -106,7 +98,17 @@ export const rowMethods = {
       .child(this.rowTitle(w, g, tree, t, facts))
       .when(hasPRLine, (el) => el.child(this.prLine(w, t, Boolean(tree), facts)));
     // The current space: Primer's current-item indicator (TreeView/NavList aria-current), 4×24px, accent.
-    if (lit) row.child(div().absolute().left(0).top(Math.max(0, (height - 24) / 2)).w(4).h(Math.min(24, height)).rounded(6).bg(t.accent));
+    if (lit)
+      row.child(
+        div()
+          .absolute()
+          .left(0)
+          .top(Math.max(0, (height - 24) / 2))
+          .w(4)
+          .h(Math.min(24, height))
+          .rounded(6)
+          .bg(t.accent),
+      );
     const line = this.lineOn(w, t);
     if (line) row.child(line);
     // A space in a group is the group's color; its own comes back when it leaves.
@@ -115,7 +117,9 @@ export const rowMethods = {
     const dragged = hue ? div().rounded(8).bg(tintOf(hue, t)).child(this.withDragging(row, w)) : this.withDragging(row, w);
     // Nested under the lists view, a worktree hangs from its main space's line.
     if (!(tree && this.under)) return dragged;
-    return h_flex().child(Rail(tree.startsWith("└") ? "└" : "├", 14)).child(dragged.flex_1().min_w(0));
+    return h_flex()
+      .child(Rail(tree.startsWith("└") ? "└" : "├", 14))
+      .child(dragged.flex_1().min_w(0));
   },
 
   // Press to select or start a drag (groups.js). A press that comes up in place is a click.
@@ -147,7 +151,14 @@ export const rowMethods = {
       .when(!tree, (el) => el.child(this.avatar(w, t)))
       .child(
         // The full name only when it's cut off (7.8px a character of JetBrains Mono 13; L20).
-        div().flex_none().max_w(150).truncate().when(w.name.length * 7.8 > 150, (el) => el.tooltip(w.name)).font_family("JetBrains Mono").text_color(t.foreground).child(w.name),
+        div()
+          .flex_none()
+          .max_w(150)
+          .truncate()
+          .when(w.name.length * 7.8 > 150, (el) => el.tooltip(w.name))
+          .font_family("JetBrains Mono")
+          .text_color(t.foreground)
+          .child(w.name),
       )
       .when(w.status === "blocked", (el) => el.child(div().id(`needs-${w.id}`).size(8).flex_none().rounded_full().bg(t.blocked).tooltip("An agent needs you")))
       .child(this.branchName(g, w.name, t))

@@ -39,15 +39,13 @@ export const viewerChromeMethods = {
     const target = this.headTarget();
     if (!target) return;
     const heads = shared("pane-heads") ?? {};
-    if (JSON.stringify(heads[target.pane]) !== JSON.stringify(target.head))
-      setShared("pane-heads", { ...heads, [target.pane]: target.head });
+    if (JSON.stringify(heads[target.pane]) !== JSON.stringify(target.head)) setShared("pane-heads", { ...heads, [target.pane]: target.head });
   },
 
   // Awsome Changes' pane header shows a published title. With any other header, the file
   // draws its own row, so there's always exactly one.
   headerShowsTitle() {
-    const find = (node) =>
-      node?.content?.pane?.header?.content?.mod ?? (node?.children ?? []).map(find).find(Boolean);
+    const find = (node) => node?.content?.pane?.header?.content?.mod ?? (node?.children ?? []).map(find).find(Boolean);
     return find(layout()) === "awsome-changes";
   },
 
@@ -126,7 +124,10 @@ export const viewerChromeMethods = {
             trigger: MenuButton({ id: "viewer-open-in-trigger", label: "Open in" }),
             choices: editors.map((e) => ({ id: editorId(e), label: e.name })),
             onChoose: (id) => {
-              this.openInEditor(editors.find((e) => editorId(e) === id), file.path);
+              this.openInEditor(
+                editors.find((e) => editorId(e) === id),
+                file.path,
+              );
             },
           }),
         ),
@@ -142,7 +143,14 @@ export const viewerChromeMethods = {
   // and ends a zoom that no longer fits; nothing else tells it when focus leaves the column.
   followSlotFrame(cx) {
     if (this.zoomEnds()) this.later(cx, () => zoomStillFits(this.slotShown()), "zoomPending");
-    if (this.hasKeyboard() !== this.hadKeyboard) this.later(cx, () => { this.hadKeyboard = this.hasKeyboard(); }, "keyboardPending");
+    if (this.hasKeyboard() !== this.hadKeyboard)
+      this.later(
+        cx,
+        () => {
+          this.hadKeyboard = this.hasKeyboard();
+        },
+        "keyboardPending",
+      );
   },
 
   // Whether the column's zoom no longer fits what it zoomed (zoomStillFits, actions/zoom.js).

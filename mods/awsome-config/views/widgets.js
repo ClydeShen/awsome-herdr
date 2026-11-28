@@ -16,14 +16,30 @@ export const widgetMethods = {
       .tooltip(tip)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .when(disabled, (el) => el.opacity(0.5))
-      .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => onClick(cx)))
+      .when(!disabled, (el) =>
+        el
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => onClick(cx)),
+      )
       .child(svg(UI(icon)).size(S.icon).text_color(t.muted));
   },
 
   kbd(t, label) {
     // shadcn Kbd: h-5 min-w-5 px-1 rounded-sm bg-muted text-xs font-medium text-muted-foreground
-    return div().h(20).min_w(20).px(4).rounded(6).bg(t.raised).flex().items_center().justify_center()
-      .text_size(11).font_medium().text_color(t.muted).child(label);
+    return div()
+      .h(20)
+      .min_w(20)
+      .px(4)
+      .rounded(6)
+      .bg(t.raised)
+      .flex()
+      .items_center()
+      .justify_center()
+      .text_size(11)
+      .font_medium()
+      .text_color(t.muted)
+      .child(label);
   },
 
   // Pieces, as Herdr's Settings draws them -------------------------------
@@ -62,7 +78,13 @@ export const widgetMethods = {
       .flex()
       .when(on, (el) => el.justify_end())
       .on_click((_e, cx) => onClick(cx))
-      .child(div().w(16).h(16).rounded(8).bg(on ? t.accent_foreground : t.muted));
+      .child(
+        div()
+          .w(16)
+          .h(16)
+          .rounded(8)
+          .bg(on ? t.accent_foreground : t.muted),
+      );
   },
 
   // 28px tall like every other control, so rows line up (docs/REQUIREMENTS.md 3).

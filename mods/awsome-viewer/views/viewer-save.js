@@ -124,7 +124,17 @@ export const viewerSaveMethods = {
   // file changed since, saving finds it and asks before overwriting.
   restoreDraft(file, draft, disk) {
     const saved = splitText(draft.raw ?? "");
-    Object.assign(this, { raw: draft.raw, base: saved.text, baseEol: saved.eol, eol: draft.eol, bom: saved.bom, truncated: false, deleted: disk === null, text: draft.text, problem: null });
+    Object.assign(this, {
+      raw: draft.raw,
+      base: saved.text,
+      baseEol: saved.eol,
+      eol: draft.eol,
+      bom: saved.bom,
+      truncated: false,
+      deleted: disk === null,
+      text: draft.text,
+      problem: null,
+    });
     this.code = this.newCode(file, draft.text);
     this.draftText = draft.text;
     this.draftAt = Date.now();

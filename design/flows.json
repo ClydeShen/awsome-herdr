@@ -8,18 +8,12 @@
       "forward": {
         "mouse": "Up a folder button",
         "keys": "Ctrl+Alt+Backspace",
-        "code": [
-          "goUp()",
-          "\"up\""
-        ]
+        "code": ["goUp()", "\"up\""]
       },
       "back": {
         "mouse": "right-click the folder left, Open as root; or the house button",
         "keys": "Ctrl+Alt+Enter on the folder left (it stays selected), or Ctrl+Alt+Home",
-        "code": [
-          "enterFolder(",
-          "followPane()"
-        ]
+        "code": ["enterFolder(", "followPane()"]
       }
     },
     {
@@ -29,18 +23,12 @@
       "forward": {
         "mouse": "right-click a folder, Open as root",
         "keys": "Ctrl+Alt+Enter",
-        "code": [
-          "enterFolder(",
-          "\"into\""
-        ]
+        "code": ["enterFolder(", "\"into\""]
       },
       "back": {
         "mouse": "Up a folder button, or the house button",
         "keys": "Ctrl+Alt+Backspace, or Ctrl+Alt+Home",
-        "code": [
-          "goUp()",
-          "followPane()"
-        ]
+        "code": ["goUp()", "followPane()"]
       }
     },
     {
@@ -50,17 +38,12 @@
       "forward": {
         "mouse": "Up a folder / Open as root",
         "keys": "Ctrl+Alt+Backspace / Ctrl+Alt+Enter",
-        "code": [
-          "this.follow = false"
-        ]
+        "code": ["this.follow = false"]
       },
       "back": {
         "mouse": "the house button",
         "keys": "Ctrl+Alt+Home",
-        "code": [
-          "followPane()",
-          "\"follow\""
-        ]
+        "code": ["followPane()", "\"follow\""]
       }
     },
     {
@@ -70,17 +53,12 @@
       "forward": {
         "mouse": "click a file",
         "keys": "Enter on a file",
-        "code": [
-          "this.file = rel"
-        ]
+        "code": ["this.file = rel"]
       },
       "back": {
         "mouse": "Back to the tree button",
         "keys": "Esc or Left",
-        "code": [
-          "closePreview()",
-          "Back to the tree (Esc)"
-        ]
+        "code": ["closePreview()", "Back to the tree (Esc)"]
       }
     },
     {
@@ -90,17 +68,12 @@
       "forward": {
         "mouse": "type in Filter files",
         "keys": "/ then type",
-        "code": [
-          "this.input.focus()"
-        ]
+        "code": ["this.input.focus()"]
       },
       "back": {
         "mouse": "the clear button in the filter",
         "keys": "Esc",
-        "code": [
-          "clearSearch(cx)",
-          "ft-clear"
-        ]
+        "code": ["clearSearch(cx)", "ft-clear"]
       }
     },
     {
@@ -110,18 +83,12 @@
       "forward": {
         "mouse": "click a commit",
         "keys": "",
-        "code": [
-          "openCommit("
-        ]
+        "code": ["openCommit("]
       },
       "back": {
         "mouse": "click the same commit again, or the details' Close button",
         "keys": "Esc",
-        "code": [
-          "closeCommit(",
-          "escape",
-          "Close (Esc)"
-        ]
+        "code": ["closeCommit(", "escape", "Close (Esc)"]
       }
     },
     {
@@ -131,16 +98,12 @@
       "forward": {
         "mouse": "hover or click an item with ›",
         "keys": "Right or Enter",
-        "code": [
-          "submenu:"
-        ]
+        "code": ["submenu:"]
       },
       "back": {
         "mouse": "hover another item",
         "keys": "Left or Esc",
-        "code": [
-          "menuNav("
-        ]
+        "code": ["menuNav("]
       }
     },
     {
@@ -150,16 +113,12 @@
       "forward": {
         "mouse": "click the agent",
         "keys": "Alt+Up / Alt+Down (Herdr's agent.prev / agent.next)",
-        "code": [
-          "pane.focus"
-        ]
+        "code": ["pane.focus"]
       },
       "back": {
         "mouse": "click the space or tab you came from",
         "keys": "Alt+Up / Alt+Down again",
-        "code": [
-          "space.select"
-        ]
+        "code": ["space.select"]
       }
     },
     {
@@ -169,9 +128,7 @@
       "forward": {
         "mouse": "click the sub-agent",
         "keys": "",
-        "code": [
-          "terminal.peek"
-        ]
+        "code": ["terminal.peek"]
       },
       "back": {
         "mouse": "the peek's own close button (Herdr)",
@@ -186,16 +143,12 @@
       "forward": {
         "mouse": "right-click a space, or the tab bar's +",
         "keys": "Open the space menu (no key by default; set one in Mod settings)",
-        "code": [
-          "onDismiss"
-        ]
+        "code": ["onDismiss"]
       },
       "back": {
         "mouse": "click outside the menu",
         "keys": "Esc",
-        "code": [
-          "this.dismiss()"
-        ]
+        "code": ["this.dismiss()"]
       }
     },
     {
@@ -205,16 +158,12 @@
       "forward": {
         "mouse": "click the keycaps or Change",
         "keys": "",
-        "code": [
-          "startRecording("
-        ]
+        "code": ["startRecording("]
       },
       "back": {
         "mouse": "Cancel, or click anywhere else in the dialog",
         "keys": "Esc (Enter saves)",
-        "code": [
-          "stopRecording(cx)"
-        ]
+        "code": ["stopRecording(cx)"]
       }
     },
     {
@@ -224,9 +173,7 @@
       "forward": {
         "mouse": "right-click an agent row",
         "keys": "",
-        "code": [
-          "scope: \"agent\""
-        ]
+        "code": ["scope: \"agent\""]
       },
       "back": {
         "mouse": "click outside the menu",
@@ -241,9 +188,7 @@
       "forward": {
         "mouse": "menu: Rename pane",
         "keys": "",
-        "code": [
-          "pane.rename"
-        ]
+        "code": ["pane.rename"]
       },
       "back": {
         "mouse": "Herdr's rename: click away",
@@ -258,17 +203,12 @@
       "forward": {
         "mouse": "right-click a row",
         "keys": "Shift+F10 on the selected row",
-        "code": [
-          "openMenu(",
-          "\"menu\""
-        ]
+        "code": ["openMenu(", "\"menu\""]
       },
       "back": {
         "mouse": "click outside the menu",
         "keys": "Esc",
-        "code": [
-          "menuKey("
-        ]
+        "code": ["menuKey("]
       }
     },
     {
@@ -278,17 +218,12 @@
       "forward": {
         "mouse": "the menu's Appearance...",
         "keys": "the space menu command, then Appearance...",
-        "code": [
-          "openLooks("
-        ]
+        "code": ["openLooks("]
       },
       "back": {
         "mouse": "click outside",
         "keys": "Esc",
-        "code": [
-          "onDismiss",
-          "escape"
-        ]
+        "code": ["onDismiss", "escape"]
       }
     },
     {
@@ -298,17 +233,12 @@
       "forward": {
         "mouse": "Ctrl+click / Shift+click",
         "keys": "",
-        "code": [
-          "this.click(w, e)"
-        ]
+        "code": ["this.click(w, e)"]
       },
       "back": {
         "mouse": "click a space, or empty sidebar space",
         "keys": "Esc",
-        "code": [
-          "this.rowUp",
-          "escape"
-        ]
+        "code": ["this.rowUp", "escape"]
       }
     },
     {
@@ -318,17 +248,12 @@
       "forward": {
         "mouse": "click the group header",
         "keys": "",
-        "code": [
-          "folded: !g.folded"
-        ]
+        "code": ["folded: !g.folded"]
       },
       "back": {
         "mouse": "click the header again (or switch to one of its spaces)",
         "keys": "",
-        "code": [
-          "unfoldShown(",
-          "folded: !g.folded"
-        ]
+        "code": ["unfoldShown(", "folded: !g.folded"]
       }
     },
     {
@@ -338,18 +263,12 @@
       "forward": {
         "mouse": "drag it onto the group, or Group > a group",
         "keys": "the space menu command, then Group",
-        "code": [
-          "setMembers(",
-          "landing("
-        ]
+        "code": ["setMembers(", "landing("]
       },
       "back": {
         "mouse": "drag it out, Remove from group, or Ungroup",
         "keys": "the space menu command, then Group > Remove from group",
-        "code": [
-          "setMembers(",
-          "tidyGroups("
-        ]
+        "code": ["setMembers(", "tidyGroups("]
       }
     },
     {
@@ -359,16 +278,12 @@
       "forward": {
         "mouse": "the header's Rename",
         "keys": "",
-        "code": [
-          "startRename("
-        ]
+        "code": ["startRename("]
       },
       "back": {
         "mouse": "click away (saves)",
         "keys": "Enter saves, Esc cancels",
-        "code": [
-          "finishRename("
-        ]
+        "code": ["finishRename("]
       }
     },
     {
@@ -378,17 +293,12 @@
       "forward": {
         "mouse": "Ctrl+click / Shift+click",
         "keys": "Shift+Up/Down, Ctrl+Space",
-        "code": [
-          "extendSelection(",
-          "toggleSelect("
-        ]
+        "code": ["extendSelection(", "toggleSelect("]
       },
       "back": {
         "mouse": "click a file, empty list space, or the x in the selection bar",
         "keys": "Esc",
-        "code": [
-          "clearSelection("
-        ]
+        "code": ["clearSelection("]
       }
     },
     {
@@ -398,16 +308,12 @@
       "forward": {
         "mouse": "double-click the file, Open in tab in its menu, or Open in tab on the preview (the preview column showing it closes)",
         "keys": "Enter on the file",
-        "code": [
-          "openViewer(rel, true, cx)"
-        ]
+        "code": ["openViewer(rel, true, cx)"]
       },
       "back": {
         "mouse": "close the tab (x or middle-click on its tab), or single-click a file to preview it again",
         "keys": "Ctrl+W closes the tab",
-        "code": [
-          "previewSlot("
-        ]
+        "code": ["previewSlot("]
       }
     },
     {
@@ -417,17 +323,12 @@
       "forward": {
         "mouse": "single-click a file",
         "keys": "Space on the file",
-        "code": [
-          "layout.show",
-          "awsome-viewer.requests"
-        ]
+        "code": ["layout.show", "awsome-viewer.requests"]
       },
       "back": {
         "mouse": "the close button on the preview, or single-click another file to replace it",
         "keys": "Esc",
-        "code": [
-          "layout.hide"
-        ]
+        "code": ["layout.hide"]
       }
     },
     {
@@ -437,18 +338,12 @@
       "forward": {
         "mouse": "click the History (2) button",
         "keys": "2",
-        "code": [
-          "setTab(\"commit\"",
-          "event.key === \"1\" || event.key === \"2\""
-        ]
+        "code": ["setTab(\"commit\"", "event.key === \"1\" || event.key === \"2\""]
       },
       "back": {
         "mouse": "click the Changes (1) button",
         "keys": "1",
-        "code": [
-          "setTab(\"changes\"",
-          "event.key === \"1\" ? \"changes\" : \"commit\""
-        ]
+        "code": ["setTab(\"changes\"", "event.key === \"1\" ? \"changes\" : \"commit\""]
       }
     },
     {
@@ -458,16 +353,12 @@
       "forward": {
         "mouse": "the Show graph switch",
         "keys": "",
-        "code": [
-          "setHistoryView(graph ? \"list\" : \"graph\""
-        ]
+        "code": ["setHistoryView(graph ? \"list\" : \"graph\""]
       },
       "back": {
         "mouse": "the same switch (Show list)",
         "keys": "",
-        "code": [
-          "\"Show list\""
-        ]
+        "code": ["\"Show list\""]
       }
     },
     {
@@ -477,16 +368,12 @@
       "forward": {
         "mouse": "the Show all branches switch",
         "keys": "",
-        "code": [
-          "\"Show all branches\""
-        ]
+        "code": ["\"Show all branches\""]
       },
       "back": {
         "mouse": "the same switch (Show current branch)",
         "keys": "",
-        "code": [
-          "\"Show current branch\""
-        ]
+        "code": ["\"Show current branch\""]
       }
     },
     {
@@ -496,17 +383,12 @@
       "forward": {
         "mouse": "click the group's title row",
         "keys": "",
-        "code": [
-          "toggleGroup(\"h-commits\"",
-          "toggleGroup(\"h-detail\""
-        ]
+        "code": ["toggleGroup(\"h-commits\"", "toggleGroup(\"h-detail\""]
       },
       "back": {
         "mouse": "click the title row again; picking another commit also opens a folded Details group",
         "keys": "",
-        "code": [
-          "toggleGroup("
-        ]
+        "code": ["toggleGroup("]
       }
     },
     {
@@ -516,18 +398,12 @@
       "forward": {
         "mouse": "right-click a file row",
         "keys": "",
-        "code": [
-          "openRowMenu(",
-          "on_mouse_down(\"right\""
-        ]
+        "code": ["openRowMenu(", "on_mouse_down(\"right\""]
       },
       "back": {
         "mouse": "click outside the menu, or choose an item",
         "keys": "Esc",
-        "code": [
-          "closeOverlay(props().overlay)",
-          "menuKey("
-        ]
+        "code": ["closeOverlay(props().overlay)", "menuKey("]
       }
     },
     {
@@ -537,18 +413,12 @@
       "forward": {
         "mouse": "Discard changes… on a row, folder or the Unstaged title, or in the right-click menu",
         "keys": "",
-        "code": [
-          "askDiscard(",
-          "openDiscardDialog("
-        ]
+        "code": ["askDiscard(", "openDiscardDialog("]
       },
       "back": {
         "mouse": "Cancel, or click outside; after a discard, the snapshot ref (git stash apply refs/awsome-changes/discard/<time>) or the Recycle Bin brings files back",
         "keys": "Esc",
-        "code": [
-          "confirmKey(",
-          "refs/awsome-changes/discard"
-        ]
+        "code": ["confirmKey(", "refs/awsome-changes/discard"]
       }
     },
     {
@@ -558,17 +428,12 @@
       "forward": {
         "mouse": "the switch on a diff's header",
         "keys": "",
-        "code": [
-          "diffViewButtons(",
-          "toggleFullFile("
-        ]
+        "code": ["diffViewButtons(", "toggleFullFile("]
       },
       "back": {
         "mouse": "the same switch again",
         "keys": "",
-        "code": [
-          "setDiffLayout(split ? \"inline\" : \"split\""
-        ]
+        "code": ["setDiffLayout(split ? \"inline\" : \"split\""]
       }
     },
     {
@@ -578,16 +443,12 @@
       "forward": {
         "mouse": "",
         "keys": "Ctrl+G in the editor",
-        "code": [
-          "openLineBar("
-        ]
+        "code": ["openLineBar("]
       },
       "back": {
         "mouse": "the bar's close button",
         "keys": "Esc",
-        "code": [
-          "closeLineBar("
-        ]
+        "code": ["closeLineBar("]
       }
     },
     {
@@ -597,16 +458,12 @@
       "forward": {
         "mouse": "",
         "keys": "Ctrl+S when the file changed on disk",
-        "code": [
-          "this.ask(\"conflict\""
-        ]
+        "code": ["this.ask(\"conflict\""]
       },
       "back": {
         "mouse": "Cancel",
         "keys": "Esc",
-        "code": [
-          "answer(\"cancel\")"
-        ]
+        "code": ["answer(\"cancel\")"]
       }
     },
     {
@@ -616,16 +473,12 @@
       "forward": {
         "mouse": "a click on another file, or the preview column's close button",
         "keys": "Esc in the preview column",
-        "code": [
-          "askToLetGo("
-        ]
+        "code": ["askToLetGo("]
       },
       "back": {
         "mouse": "Cancel",
         "keys": "Esc",
-        "code": [
-          "answer(\"cancel\")"
-        ]
+        "code": ["answer(\"cancel\")"]
       }
     },
     {
@@ -648,10 +501,7 @@
       "forward": {
         "mouse": "click the summary (counts, totals, bar) at the top of Files",
         "keys": "",
-        "code": [
-          "layout.select",
-          "awsome-changes.changes"
-        ]
+        "code": ["layout.select", "awsome-changes.changes"]
       },
       "back": {
         "mouse": "click the repo name in the header of Changes or History (changes-to-files)",
@@ -665,9 +515,7 @@
       "forward": {
         "mouse": "click the repo name in the header of Changes or History",
         "keys": "",
-        "code": [
-          "Show files"
-        ]
+        "code": ["Show files"]
       },
       "back": {
         "mouse": "click the summary at the top of Files (files-to-changes)",
@@ -681,16 +529,12 @@
       "forward": {
         "mouse": "Zoom button in the preview header",
         "keys": "",
-        "code": [
-          "zoomIn()"
-        ]
+        "code": ["zoomIn()"]
       },
       "back": {
         "mouse": "Exit zoom button",
         "keys": "",
-        "code": [
-          "zoomOut()"
-        ]
+        "code": ["zoomOut()"]
       }
     },
     {
@@ -700,10 +544,7 @@
       "forward": {
         "mouse": "click in the preview column",
         "keys": "Alt+H/J/K/L toward it (pane.go)",
-        "code": [
-          "takeFocus(",
-          "\"focus\""
-        ]
+        "code": ["takeFocus(", "\"focus\""]
       },
       "back": {
         "mouse": "click another pane",
@@ -775,16 +616,12 @@
       "forward": {
         "mouse": "header: Search (2)",
         "keys": "2 (Files focused)",
-        "code": [
-          "Search (2)"
-        ]
+        "code": ["Search (2)"]
       },
       "back": {
         "mouse": "header: Tree (1)",
         "keys": "1 (Files focused)",
-        "code": [
-          "Tree (1)"
-        ]
+        "code": ["Tree (1)"]
       }
     },
     {
@@ -794,9 +631,7 @@
       "forward": {
         "mouse": "click a match (double click: a tab)",
         "keys": "Enter on a match",
-        "code": [
-          "line:"
-        ]
+        "code": ["line:"]
       },
       "back": {
         "mouse": "click another result, or the preview's x",
@@ -811,9 +646,7 @@
       "forward": {
         "mouse": "header: Include / exclude files",
         "keys": "",
-        "code": [
-          "Include / exclude files"
-        ]
+        "code": ["Include / exclude files"]
       },
       "back": {
         "mouse": "the same button again",
@@ -828,16 +661,12 @@
       "forward": {
         "mouse": "drag rows onto a folder",
         "keys": "",
-        "code": [
-          "movePlan"
-        ]
+        "code": ["movePlan"]
       },
       "back": {
         "mouse": "drag them back",
         "keys": "Esc while dragging; Ctrl+Z (Cmd+Z) after",
-        "code": [
-          "kind === \"move\""
-        ]
+        "code": ["kind === \"move\""]
       }
     }
   ]

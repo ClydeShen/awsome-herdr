@@ -8,7 +8,11 @@ const TIMEOUT = 15000;
 const HEAD_LINES = 4000;
 const NO_ENGINE = "Search outside Git needs ripgrep (rg)";
 
-const globs = (text) => String(text ?? "").split(",").map((g) => g.trim()).filter(Boolean);
+const globs = (text) =>
+  String(text ?? "")
+    .split(",")
+    .map((g) => g.trim())
+    .filter(Boolean);
 
 // rg arguments: the query goes after "--" so a query that starts with "-" is not an option.
 function rgArgs(o) {
@@ -46,10 +50,7 @@ async function runGit(o, t0) {
   if (!o.matchCase) base.push("-i");
   if (o.word) base.push("-w");
   base.push(o.regex ? "-E" : "-F");
-  const specs = [
-    ...globs(o.include).map((g) => `:(glob)${g}`),
-    ...globs(o.exclude).map((g) => `:(exclude,glob)${g}`),
-  ];
+  const specs = [...globs(o.include).map((g) => `:(glob)${g}`), ...globs(o.exclude).map((g) => `:(exclude,glob)${g}`)];
   const tail = ["-e", o.query, "--", ...specs];
   const run = (extra) => exec("git", [...READ, "-c", "core.quotepath=off", ...base, ...extra, ...tail], { cwd: o.root, on: o.on, timeout: TIMEOUT });
   let r = await run(["--max-count", String(o.perFile)]);

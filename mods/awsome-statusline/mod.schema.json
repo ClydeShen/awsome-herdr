@@ -17,13 +17,7 @@
       "description": "The mod's name, as Herdr shows it."
     },
     "place": {
-      "enum": [
-        "left",
-        "right",
-        "top",
-        "bottom",
-        "none"
-      ],
+      "enum": ["left", "right", "top", "bottom", "none"],
       "description": "Where Herdr first docks the mod. \"none\": only where a layout or another mod puts it."
     },
     "size": {

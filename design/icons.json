@@ -1,7 +1,11 @@
 {
   "$comment": "One icon, one meaning (docs/REQUIREMENTS.md §4.5b B5; docs/UI-LESSONS.md L16). Every action icon in the mods (a menu entry or a PaneButton with a label) is listed with its meaning and the labels that say it. scripts/ui-check.py C8 fails on an icon used with a label that isn't listed here, or an icon not listed at all: a new label means either the same meaning (add it) or a new meaning (pick another icon). `exception` records a second meaning the user accepted, with who and when.",
   "icons": {
-    "eye": { "meaning": "see it in the preview column", "labels": ["Preview", "Rendered view"], "exception": "Rendered view (the preview column's Markdown view) also uses eye: user 2026-11-26 chose to keep it" },
+    "eye": {
+      "meaning": "see it in the preview column",
+      "labels": ["Preview", "Rendered view"],
+      "exception": "Rendered view (the preview column's Markdown view) also uses eye: user 2026-11-26 chose to keep it"
+    },
     "tabs": { "meaning": "open it in a tab", "labels": ["Open in tab", "Open in its own tab"] },
     "arrows-out-simple": { "meaning": "zoom: fill the work area, as Herdr's pane zoom (same shape as its zoom.svg)", "labels": ["Zoom"] },
     "arrows-in-simple": { "meaning": "exit zoom, as Herdr's pane unzoom (same shape as its unzoom.svg)", "labels": ["Exit zoom"] },
@@ -10,7 +14,8 @@
     "arrows-out-line-vertical": { "meaning": "expand vertically (the whole file)", "labels": ["Show full file", "Show changes only"] },
     "columns": { "meaning": "two columns side by side", "labels": ["Show side by side", "Show inline"] },
     "arrow-counter-clockwise": { "meaning": "back to how it was", "labels": ["Discard changes…", "Discard all changes…"] },
-    "plus": { "meaning": "add", "labels": ["Stage changes", "Stage all changes", "New group\\u2026"] },
+    "plus": { "meaning": "add", "labels": ["Stage changes", "Stage all changes", "New group\\u2026", "New space"] },
+    "panel-right": { "meaning": "show or hide the sidebar panel (Herdr's own panel-right.svg)", "labels": ["Show sidebar", "Hide sidebar"] },
     "minus": { "meaning": "take out", "labels": ["Unstage changes", "Unstage all changes"] },
     "x": { "meaning": "close or remove", "labels": ["Close (Esc)", "Close preview", "Remove from group", "Close agent…"] },
     "git-diff": { "meaning": "the diff", "labels": ["Open diff"] },
@@ -23,10 +28,16 @@
     "paper-plane-right": { "meaning": "send to an agent", "labels": ["Send to agent"] },
     "pencil-simple": { "meaning": "rename", "labels": ["Rename", "Rename pane"] },
     "crosshair-simple": { "meaning": "go to it: focus the agent's pane", "labels": ["Focus"] },
-    "arrow-u-up-left": { "meaning": "send it back where it came from (a sub-agent back under its parent, as Herdr's pane menu does)", "labels": ["Send back to ${parentName}"] },
+    "arrow-u-up-left": {
+      "meaning": "send it back where it came from (a sub-agent back under its parent, as Herdr's pane menu does)",
+      "labels": ["Send back to ${parentName}"]
+    },
     "file-plus": { "meaning": "create", "labels": ["New file…"] },
     "folder-plus": { "meaning": "create", "labels": ["New folder…"] },
-    "trash": { "meaning": "move to the Trash or Recycle Bin", "labels": ["Move to Trash…", "Move N items to Trash…", "Move to Recycle Bin…", "Move N items to Recycle Bin…"] },
+    "trash": {
+      "meaning": "move to the Trash or Recycle Bin",
+      "labels": ["Move to Trash…", "Move N items to Trash…", "Move to Recycle Bin…", "Move N items to Recycle Bin…"]
+    },
     "pencil-simple-slash": { "meaning": "this file can't be edited here", "labels": ["Read-only on another machine", "Too large to edit"] },
     "text-indent": { "meaning": "the file's indentation", "labels": ["Indentation"] },
     "arrow-u-down-left": { "meaning": "wrap long lines", "labels": ["Wrap lines"] },

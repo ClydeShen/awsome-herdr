@@ -55,8 +55,10 @@ class AwsomeConfig extends View {
         const c = String(await nextCommand()).replace(/^awsome-config[.]/, "");
         const m = /^cap:(.+)$/.exec(c);
         if (!m) continue;
-        if (this.rec) { this.rec.captured = m[1]; this.rec.held = []; }
-        else this.passOn(m[1]);
+        if (this.rec) {
+          this.rec.captured = m[1];
+          this.rec.held = [];
+        } else this.passOn(m[1]);
         cx.notify();
       }
     });
@@ -94,7 +96,9 @@ class AwsomeConfig extends View {
       if (window()?.active === false) return this.waitActive(cx);
       this.loadAway = false;
       // A timer's cx is not valid after an await: the load runs in a task of its own.
-      cx.spawn(async (cx) => { if (await this.load()) cx.notify(); });
+      cx.spawn(async (cx) => {
+        if (await this.load()) cx.notify();
+      });
     });
   }
 
@@ -148,7 +152,10 @@ class AwsomeConfig extends View {
   async scan() {
     const { program, args } = pickListMods(`${appHome()}/mods`, window()?.platform);
     const listing = await exec(program, args, { timeout: 10000 });
-    const names = listing.stdout.split("\n").map((n) => n.replace(/\/$/, "")).filter(Boolean);
+    const names = listing.stdout
+      .split("\n")
+      .map((n) => n.replace(/\/$/, ""))
+      .filter(Boolean);
     const mods = [];
     const entries = [];
     for (const name of names) {
@@ -210,14 +217,22 @@ class AwsomeConfig extends View {
     const raw = await readTextFile(path);
     if (raw === null) return;
     let k;
-    try { k = JSON.parse(raw); } catch { return; }
+    try {
+      k = JSON.parse(raw);
+    } catch {
+      return;
+    }
     if (!isPlainObject(k)) return;
     const want = {};
     for (const [section, binds] of Object.entries(k)) {
       if (section === CAPTURE || !isPlainObject(binds)) continue;
       for (const key of Object.keys(binds)) if (key !== RESERVED) want[key] = `awsome-config.cap:${key}`;
     }
-    const sorted = Object.fromEntries(Object.keys(want).sort().map((key) => [key, want[key]]));
+    const sorted = Object.fromEntries(
+      Object.keys(want)
+        .sort()
+        .map((key) => [key, want[key]]),
+    );
     if (JSON.stringify(k[CAPTURE] ?? {}) === JSON.stringify(sorted)) return;
     k[CAPTURE] = sorted;
     await writeTextFile(path, `${JSON.stringify(k, null, 2)}\n`, raw);
@@ -273,7 +288,12 @@ class AwsomeConfig extends View {
           ),
       )
       .child(this.navItem(t, INSTALLED, "Installed mods", false, "package"))
-      .child(this.navItem(t, "herdr", "Herdr settings", false, "gear-six", () => { this.dismiss(); run("app.settings"); }));
+      .child(
+        this.navItem(t, "herdr", "Herdr settings", false, "gear-six", () => {
+          this.dismiss();
+          run("app.settings");
+        }),
+      );
   }
 
   // One row on the left: a mod's page, the Installed page, or (with act) an action.
@@ -298,68 +318,89 @@ class AwsomeConfig extends View {
         cx.notify();
       })
       .when(Boolean(icon), (el) => el.child(svg(UI(icon)).size(S.icon).flex_none().text_color(t.muted)))
-      .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(on ? t.foreground : t.muted).child(label))
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .text_size(13)
+          .text_color(on ? t.foreground : t.muted)
+          .child(label),
+      )
       .when(Boolean(attention), (el) => el.child(div().size(S.changedDot).rounded_full().bg(t.blocked)))
-      .when(on, (el) => el.child(div().absolute().left(0).top((S.navRow - 24) / 2).w(4).h(24).rounded(6).bg(t.accent)));
+      .when(on, (el) =>
+        el.child(
+          div()
+            .absolute()
+            .left(0)
+            .top((S.navRow - 24) / 2)
+            .w(4)
+            .h(24)
+            .rounded(6)
+            .bg(t.accent),
+        ),
+      );
   }
 
   render(cx) {
     const t = theme();
     const mod = this.mods.find((m) => m.name === this.section);
-    return h_flex()
-      .id("awsome-config")
-      .track_focus(this.handle)
-      .size_full()
-      .min_h(0)
-      .items_start()
-      .bg(t.popover)
-      .on_key_down((e, cx) => {
-        if (this.rec) {
+    return (
+      h_flex()
+        .id("awsome-config")
+        .track_focus(this.handle)
+        .size_full()
+        .min_h(0)
+        .items_start()
+        .bg(t.popover)
+        .on_key_down((e, cx) => {
+          if (this.rec) {
+            cx.stop_propagation();
+            const bare = !keyParts(e.keystroke).some((p) => MODIFIERS.includes(p));
+            if (bare && e.key === "escape") return this.stopRecording(cx);
+            if (bare && e.key === "enter") return this.saveRecording(cx);
+            if (MODIFIERS.includes(e.key)) return cx.notify();
+            this.rec.captured = e.keystroke;
+            this.rec.held = [];
+            return cx.notify();
+          }
+          if (e.key !== "escape") return;
           cx.stop_propagation();
-          const bare = !keyParts(e.keystroke).some((p) => MODIFIERS.includes(p));
-          if (bare && e.key === "escape") return this.stopRecording(cx);
-          if (bare && e.key === "enter") return this.saveRecording(cx);
-          if (MODIFIERS.includes(e.key)) return cx.notify();
-          this.rec.captured = e.keystroke;
-          this.rec.held = [];
-          return cx.notify();
-        }
-        if (e.key !== "escape") return;
-        cx.stop_propagation();
-        this.dismiss();
-      })
-      .on_modifiers_changed((e, cx) => {
-        if (!this.rec || this.rec.captured) return;
-        const m = e.modifiers ?? {};
-        this.rec.held = [m.control && "ctrl", m.alt && "alt", m.shift && "shift", m.platform && "cmd"].filter(Boolean);
-        cx.notify();
-      })
-      // A click anywhere else cancels recording, the way back with the mouse.
-      .on_mouse_down("left", (_e, cx) => {
-        if (this.rec) this.stopRecording(cx);
-      })
-      .child(this.nav(t))
-      .child(
-        div()
-          .relative()
-          .flex_1()
-          .min_w(0)
-          .h_full()
-          .child(
-            div()
-              .id("bc-body")
-              .size_full()
-              .overflow_y_scroll()
-              .child(
-                div()
-                  .px(S.pagePadX)
-                  .pt(S.pagePadY)
-                  .pb(24)
-                  .child(this.loaded ? this.page(t, mod) : div().text_size(13).text_color(t.dim).child("Loading…")),
-              ),
-          )
-          .child(Scrollbar.vertical("bc-body").mode("always").absolute().inset_0()),
-      );
+          this.dismiss();
+        })
+        .on_modifiers_changed((e, cx) => {
+          if (!this.rec || this.rec.captured) return;
+          const m = e.modifiers ?? {};
+          this.rec.held = [m.control && "ctrl", m.alt && "alt", m.shift && "shift", m.platform && "cmd"].filter(Boolean);
+          cx.notify();
+        })
+        // A click anywhere else cancels recording, the way back with the mouse.
+        .on_mouse_down("left", (_e, cx) => {
+          if (this.rec) this.stopRecording(cx);
+        })
+        .child(this.nav(t))
+        .child(
+          div()
+            .relative()
+            .flex_1()
+            .min_w(0)
+            .h_full()
+            .child(
+              div()
+                .id("bc-body")
+                .size_full()
+                .overflow_y_scroll()
+                .child(
+                  div()
+                    .px(S.pagePadX)
+                    .pt(S.pagePadY)
+                    .pb(24)
+                    .child(this.loaded ? this.page(t, mod) : div().text_size(13).text_color(t.dim).child("Loading…")),
+                ),
+            )
+            .child(Scrollbar.vertical("bc-body").mode("always").absolute().inset_0()),
+        )
+    );
   }
 }
 

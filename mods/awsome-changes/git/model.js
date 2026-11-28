@@ -135,9 +135,7 @@ export function fileTree(files, closed = new Set(), statusOf = (file) => file.st
 
 // Text draws a tab as nothing. Expand it to the next four-column stop.
 export function expandTabs(text) {
-  return text.replace(/[^\t]*\t/g, (part) =>
-    part.slice(0, -1).padEnd(part.length - 1 - ((part.length - 1) % 4) + 4),
-  );
+  return text.replace(/[^\t]*\t/g, (part) => part.slice(0, -1).padEnd(part.length - 1 - ((part.length - 1) % 4) + 4));
 }
 
 /**
@@ -288,16 +286,13 @@ export function conflictRows(text) {
     addContext(before.slice(-CONTEXT_LINES));
 
     inline.push(marker(open));
-    for (const entry of yours)
-      inline.push({ kind: "yours", next: entry.line, old: entry.line, text: entry.text });
+    for (const entry of yours) inline.push({ kind: "yours", next: entry.line, old: entry.line, text: entry.text });
     if (baseMarker) {
       inline.push(marker(baseMarker));
-      for (const entry of base)
-        inline.push({ kind: "base", next: entry.line, old: entry.line, text: entry.text });
+      for (const entry of base) inline.push({ kind: "base", next: entry.line, old: entry.line, text: entry.text });
     }
     inline.push(marker(divider));
-    for (const entry of incoming)
-      inline.push({ kind: "incoming", next: entry.line, old: entry.line, text: entry.text });
+    for (const entry of incoming) inline.push({ kind: "incoming", next: entry.line, old: entry.line, text: entry.text });
     inline.push(marker(close));
 
     split.push({ kind: "pair", left: marker(open), right: marker(close) });
@@ -326,9 +321,7 @@ export function parseLog(text) {
     .split("\x1e")
     .filter((record) => record.includes("\0"))
     .map((record) => {
-      const [hash, short, author, email, at, parents, refs, committer, committedAt, subject, body = ""] = record
-        .replace(/^\n/, "")
-        .split("\0");
+      const [hash, short, author, email, at, parents, refs, committer, committedAt, subject, body = ""] = record.replace(/^\n/, "").split("\0");
       return {
         hash,
         short,
@@ -358,10 +351,8 @@ export function parseRefs(text) {
     }
     const current = part.startsWith("HEAD -> ");
     const ref = part.replace(/^HEAD -> /, "").replace(/^tag: /, "");
-    if (ref.startsWith("refs/heads/"))
-      refs.push({ kind: current ? "current" : "branch", name: ref.slice(11) });
-    else if (ref.startsWith("refs/remotes/") && !ref.endsWith("/HEAD"))
-      refs.push({ kind: "remote", name: ref.slice(13) });
+    if (ref.startsWith("refs/heads/")) refs.push({ kind: current ? "current" : "branch", name: ref.slice(11) });
+    else if (ref.startsWith("refs/remotes/") && !ref.endsWith("/HEAD")) refs.push({ kind: "remote", name: ref.slice(13) });
     else if (ref.startsWith("refs/tags/")) refs.push({ kind: "tag", name: ref.slice(10) });
   }
   return refs.sort((a, b) => REF_ORDER[a.kind] - REF_ORDER[b.kind]);
@@ -421,7 +412,7 @@ export function layoutLanes(commits) {
 export function commitFiles(numstat, nameStatus) {
   const status = new Map();
   const fields = nameStatus.split("\0");
-  for (let i = 0; i < fields.length; ) {
+  for (let i = 0; i < fields.length;) {
     const code = fields[i];
     if (!code) break;
     if (code[0] === "R" || code[0] === "C") {
@@ -476,8 +467,7 @@ const UNITS = [
 
 export function timeAgo(at, now = Date.now() / 1000) {
   const seconds = Math.max(0, now - at);
-  for (const [unit, size] of UNITS)
-    if (seconds >= size) return `${Math.floor(seconds / size)}${unit} ago`;
+  for (const [unit, size] of UNITS) if (seconds >= size) return `${Math.floor(seconds / size)}${unit} ago`;
   return "just now";
 }
 

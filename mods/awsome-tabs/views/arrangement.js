@@ -30,10 +30,7 @@ export const arrangementMethods = {
   },
 
   pinAction(entry, target = null, after = false) {
-    const entries =
-      this.config().mode === "overflow"
-        ? (this.config().allButtons ?? this.entries())
-        : this.entries();
+    const entries = this.config().mode === "overflow" ? (this.config().allButtons ?? this.entries()) : this.entries();
     this.savePreferences(placeToolbarAction(entries, this.preferences(), entry.id, target, after));
   },
 

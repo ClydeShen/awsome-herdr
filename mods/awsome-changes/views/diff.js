@@ -13,8 +13,7 @@ const NO_PATCH = "No text diff: GitHub leaves out binary and very large files.";
 const CHAR_WIDTH = 0.62;
 const GUTTERS = 10;
 const rowHeight = () => Math.round(codeSize() * 1.5);
-const scrollWidth = (lengths) =>
-  Math.max(300, ...lengths.map((length) => (length * CHAR_WIDTH + GUTTERS) * codeSize()));
+const scrollWidth = (lengths) => Math.max(300, ...lengths.map((length) => (length * CHAR_WIDTH + GUTTERS) * codeSize()));
 
 export const diffMethods = {
   // A reopened tab shows the file it last showed. Never replaces a live entry,
@@ -182,8 +181,7 @@ export const diffMethods = {
   },
 
   diffArgs() {
-    if (this.scope === "commit")
-      return ["show", "--diff-merges=first-parent", "--format=", this.commitRef.hash];
+    if (this.scope === "commit") return ["show", "--diff-merges=first-parent", "--format=", this.commitRef.hash];
     if (this.scope === "committed") return ["diff", this.commitRef.base, "HEAD"];
     return ["diff", ...(this.scope === "staged" ? ["--cached"] : [])];
   },
@@ -199,18 +197,13 @@ export const diffMethods = {
         .filter(Boolean)
         .map((entry) => entry.split(/\s+/)[2]),
     );
-    if (!present.has("2"))
-      return { message: "Conflict: deleted on your side, changed on the incoming side." };
-    if (!present.has("3"))
-      return { message: "Conflict: changed on your side, deleted on the incoming side." };
+    if (!present.has("2")) return { message: "Conflict: deleted on your side, changed on the incoming side." };
+    if (!present.has("3")) return { message: "Conflict: changed on your side, deleted on the incoming side." };
     const text = await readTextFile(`${root}/${path}`, { on });
-    if (text === null)
-      return { message: "Conflict: cannot read this file. It may be binary or too large." };
+    if (text === null) return { message: "Conflict: cannot read this file. It may be binary or too large." };
     if (text.includes("\0")) return { message: "Conflict: binary file, no text diff." };
     const rows = conflictRows(text);
-    return rows
-      ? { rows }
-      : { message: "No conflict markers left. Stage the file to mark it resolved." };
+    return rows ? { rows } : { message: "No conflict markers left. Stage the file to mark it resolved." };
   },
 
   showRows(rows, paired) {
@@ -263,8 +256,7 @@ export const diffMethods = {
   async readDiffContent(file, path, root, on) {
     // A diff handed over whole, as Branch PR does with GitHub's patch for a PR's file.
     // shortcut: Full file has no effect here, GitHub's patch has only its hunks.
-    if (this.scope === "patch")
-      return { lines: file.patch?.split(/\r?\n/) ?? [NO_PATCH] };
+    if (this.scope === "patch") return { lines: file.patch?.split(/\r?\n/) ?? [NO_PATCH] };
     if (file.fresh) return this.readFreshFile(path, root, on);
     if (file.conflict) {
       const { rows, message } = await this.readConflict(path, root, on);
@@ -276,8 +268,7 @@ export const diffMethods = {
   // An untracked file has nothing to diff against, so every line is an addition.
   async readFreshFile(path, root, on) {
     const text = await readTextFile(`${root}/${path}`, { on });
-    if (text === null)
-      return { lines: ["Cannot preview this file: binary, too large, or unreadable."] };
+    if (text === null) return { lines: ["Cannot preview this file: binary, too large, or unreadable."] };
     if (text.includes("\0")) return { lines: ["Binary file · no text diff"] };
     if (!text) return { lines: ["Empty new file"] };
     const all = text.replace(/\r?\n$/, "").split(/\r?\n/);
@@ -303,9 +294,7 @@ export const diffMethods = {
   showLines(lines) {
     const { diff_lines: maxLines, line_length: maxLength } = this.settings.limits;
     this.truncated = lines.length > maxLines || lines.some((line) => line.length > maxLength);
-    const visible = lines
-      .slice(0, maxLines)
-      .map((line) => (line.length > maxLength ? `${line.slice(0, maxLength)}…` : line));
+    const visible = lines.slice(0, maxLines).map((line) => (line.length > maxLength ? `${line.slice(0, maxLength)}…` : line));
     this.rows = diffRows(visible);
     this.pairedRows = splitDiffRows(this.rows);
     this.width = scrollWidth(visible.map((line) => line.length));
@@ -346,8 +335,7 @@ export const diffMethods = {
     if (!pane) return;
     const head = this.head();
     const heads = shared("pane-heads") ?? {};
-    if (JSON.stringify(heads[pane]) !== JSON.stringify(head))
-      setShared("pane-heads", { ...heads, [pane]: head });
+    if (JSON.stringify(heads[pane]) !== JSON.stringify(head)) setShared("pane-heads", { ...heads, [pane]: head });
   },
 
   headPane() {
@@ -368,8 +356,7 @@ export const diffMethods = {
   },
 
   layoutUsesOurHeader() {
-    const find = (node) =>
-      node?.content?.pane?.header?.content?.mod ?? (node?.children ?? []).map(find).find(Boolean);
+    const find = (node) => node?.content?.pane?.header?.content?.mod ?? (node?.children ?? []).map(find).find(Boolean);
     return find(layout()) === "awsome-changes";
   },
 
@@ -438,10 +425,7 @@ export const diffMethods = {
       rows.length,
       rowHeight(),
       (i) => String(i),
-      (range) =>
-        rows
-          .slice(range.start, range.end)
-          .map((row) => (split ? this.splitRow(row) : this.inlineRow(row))),
+      (range) => rows.slice(range.start, range.end).map((row) => (split ? this.splitRow(row) : this.inlineRow(row))),
     ).size_full();
     return div()
       .flex_1()
@@ -493,8 +477,7 @@ export const diffMethods = {
 
   inlineRow(row) {
     const t = theme();
-    if (row.kind === "@")
-      return div().h(rowHeight()).px(12).w_full().bg(t.raised).text_color(t.accent).child(row.text);
+    if (row.kind === "@") return div().h(rowHeight()).px(12).w_full().bg(t.raised).text_color(t.accent).child(row.text);
     const { color, background } = this.rowLook(row.kind);
     const gutter = (value) =>
       div()
@@ -562,7 +545,10 @@ export const diffMethods = {
   // the sign already say it was added or removed.
   codeText(row, color) {
     const runs = row ? this.runsOf(row) : null;
-    if (!runs) return div().text_color(color).child(row?.text || " ");
+    if (!runs)
+      return div()
+        .text_color(color)
+        .child(row?.text || " ");
     const t = theme();
     const colors = syntaxColors(t);
     return h_flex().children(

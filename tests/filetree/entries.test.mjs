@@ -2,7 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { entryMethods } from "../../mods/awsome-filetree/entries.js";
 
-const mk = () => Object.assign({ entries: new Map([["", [{ name: "b.txt", dir: false }, { name: "a", dir: true }]]]), holds: new Map(), sizes: new Map([["", 1]]) }, entryMethods);
+const mk = () =>
+  Object.assign(
+    {
+      entries: new Map([
+        [
+          "",
+          [
+            { name: "b.txt", dir: false },
+            { name: "a", dir: true },
+          ],
+        ],
+      ]),
+      holds: new Map(),
+      sizes: new Map([["", 1]]),
+    },
+    entryMethods,
+  );
 const names = (list) => list.map((e) => e.name);
 
 test("putEntry adds the entry in folders-first order and clears the size cache", () => {

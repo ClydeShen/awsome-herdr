@@ -12,7 +12,9 @@ export const entryMethods = {
     return h;
   },
 
-  release(...hs) { for (const h of hs) this.holds?.delete(`${h.kind}:${h.folder}/${h.name}`); },
+  release(...hs) {
+    for (const h of hs) this.holds?.delete(`${h.kind}:${h.folder}/${h.name}`);
+  },
 
   withHolds(path, list) {
     if (!this.holds?.size) return list;
@@ -36,10 +38,14 @@ export const entryMethods = {
 
   // Takes an entry out of a loaded folder and returns it (null if it was not there).
   dropEntry(folder, name) {
-    const list = this.entries.get(folder), at = list ? list.findIndex((x) => x.name === name) : -1;
+    const list = this.entries.get(folder),
+      at = list ? list.findIndex((x) => x.name === name) : -1;
     if (at < 0) return null;
     const entry = list[at];
-    this.entries.set(folder, list.filter((x) => x !== entry));
+    this.entries.set(
+      folder,
+      list.filter((x) => x !== entry),
+    );
     for (const d of [...ancestors(folder ? `${folder}/x` : "x"), ""]) this.sizes.delete(d);
     return entry;
   },

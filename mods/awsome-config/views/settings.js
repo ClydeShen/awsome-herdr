@@ -9,8 +9,7 @@ export const settingsMethods = {
   makeInputs() {
     for (const mod of this.mods) {
       if (!mod.manifest) continue;
-      for (const field of mod.fields)
-        if (this.usesBox(field, getPath(mod.manifest.settings, field.key))) this.makeInput(mod.name, field);
+      for (const field of mod.fields) if (this.usesBox(field, getPath(mod.manifest.settings, field.key))) this.makeInput(mod.name, field);
     }
   },
 
@@ -107,7 +106,7 @@ export const settingsMethods = {
     const value = getPath(mod.manifest.settings, field.key);
     const problem = this.notes[id] ?? problemWith(field, value);
     const changed = isChanged(field, value);
-    const recording = this.rec?.id === id ? this.keyProblem(this.rec) ?? { text: "Enter to save \u00b7 Esc to cancel", hint: true } : null;
+    const recording = this.rec?.id === id ? (this.keyProblem(this.rec) ?? { text: "Enter to save \u00b7 Esc to cancel", hint: true }) : null;
     return h_flex()
       .w_full()
       .min_h(S.rowPadY * 2 + 28) // every row as tall as one with a 28px control, whatever its control
@@ -133,7 +132,12 @@ export const settingsMethods = {
           )
           .when(Boolean(problem), (el) => el.child(div().text_size(S.descText).text_color(t.blocked).child(problem)))
           .when(Boolean(recording), (el) =>
-            el.child(div().text_size(S.descText).text_color(recording.hint ? t.muted : recording.block ? t.blocked : t.working).child(recording.text)),
+            el.child(
+              div()
+                .text_size(S.descText)
+                .text_color(recording.hint ? t.muted : recording.block ? t.blocked : t.working)
+                .child(recording.text),
+            ),
           ),
       )
       .child(
@@ -147,7 +151,11 @@ export const settingsMethods = {
               .w(S.resetSlot)
               .flex_none()
               .when(changed, (el) =>
-                el.child(this.iconButton(t, `bc-reset-${id}`, "arrow-counter-clockwise", `Reset to ${showValue(field.default) || "the default"}`, (cx) => this.reset(mod, field, cx))),
+                el.child(
+                  this.iconButton(t, `bc-reset-${id}`, "arrow-counter-clockwise", `Reset to ${showValue(field.default) || "the default"}`, (cx) =>
+                    this.reset(mod, field, cx),
+                  ),
+                ),
               ),
           ),
       );
@@ -159,11 +167,9 @@ export const settingsMethods = {
     const keys = Object.keys(mod.lost);
     const updated = mod.kept?.version && mod.manifest?.version && mod.kept.version !== mod.manifest.version;
     const ticked = keys.filter((key) => !this.unticked.has(`${mod.name}:${key}`)).length;
-    const restoreLabel =
-      ticked === keys.length ? "Restore mine" : ticked === 0 ? "Keep the new values" : `Restore ${ticked}, keep ${keys.length - ticked}`;
+    const restoreLabel = ticked === keys.length ? "Restore mine" : ticked === 0 ? "Keep the new values" : `Restore ${ticked}, keep ${keys.length - ticked}`;
     const which = keys.length === 1 ? "one of your settings" : `${keys.length} of your settings`;
-    const shown = (value, field) =>
-      value === undefined || showValue(value) === "" ? "empty" : (field?.choices?.[value] ?? showValue(value));
+    const shown = (value, field) => (value === undefined || showValue(value) === "" ? "empty" : (field?.choices?.[value] ?? showValue(value)));
     return v_flex()
       .mt(14)
       .p(12)
@@ -217,16 +223,26 @@ export const settingsMethods = {
                     .bg(on ? t.accent : t.background)
                     .when(on, (el) => el.child(svg(I("check")).size(11).text_color(t.accent_foreground))),
                 )
-                .child(div().w(150).flex_none().truncate().text_color(t.muted).child(field?.title ?? key))
+                .child(
+                  div()
+                    .w(150)
+                    .flex_none()
+                    .truncate()
+                    .text_color(t.muted)
+                    .child(field?.title ?? key),
+                )
                 .child(div().font_family("JetBrains Mono").text_color(t.foreground).child(shown(mod.lost[key], field)))
                 .child(div().text_color(t.dim).child("→"))
-                .child(div().font_family("JetBrains Mono").text_color(t.dim).child(`${shown(now, field)}${getPath(mod.manifest?.settings, key) === undefined ? " (default)" : ""}`));
+                .child(
+                  div()
+                    .font_family("JetBrains Mono")
+                    .text_color(t.dim)
+                    .child(`${shown(now, field)}${getPath(mod.manifest?.settings, key) === undefined ? " (default)" : ""}`),
+                );
             }),
           ),
       )
-      .child(
-        h_flex().child(this.button(t, `bc-restore-${mod.name}`, restoreLabel, (cx) => this.restore(mod, cx))),
-      );
+      .child(h_flex().child(this.button(t, `bc-restore-${mod.name}`, restoreLabel, (cx) => this.restore(mod, cx))));
   },
 
   page(t, mod) {
@@ -257,10 +273,32 @@ export const settingsMethods = {
           .h(S.headerRow)
           .px(S.headingIndent)
           .items_center()
-          .child(div().id("bc-page-title").flex_1().min_w(0).truncate().text_size(15).font_semibold().text_color(t.foreground).tooltip(where).child(this.titleOf(mod)))
           .child(
-            this.iconButton(t, `bc-reset-all-${mod.name}`, "arrow-counter-clockwise", changed.length ? "Reset all settings to their defaults" : "Nothing to reset",
-              (cx) => this.change(mod.name, changed.map((f) => [f.key, f.default]), cx), changed.length === 0),
+            div()
+              .id("bc-page-title")
+              .flex_1()
+              .min_w(0)
+              .truncate()
+              .text_size(15)
+              .font_semibold()
+              .text_color(t.foreground)
+              .tooltip(where)
+              .child(this.titleOf(mod)),
+          )
+          .child(
+            this.iconButton(
+              t,
+              `bc-reset-all-${mod.name}`,
+              "arrow-counter-clockwise",
+              changed.length ? "Reset all settings to their defaults" : "Nothing to reset",
+              (cx) =>
+                this.change(
+                  mod.name,
+                  changed.map((f) => [f.key, f.default]),
+                  cx,
+                ),
+              changed.length === 0,
+            ),
           ),
       )
       .when(Boolean(mod.error), (el) => el.child(div().px(S.headingIndent).text_size(13).text_color(t.blocked).child(mod.error)))

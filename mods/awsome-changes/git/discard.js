@@ -32,9 +32,7 @@ export const discardMethods = {
     const { restore, trash } = discardPlan(files);
     const one = files.length === 1 ? files[0].path.split("/").pop() : null;
     const onlyNew = !restore.length;
-    const title = onlyNew
-      ? `Move ${one ?? `${files.length} files`} to the ${this.binName()}?`
-      : `Discard changes in ${one ?? `${files.length} files`}?`;
+    const title = onlyNew ? `Move ${one ?? `${files.length} files`} to the ${this.binName()}?` : `Discard changes in ${one ?? `${files.length} files`}?`;
     return {
       title,
       names: files.map((f) => f.path),
@@ -80,7 +78,10 @@ export const discardMethods = {
     const files = this.unstagedUnder(path);
     if (!files.length || !this.root) return;
     if (this.settings.confirm?.discard === false) {
-      this.discard(files.map((f) => f.path), cx);
+      this.discard(
+        files.map((f) => f.path),
+        cx,
+      );
       return;
     }
     this.openDiscardDialog(files);

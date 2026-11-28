@@ -18,8 +18,7 @@ export const TEXT = {
 const RADIUS = { small: 4, control: 6, row: 7 };
 export const SIZE = { group: 30, menu: 31, row: 28, icon: 26, iconSmall: 20 };
 
-export const Icon = (name, size = 14) =>
-  svg(`mods/awsome-sidebar/icons/${name}.svg`).size(size).flex_none();
+export const Icon = (name, size = 14) => svg(`mods/awsome-sidebar/icons/${name}.svg`).size(size).flex_none();
 
 export function Badge(text) {
   // shadcn SidebarMenuBadge: 20px tall, 4px across, radius 8, 11 medium muted (docs/REQUIREMENTS.md 4.2.6).
@@ -64,16 +63,7 @@ export function IconButton({ id, icon, label, onClick, iconSize = 15, muted = fa
 }
 
 // A section heading in a list. Its chevron and click fold the section.
-export function GroupHeader({
-  id,
-  label,
-  count,
-  labelColor,
-  folded = false,
-  mono = false,
-  action,
-  onClick,
-}) {
+export function GroupHeader({ id, label, count, labelColor, folded = false, mono = false, action, onClick }) {
   // docs/REQUIREMENTS.md 4.2.6: 28px, 11 medium muted (SidebarGroupLabel); no bare count, a tooltip says it.
   const t = theme();
   return h_flex()
@@ -115,9 +105,7 @@ export function Rail(kind, mid = 15) {
     .flex_none()
     .self_stretch()
     .when(kind === "│" || kind === "├", (el) => el.child(line().bottom(0).border_l(1.5)))
-    .when(kind === "├" || kind === "└", (el) =>
-      el.child(line().h(mid).w(7).border_l(1.5).border_b(1.5).rounded_bl(6)),
-    );
+    .when(kind === "├" || kind === "└", (el) => el.child(line().h(mid).w(7).border_l(1.5).border_b(1.5).rounded_bl(6)));
 }
 
 // A popup anchored to its trigger.
@@ -151,14 +139,7 @@ export function Menu({ id, open, onOpenChange, focus, trigger, children, width =
 
 export function MenuLabel(text) {
   const t = theme();
-  return div()
-    .px(8)
-    .pt(6)
-    .pb(3)
-    .text_size(TEXT.caption)
-    .font_medium()
-    .text_color(t.dim)
-    .child(text);
+  return div().px(8).pt(6).pb(3).text_size(TEXT.caption).font_medium().text_color(t.dim).child(text);
 }
 
 export function MenuOption({ id, icon, label, selected, onClick }) {

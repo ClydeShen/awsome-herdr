@@ -31,7 +31,12 @@ export function normalizeRel(path) {
 
 // The first line of a command's stderr: what a failed search shows.
 export function firstLine(stderr) {
-  return String(stderr ?? "").split("\n").find((l) => l.trim())?.trim() ?? "Search failed";
+  return (
+    String(stderr ?? "")
+      .split("\n")
+      .find((l) => l.trim())
+      ?.trim() ?? "Search failed"
+  );
 }
 
 // The sh wrapper ends its output with "__RG_EXIT__ <code>" (rg's own status, which the pipe hides).
@@ -94,7 +99,10 @@ export function parseRgJson(stdout, limits = {}) {
     }
     const text = (data.lines.text ?? "").replace(/\r?\n$/, "");
     const subs = data.submatches ?? [];
-    const chars = byteToCharOffsets(text, subs.flatMap((s) => [s.start, s.end]));
+    const chars = byteToCharOffsets(
+      text,
+      subs.flatMap((s) => [s.start, s.end]),
+    );
     const ranges = subs.map((_, i) => [chars[2 * i], chars[2 * i + 1]]);
     if (!file) {
       file = { rel, matches: [] };

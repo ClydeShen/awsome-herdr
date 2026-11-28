@@ -45,8 +45,7 @@ function titleText(title, pane) {
     .replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}~/]+/u, "")
     .replace(/^\[ [!.] \] /, "")
     .trim();
-  if (!text || text === pane?.terminal || text.includes("@") || text.toLowerCase() === pane?.program?.key)
-    return null;
+  if (!text || text === pane?.terminal || text.includes("@") || text.toLowerCase() === pane?.program?.key) return null;
   // A path is location, not a useful tab topic.
   if (/^[~/]|^[A-Za-z]:\\/.test(text)) return null;
   return cleanName(text);

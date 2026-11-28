@@ -15,7 +15,13 @@ export const commitBoxMethods = {
       .pb(8)
       .gap(8)
       .when(Boolean(this.note), (el) =>
-        el.child(div().text_size(P.text).text_color(t.ansi1).whitespace_normal().child(this.note ?? "")),
+        el.child(
+          div()
+            .text_size(P.text)
+            .text_color(t.ansi1)
+            .whitespace_normal()
+            .child(this.note ?? ""),
+        ),
       )
       .child(TextBox({ id: "commit-message", state: this.input, focused: this.typing, label: "Commit message" }))
       .child(this.renderCommitButton())
@@ -61,13 +67,9 @@ export const commitBoxMethods = {
   renderCommitMenu() {
     const amend = this.commitMode === "amend";
     const choose = (mode) => (cx) => this.setCommitMode(mode, cx);
-    const options = [
-      MenuOption({ id: "mode-commit", icon: "commit", label: "Commit", selected: !amend, onClick: choose("commit") }),
-    ];
+    const options = [MenuOption({ id: "mode-commit", icon: "commit", label: "Commit", selected: !amend, onClick: choose("commit") })];
     if (this.hasHead) {
-      options.push(
-        MenuOption({ id: "mode-amend", icon: "amend", label: "Amend", selected: amend, onClick: choose("amend") }),
-      );
+      options.push(MenuOption({ id: "mode-amend", icon: "amend", label: "Amend", selected: amend, onClick: choose("amend") }));
     }
     return Menu({
       id: "commit-menu",

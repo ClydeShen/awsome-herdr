@@ -9,13 +9,7 @@ const LOG_FORMAT = "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%P%x00%D%x00%cn%x0
 const lines = (text) => text.split("\n").filter(Boolean);
 
 export async function readStatus(git) {
-  const status = await git([
-    "status",
-    "--porcelain=v1",
-    "-z",
-    "--no-renames",
-    "--untracked-files=all",
-  ]);
+  const status = await git(["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"]);
   if (status.code !== 0) throw Error(status.stderr || "Cannot read changes");
 
   const staged = await git(["diff", "--cached", "--numstat", "-z", ...NO_HELPERS]);
@@ -35,16 +29,7 @@ export async function readStatus(git) {
 // Untracked and conflicted files have nothing to count, so they cost one process. Returns null
 // when the file has no changes.
 export async function readFileStatus(git, path, scope) {
-  const status = await git([
-    "--literal-pathspecs",
-    "status",
-    "--porcelain=v1",
-    "-z",
-    "--no-renames",
-    "--untracked-files=all",
-    "--",
-    path,
-  ]);
+  const status = await git(["--literal-pathspecs", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", path]);
   if (status.code !== 0) throw Error(status.stderr || "Cannot read changes");
 
   const [found] = changedFiles(status.stdout, []);
@@ -53,16 +38,7 @@ export async function readFileStatus(git, path, scope) {
   let numstats = [];
   if (wanted) {
     const side = sideStaged ? ["--cached"] : [];
-    const stats = await git([
-      "--literal-pathspecs",
-      "diff",
-      ...side,
-      "--numstat",
-      "-z",
-      ...NO_HELPERS,
-      "--",
-      path,
-    ]);
+    const stats = await git(["--literal-pathspecs", "diff", ...side, "--numstat", "-z", ...NO_HELPERS, "--", path]);
     if (stats.code !== 0) throw Error(stats.stderr || "Cannot read change statistics");
     numstats = sideStaged ? [stats.stdout, ""] : ["", stats.stdout];
   }
@@ -161,26 +137,14 @@ export async function readBehind(git, committed) {
 // revs: what to walk, HEAD by default; the graph adds the upstream or every branch.
 // --date-order keeps every child before its parents, which the lane layout needs.
 export async function readLog(git, count, skip, revs = []) {
-  const log = await git([
-    "log",
-    "--no-color",
-    "--date-order",
-    "--decorate=full",
-    LOG_FORMAT,
-    "-n",
-    String(count),
-    "--skip",
-    String(skip),
-    ...revs,
-  ]);
+  const log = await git(["log", "--no-color", "--date-order", "--decorate=full", LOG_FORMAT, "-n", String(count), "--skip", String(skip), ...revs]);
   if (log.code !== 0) throw Error(log.stderr || "Cannot read history");
   return parseLog(log.stdout);
 }
 
 export async function readCommitFiles(git, hash) {
   // Together, --numstat and --name-status print only the last, so ask twice.
-  const show = (flag) =>
-    git(["show", "--diff-merges=first-parent", "--format=", "-M", "--no-ext-diff", "--no-textconv", flag, "-z", hash]);
+  const show = (flag) => git(["show", "--diff-merges=first-parent", "--format=", "-M", "--no-ext-diff", "--no-textconv", flag, "-z", hash]);
   const numstat = await show("--numstat");
   const names = await show("--name-status");
   if (numstat.code !== 0 || names.code !== 0) {

@@ -92,7 +92,10 @@ async function discoverTerminals(on, cwd) {
   const opt = { on, cwd: cwd || undefined, timeout: 10000 };
   if (!on && platform === "windows") {
     const r = await exec("where.exe", ["pwsh", "powershell", "cmd", "bash"], opt).catch(() => null);
-    const found = String(r?.stdout ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const found = String(r?.stdout ?? "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
     const has = (exe) => found.find((p) => p.toLowerCase().endsWith(BACKSLASH + exe));
     if (has("pwsh.exe")) out.push({ id: "pwsh", label: "PowerShell 7", argv: ["pwsh"] });
     if (has("powershell.exe")) out.push({ id: "powershell", label: "Windows PowerShell", argv: ["powershell"] });
@@ -100,16 +103,21 @@ async function discoverTerminals(on, cwd) {
     const gitBash = found.find((p) => /git/i.test(p) && p.toLowerCase().endsWith(BACKSLASH + "bash.exe"));
     if (gitBash) out.push({ id: "gitbash", label: "Git Bash", argv: [gitBash, "--login", "-i"] });
     const w = await exec("wsl.exe", ["-l", "-q"], opt).catch(() => null);
-    const distros = String(w?.stdout ?? "").replace(/\u0000/g, "").split(/\r?\n/).map((l) => l.trim())
+    const distros = String(w?.stdout ?? "")
+      .replace(/\u0000/g, "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
       .filter((d) => d && !/^docker-desktop/i.test(d));
     for (const d of distros) out.push({ id: `wsl-${d}`, label: d, argv: ["wsl.exe", "-d", d], tag: "WSL" });
     if (out[0]) out[0].default = true;
   } else {
     const r = await exec("cat", ["/etc/shells"], opt).catch(() => null);
-    const sh = await exec("sh", ["-c", "printf %s \"$SHELL\""], opt).catch(() => null);
+    const sh = await exec("sh", ["-c", 'printf %s "$SHELL"'], opt).catch(() => null);
     const mine = String(sh?.stdout ?? "").trim();
     const seen = new Set();
-    for (const path of String(r?.stdout ?? "").split(/\r?\n/).map((l) => l.trim())) {
+    for (const path of String(r?.stdout ?? "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())) {
       if (!path.startsWith("/")) continue;
       const base = path.split("/").pop();
       if (seen.has(base)) continue;
@@ -171,14 +179,20 @@ export default class AwsomeMenu extends View {
     // needs when it renders, so it starts none either.
     if (checking() || this.scope() === "agent") return;
     cx.spawn(async (cx) => {
-      try { this.settings = (await loadSettings(NAME, DEFAULT_SETTINGS)).settings; } catch {}
+      try {
+        this.settings = (await loadSettings(NAME, DEFAULT_SETTINGS)).settings;
+      } catch {}
       cx.notify();
       if (!stale && !unknownRepo) return;
       if (stale) checked.set(machineKey, Date.now());
       const [terminals, agents, git] = await Promise.all([
         stale ? discoverTerminals(s?.machine ?? undefined, folder).catch(() => this.terminals ?? []) : this.terminals,
         stale ? knownAgents({ on: s?.machine ?? null }).catch(() => this.agents ?? []) : this.agents,
-        unknownRepo ? exec("git", ["rev-parse", "--is-inside-work-tree"], { cwd: folder || undefined, on: s?.machine ?? undefined, timeout: 10000 }).then((r) => r.code === 0).catch(() => false) : true,
+        unknownRepo
+          ? exec("git", ["rev-parse", "--is-inside-work-tree"], { cwd: folder || undefined, on: s?.machine ?? undefined, timeout: 10000 })
+              .then((r) => r.code === 0)
+              .catch(() => false)
+          : true,
       ]);
       const next = { terminals, agents: slimAgents(agents) };
       const shown = { terminals: this.terminals, agents: this.agents ? slimAgents(this.agents) : null };
@@ -204,9 +218,14 @@ export default class AwsomeMenu extends View {
   }
 
   // Closes the popup. (Not close(): that name is Herdr's cleanup hook.)
-  dismiss() { closeOverlay(props().overlay); }
+  dismiss() {
+    closeOverlay(props().overlay);
+  }
 
-  scope() { const s = props()?.scope; return [...MENUS, "looks", "close", "killagent"].includes(s) ? s : "plus"; }
+  scope() {
+    const s = props()?.scope;
+    return [...MENUS, "looks", "close", "killagent"].includes(s) ? s : "plus";
+  }
 
   // The spaces a "spaces", "looks" or "close" popup is about, in Herdr's order.
   chosen() {
@@ -224,7 +243,14 @@ export default class AwsomeMenu extends View {
 
   // The same for a group: its color only.
   openGroupLooks(id) {
-    openOverlay({ mod: NAME, kind: "popup", frame: "none", at: "pointer", ...pickerFrame({ colors: true, icons: false }), props: { scope: "looks", groups: [id] } });
+    openOverlay({
+      mod: NAME,
+      kind: "popup",
+      frame: "none",
+      at: "pointer",
+      ...pickerFrame({ colors: true, icons: false }),
+      props: { scope: "looks", groups: [id] },
+    });
   }
 
   // ── Groups ────────────────────────────────────────────────────────────────
@@ -237,15 +263,26 @@ export default class AwsomeMenu extends View {
     const mixed = list.some((s) => (s.machine ?? null) !== machine);
     const mine = d.list.filter((g) => (g.machine ?? null) === machine);
     const now = new Set(list.map((s) => d.of[lookKey(s)] ?? null));
-    return { id: "group", label: "Group", icon: UI("folder-simple"), disabled: mixed, reason: "The spaces are on different machines",
+    return {
+      id: "group",
+      label: "Group",
+      icon: UI("folder-simple"),
+      disabled: mixed,
+      reason: "The spaces are on different machines",
       submenu: tidy([
-        ...mine.map((g) => ({ id: `g-${g.id}`, label: g.name || "Untitled", icon: now.size === 1 && now.has(g.id) ? UI("check") : undefined,
-          run: () => request("awsome-sidebar", { kind: "join", spaces: ids(list), group: g.id }) })),
+        ...mine.map((g) => ({
+          id: `g-${g.id}`,
+          label: g.name || "Untitled",
+          icon: now.size === 1 && now.has(g.id) ? UI("check") : undefined,
+          run: () => request("awsome-sidebar", { kind: "join", spaces: ids(list), group: g.id }),
+        })),
         mine.length ? "-" : null,
         { id: "g-new", label: "New group\u2026", icon: UI("plus"), run: () => request("awsome-sidebar", { kind: "newGroup", spaces: ids(list) }) },
-        list.some((s) => d.of[lookKey(s)]) ? { id: "g-out", label: "Remove from group", icon: UI("x"),
-          run: () => request("awsome-sidebar", { kind: "join", spaces: ids(list), group: null }) } : null,
-      ]) };
+        list.some((s) => d.of[lookKey(s)])
+          ? { id: "g-out", label: "Remove from group", icon: UI("x"), run: () => request("awsome-sidebar", { kind: "join", spaces: ids(list), group: null }) }
+          : null,
+      ]),
+    };
   }
 
   // A group header's menu.
@@ -255,8 +292,12 @@ export default class AwsomeMenu extends View {
     return tidy([
       { id: "rename", label: "Rename", icon: UI("pencil-simple"), run: () => request("awsome-sidebar", { kind: "rename", group: g.id }) },
       { id: "looks", label: "Appearance\u2026", icon: UI("paint-brush"), run: () => this.openGroupLooks(g.id) },
-      { id: "fold", label: g.folded ? "Expand" : "Collapse", icon: UI(g.folded ? "caret-down" : "arrows-in-line-vertical"),
-        run: () => request("awsome-sidebar", { kind: "fold", group: g.id, folded: !g.folded }) },
+      {
+        id: "fold",
+        label: g.folded ? "Expand" : "Collapse",
+        icon: UI(g.folded ? "caret-down" : "arrows-in-line-vertical"),
+        run: () => request("awsome-sidebar", { kind: "fold", group: g.id, folded: !g.folded }),
+      },
       "-",
       { id: "ungroup", label: "Ungroup", icon: UI("x"), run: () => request("awsome-sidebar", { kind: "ungroup", group: g.id }) },
     ]);
@@ -276,7 +317,7 @@ export default class AwsomeMenu extends View {
     if (gs?.length) return { color: groupData().list.find((g) => g.id === gs[0])?.color ?? null, icon: null };
     const looks = shared(LOOKS) ?? {};
     const all = list.map((s) => looks[lookKey(s)] ?? {});
-    const same = (f) => (all.length && all.every((l) => (l[f] ?? null) === (all[0][f] ?? null)) ? all[0][f] ?? null : null);
+    const same = (f) => (all.length && all.every((l) => (l[f] ?? null) === (all[0][f] ?? null)) ? (all[0][f] ?? null) : null);
     return { color: same("color"), icon: same("icon") };
   }
 
@@ -287,11 +328,33 @@ export default class AwsomeMenu extends View {
     return tidy([
       { id: "looks", label: "Appearance\u2026", icon: UI("paint-brush"), run: () => this.openLooks(list) },
       this.groupEntry(list),
-      { id: "copy", label: "Copy path", icon: UI("copy"), disabled: !paths.length, reason: "The spaces have no folders",
-        run: (cx) => { cx.write_to_clipboard(paths.join(String.fromCharCode(10))); notify({ title: "Copied", body: `${paths.length} paths`, level: "info", timeout: 2000 }); } },
+      {
+        id: "copy",
+        label: "Copy path",
+        icon: UI("copy"),
+        disabled: !paths.length,
+        reason: "The spaces have no folders",
+        run: (cx) => {
+          cx.write_to_clipboard(paths.join(String.fromCharCode(10)));
+          notify({ title: "Copied", body: `${paths.length} paths`, level: "info", timeout: 2000 });
+        },
+      },
       "-",
-      { id: "close", label: `Close ${list.length} spaces\u2026`, icon: UI("x"), danger: true,
-        run: () => openOverlay({ mod: NAME, kind: "dialog", frame: "none", width: CONFIRM.width, height: confirmHeight(this.closeText(list)), props: { scope: "close", spaces: list.map((s) => s.id) } }) },
+      {
+        id: "close",
+        label: `Close ${list.length} spaces\u2026`,
+        icon: UI("x"),
+        danger: true,
+        run: () =>
+          openOverlay({
+            mod: NAME,
+            kind: "dialog",
+            frame: "none",
+            width: CONFIRM.width,
+            height: confirmHeight(this.closeText(list)),
+            props: { scope: "close", spaces: list.map((s) => s.id) },
+          }),
+      },
     ]);
   }
 
@@ -322,9 +385,19 @@ export default class AwsomeMenu extends View {
     else if (e.act === "rename") run("pane.rename", { pane });
     else if (e.act === "pin") run("terminal.pin", { terminal, pinned: !pinned });
     else if (e.act === "park") run("terminal.park", { terminal });
-    else if (e.act === "copy") { cx.write_to_clipboard(cwd); notify({ title: "Copied", body: cwd, level: "info", timeout: 2000 }); }
-    else if (e.act === "close") {
-      if (e.ask) openOverlay({ mod: NAME, kind: "dialog", frame: "none", width: CONFIRM.width, height: confirmHeight(killText(r.status)), props: { scope: "killagent", terminal } });
+    else if (e.act === "copy") {
+      cx.write_to_clipboard(cwd);
+      notify({ title: "Copied", body: cwd, level: "info", timeout: 2000 });
+    } else if (e.act === "close") {
+      if (e.ask)
+        openOverlay({
+          mod: NAME,
+          kind: "dialog",
+          frame: "none",
+          width: CONFIRM.width,
+          height: confirmHeight(killText(r.status)),
+          props: { scope: "killagent", terminal },
+        });
       else run("terminal.kill", { terminal });
     }
   }
@@ -335,23 +408,34 @@ export default class AwsomeMenu extends View {
     const p = props();
     return tidy([
       { title: p.title },
-      ...p.choices.map((c) => (c === "-" ? "-" : { id: c.id, label: c.label, icon: c.checked ? UI("check") : undefined,
-        run: () => request("awsome-statusline", { kind: "click", item: p.item, choice: c.id }) })),
+      ...p.choices.map((c) =>
+        c === "-"
+          ? "-"
+          : {
+              id: c.id,
+              label: c.label,
+              icon: c.checked ? UI("check") : undefined,
+              run: () => request("awsome-statusline", { kind: "click", item: p.item, choice: c.id }),
+            },
+      ),
     ]);
   }
 
   entries() {
-    const s = this.space(), sid = s?.id;
+    const s = this.space(),
+      sid = s?.id;
     const scope = this.scope();
     const mac = window()?.platform === "macos";
     const reveal = mac ? "Reveal in Finder" : window()?.platform === "windows" ? "Reveal in File Explorer" : "Open in file manager";
     const hide = new Set((this.settings.terminals.hide ?? []).map((n) => String(n).toLowerCase()));
-    const extra = (this.settings.terminals.extra ?? []).map((line, i) => {
-      const at = String(line).indexOf(":");
-      const label = at > 0 ? String(line).slice(0, at).trim() : String(line).trim();
-      const argv = (at > 0 ? String(line).slice(at + 1) : String(line)).trim().split(/\s+/).filter(Boolean);
-      return { id: `extra-${i}`, label, argv };
-    }).filter((t) => t.label && t.argv.length);
+    const extra = (this.settings.terminals.extra ?? [])
+      .map((line, i) => {
+        const at = String(line).indexOf(":");
+        const label = at > 0 ? String(line).slice(0, at).trim() : String(line).trim();
+        const argv = (at > 0 ? String(line).slice(at + 1) : String(line)).trim().split(/\s+/).filter(Boolean);
+        return { id: `extra-${i}`, label, argv };
+      })
+      .filter((t) => t.label && t.argv.length);
     const terms = [...(this.terminals ?? []), ...extra].filter((t) => !hide.has(t.label.toLowerCase()));
     const agents = this.agents ?? [];
     const folder = place(s);
@@ -359,38 +443,88 @@ export default class AwsomeMenu extends View {
     let n = 0;
     const agentEntry = (a) => {
       const digit = a.installed && n < 9 ? String(++n) : null;
-      return { id: `a-${a.key}`, label: a.name, digit,
-        image: a.icon && !a.tint ? a.icon : undefined, icon: a.icon && a.tint ? a.icon : undefined,
-        keys: a.installed ? digit : "Not installed", disabled: !a.installed, reason: a.installed ? null : `${a.name} is not installed`,
-        run: () => run("tab.new", { name: a.name, space: sid, argv: a.run }) };
+      return {
+        id: `a-${a.key}`,
+        label: a.name,
+        digit,
+        image: a.icon && !a.tint ? a.icon : undefined,
+        icon: a.icon && a.tint ? a.icon : undefined,
+        keys: a.installed ? digit : "Not installed",
+        disabled: !a.installed,
+        reason: a.installed ? null : `${a.name} is not installed`,
+        run: () => run("tab.new", { name: a.name, space: sid, argv: a.run }),
+      };
     };
     return tidy([
       { title: "Terminals" },
       ...(this.terminals === null ? [{ id: "t-wait", label: "Looking for shells…", icon: SHELL, disabled: true }] : []),
-      ...terms.map((t) => ({ id: `t-${t.id}`, label: t.label, icon: SHELL, keys: t.default ? "Default" : t.tag,
-        run: () => run("tab.new", t.default ? { space: sid } : { name: t.label, space: sid, argv: t.argv }) })),
+      ...terms.map((t) => ({
+        id: `t-${t.id}`,
+        label: t.label,
+        icon: SHELL,
+        keys: t.default ? "Default" : t.tag,
+        run: () => run("tab.new", t.default ? { space: sid } : { name: t.label, space: sid, argv: t.argv }),
+      })),
       "-",
       { title: "Agents" },
       ...(this.agents === null ? [{ id: "a-wait", label: "Checking installed agents…", disabled: true }] : []),
       ...agents.filter((a) => a.installed).map(agentEntry),
-      ...(agents.some((a) => !a.installed) ? [{ id: "a-more", label: "More agents", icon: UI("dots-three"),
-        submenu: [{ title: "Not installed" }, ...agents.filter((a) => !a.installed).map(agentEntry)] }] : []),
+      ...(agents.some((a) => !a.installed)
+        ? [
+            {
+              id: "a-more",
+              label: "More agents",
+              icon: UI("dots-three"),
+              submenu: [{ title: "Not installed" }, ...agents.filter((a) => !a.installed).map(agentEntry)],
+            },
+          ]
+        : []),
       "-",
-      { id: "wt-new", label: "New worktree…", icon: UI("git-branch"), disabled: this.git !== true, reason: this.git === false ? "Not a Git repository" : "Checking Git…",
-        run: () => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: sid, folder, action: "new" } }) },
-      { id: "wt-open", label: "Open worktree…", icon: UI("tree-structure"), disabled: this.git !== true, reason: this.git === false ? "Not a Git repository" : "Checking Git…",
-        run: () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: sid, folder, action: "open" } }) },
-      ...(scope === "space" ? [
-        "-",
-        { id: "rename", label: "Rename", icon: UI("pencil-simple"), keys: keyFor("space.rename", mac), run: () => run("space.rename", { id: sid }) },
-        { id: "looks", label: "Appearance\u2026", icon: UI("paint-brush"), run: () => this.openLooks([s]) },
-        this.groupEntry([s]),
-        { id: "reveal", label: reveal, icon: UI("folder-open"), disabled: !folder || Boolean(s?.machine), reason: s?.machine ? "The space is on another machine" : "The space has no folder",
-          run: () => revealFolder(folder).catch(say("Could not open the folder")) },
-        { id: "copy", label: "Copy path", icon: UI("copy"), disabled: !folder, reason: "The space has no folder", run: (cx) => { cx.write_to_clipboard(folder); notify({ title: "Copied", body: folder, level: "info", timeout: 2000 }); } },
-        "-",
-        { id: "close", label: "Close space…", icon: UI("x"), danger: true, run: () => run("space.close", { id: sid }) },
-      ] : []),
+      {
+        id: "wt-new",
+        label: "New worktree…",
+        icon: UI("git-branch"),
+        disabled: this.git !== true,
+        reason: this.git === false ? "Not a Git repository" : "Checking Git…",
+        run: () => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: sid, folder, action: "new" } }),
+      },
+      {
+        id: "wt-open",
+        label: "Open worktree…",
+        icon: UI("tree-structure"),
+        disabled: this.git !== true,
+        reason: this.git === false ? "Not a Git repository" : "Checking Git…",
+        run: () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: sid, folder, action: "open" } }),
+      },
+      ...(scope === "space"
+        ? [
+            "-",
+            { id: "rename", label: "Rename", icon: UI("pencil-simple"), keys: keyFor("space.rename", mac), run: () => run("space.rename", { id: sid }) },
+            { id: "looks", label: "Appearance\u2026", icon: UI("paint-brush"), run: () => this.openLooks([s]) },
+            this.groupEntry([s]),
+            {
+              id: "reveal",
+              label: reveal,
+              icon: UI("folder-open"),
+              disabled: !folder || Boolean(s?.machine),
+              reason: s?.machine ? "The space is on another machine" : "The space has no folder",
+              run: () => revealFolder(folder).catch(say("Could not open the folder")),
+            },
+            {
+              id: "copy",
+              label: "Copy path",
+              icon: UI("copy"),
+              disabled: !folder,
+              reason: "The space has no folder",
+              run: (cx) => {
+                cx.write_to_clipboard(folder);
+                notify({ title: "Copied", body: folder, level: "info", timeout: 2000 });
+              },
+            },
+            "-",
+            { id: "close", label: "Close space…", icon: UI("x"), danger: true, run: () => run("space.close", { id: sid }) },
+          ]
+        : []),
     ]);
   }
 
@@ -399,8 +533,16 @@ export default class AwsomeMenu extends View {
     if (scope === "looks") return this.renderLooks();
     if (scope === "close") return this.renderClose();
     if (scope === "killagent") return this.renderKillAgent();
-    const entries = scope === "spaces" ? this.manyEntries() : scope === "group" ? this.groupEntries()
-      : scope === "statusline" ? this.statusEntries() : scope === "agent" ? this.agentEntries() : this.entries();
+    const entries =
+      scope === "spaces"
+        ? this.manyEntries()
+        : scope === "group"
+          ? this.groupEntries()
+          : scope === "statusline"
+            ? this.statusEntries()
+            : scope === "agent"
+              ? this.agentEntries()
+              : this.entries();
     const size = menuFrame(entries);
     const known = shared(`${NAME}.size`) ?? {};
     // The write waits until this render is over, so it does not set off another render.
@@ -410,19 +552,53 @@ export default class AwsomeMenu extends View {
         setShared(`${NAME}.size`, { ...(shared(`${NAME}.size`) ?? {}), [scope]: size });
       });
     }
-    const go = (e, cx) => { this.dismiss(); e.run(cx); };
+    const go = (e, cx) => {
+      this.dismiss();
+      e.run(cx);
+    };
     const nav = this.nav;
-    return div().size_full().track_focus(this.handle)
+    return div()
+      .size_full()
+      .track_focus(this.handle)
       .on_key_down((ev, cx) => {
         const digit = !nav.open && /^[1-9]$/.test(ev.key) ? entries.find((e) => e.digit === ev.key) : null;
-        if (digit) { cx.stop_propagation(); go(digit, cx); return; }
-        if (!menuNav(nav, entries, ev.key, (e) => go(e, cx), () => this.dismiss())) return;
-        cx.stop_propagation(); cx.notify();
+        if (digit) {
+          cx.stop_propagation();
+          go(digit, cx);
+          return;
+        }
+        if (
+          !menuNav(
+            nav,
+            entries,
+            ev.key,
+            (e) => go(e, cx),
+            () => this.dismiss(),
+          )
+        )
+          return;
+        cx.stop_propagation();
+        cx.notify();
       })
-      .child(menuView({ id: NAME, entries, at: nav.at, run: go, open: nav.open, subAt: nav.subAt,
-        onOpen: (id, cx) => { if (nav.open !== id) { nav.open = id; nav.subAt = -1; cx.notify(); } },
-        onDismiss: () => this.dismiss(),
-        onSize: (s) => reportRendered(this, { scope, width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }) }));
+      .child(
+        menuView({
+          id: NAME,
+          entries,
+          at: nav.at,
+          run: go,
+          open: nav.open,
+          subAt: nav.subAt,
+          onOpen: (id, cx) => {
+            if (nav.open !== id) {
+              nav.open = id;
+              nav.subAt = -1;
+              cx.notify();
+            }
+          },
+          onDismiss: () => this.dismiss(),
+          onSize: (s) => reportRendered(this, { scope, width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }),
+        }),
+      );
   }
 }
 
@@ -435,26 +611,58 @@ Object.assign(AwsomeMenu.prototype, {
     const cells = pickerCells({ hues, ...parts });
     const nav = this.nav;
     const pick = (c) => this.pick(c.kind, c.value);
-    return div().size_full().track_focus(this.handle)
+    return div()
+      .size_full()
+      .track_focus(this.handle)
       .on_key_down((ev, cx) => {
         if (!pickerNav(nav, cells, ev.key, pick, () => this.dismiss())) return;
-        cx.stop_propagation(); cx.notify();
+        cx.stop_propagation();
+        cx.notify();
       })
-      .child(pickerView({ id: `${NAME}-looks`, hues, ...parts, color: cur.color, icon: cur.icon, at: nav.at,
-        onPick: (kind, value) => this.pick(kind, value), onDismiss: () => this.dismiss(),
-        onSize: (s) => reportRendered(this, { scope: "looks", width: Math.round(s.width), height: Math.round(s.height), expected: pickerFrame(parts), at: Date.now() }) }));
+      .child(
+        pickerView({
+          id: `${NAME}-looks`,
+          hues,
+          ...parts,
+          color: cur.color,
+          icon: cur.icon,
+          at: nav.at,
+          onPick: (kind, value) => this.pick(kind, value),
+          onDismiss: () => this.dismiss(),
+          onSize: (s) =>
+            reportRendered(this, { scope: "looks", width: Math.round(s.width), height: Math.round(s.height), expected: pickerFrame(parts), at: Date.now() }),
+        }),
+      );
   },
 
   renderClose() {
     const list = this.chosen();
     const text = this.closeText(list);
-    const yes = () => { this.dismiss(); for (const s of list) run("space.close", { id: s.id, confirmed: true }); };
+    const yes = () => {
+      this.dismiss();
+      for (const s of list) run("space.close", { id: s.id, confirmed: true });
+    };
     const size = { width: CONFIRM.width, height: confirmHeight(text) };
-    return div().w(size.width).h(size.height).track_focus(this.handle)
+    return div()
+      .w(size.width)
+      .h(size.height)
+      .track_focus(this.handle)
       .on_size_change((s) => reportRendered(this, { scope: "close", width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }))
-      .on_key_down((ev, cx) => { if (confirmKey(ev.key, yes, () => this.dismiss())) cx.stop_propagation(); })
-      .child(confirmView({ id: `${NAME}-close`, title: `Close ${list.length} spaces?`, ...text, action: "Close spaces", danger: true,
-        onConfirm: yes, onCancel: () => this.dismiss(), mono: MONO }));
+      .on_key_down((ev, cx) => {
+        if (confirmKey(ev.key, yes, () => this.dismiss())) cx.stop_propagation();
+      })
+      .child(
+        confirmView({
+          id: `${NAME}-close`,
+          title: `Close ${list.length} spaces?`,
+          ...text,
+          action: "Close spaces",
+          danger: true,
+          onConfirm: yes,
+          onCancel: () => this.dismiss(),
+          mono: MONO,
+        }),
+      );
   },
 
   // The confirmation for closing a working or blocked agent (§4.2.7). Enter closes it, Esc keeps it.
@@ -463,12 +671,32 @@ Object.assign(AwsomeMenu.prototype, {
     const r = readAgent(terminal);
     const text = killText(r?.status);
     const size = { width: CONFIRM.width, height: confirmHeight(text) };
-    const yes = () => { this.dismiss(); run("terminal.kill", { terminal }); };
-    return div().w(size.width).h(size.height).track_focus(this.handle)
-      .on_size_change((s) => reportRendered(this, { scope: "killagent", width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }))
-      .on_key_down((ev, cx) => { if (confirmKey(ev.key, yes, () => this.dismiss())) cx.stop_propagation(); })
-      .child(confirmView({ id: `${NAME}-killagent`, title: `Close ${r?.name ?? "agent"}?`, ...text, action: "Close agent", danger: true,
-        onConfirm: yes, onCancel: () => this.dismiss(), mono: MONO }));
+    const yes = () => {
+      this.dismiss();
+      run("terminal.kill", { terminal });
+    };
+    return div()
+      .w(size.width)
+      .h(size.height)
+      .track_focus(this.handle)
+      .on_size_change((s) =>
+        reportRendered(this, { scope: "killagent", width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }),
+      )
+      .on_key_down((ev, cx) => {
+        if (confirmKey(ev.key, yes, () => this.dismiss())) cx.stop_propagation();
+      })
+      .child(
+        confirmView({
+          id: `${NAME}-killagent`,
+          title: `Close ${r?.name ?? "agent"}?`,
+          ...text,
+          action: "Close agent",
+          danger: true,
+          onConfirm: yes,
+          onCancel: () => this.dismiss(),
+          mono: MONO,
+        }),
+      );
   },
 });
 
@@ -480,4 +708,3 @@ async function revealFolder(abs) {
   else if (platform === "windows") await exec("explorer.exe", [abs.split("/").join(BACKSLASH)], opt);
   else await exec("xdg-open", [abs], opt);
 }
-

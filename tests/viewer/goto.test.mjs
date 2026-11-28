@@ -37,19 +37,30 @@ test("gotoOf: keeps a valid line and range, drops the rest", () => {
 const copy = (entry, shown = {}) => {
   const writes = [];
   const code = { value: () => text, set_selected_range: (r) => code.sel.push(r), sel: [] };
-  const self = Object.assign({
-    slot: false,
-    viewerId: "v1",
-    file: { path: "/a.js" },
-    viewerFile: null,
-    text,
-    code,
-    entry,
-    viewerEntry() { return this.entry; },
-    setViewer(id, change) { writes.push(change); this.entry = { ...this.entry, ...change }; },
-    showsPreview() { return false; },
-    writes,
-  }, viewerGotoMethods, shown);
+  const self = Object.assign(
+    {
+      slot: false,
+      viewerId: "v1",
+      file: { path: "/a.js" },
+      viewerFile: null,
+      text,
+      code,
+      entry,
+      viewerEntry() {
+        return this.entry;
+      },
+      setViewer(id, change) {
+        writes.push(change);
+        this.entry = { ...this.entry, ...change };
+      },
+      showsPreview() {
+        return false;
+      },
+      writes,
+    },
+    viewerGotoMethods,
+    shown,
+  );
   return self;
 };
 

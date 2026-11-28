@@ -14,9 +14,7 @@ export const viewerCodeMethods = {
     const runs = this.lineRuns(lines, cx);
     const rows = buildRows(lines, this.hunks ?? [], this.openHunks);
     const height = rowHeight();
-    const sized = rows.some((row) => row.type === "removed")
-      ? rows.map((row) => (row.type === "removed" ? REMOVED_ROW : height))
-      : height;
+    const sized = rows.some((row) => row.type === "removed") ? rows.map((row) => (row.type === "removed" ? REMOVED_ROW : height)) : height;
     const listId = `viewer-lines-${this.viewerId}-${this.file.path}`;
     const list = v_virtual_list(
       listId,
@@ -26,7 +24,12 @@ export const viewerCodeMethods = {
       (range) => rows.slice(range.start, range.end).map((row) => this.fileRow(row, runs)),
     )
       // A handler per list, not per row: Herdr's virtual lists allow no handlers in a row.
-      .on_item_click((key, cx) => this.toggleChange(rows.find((row) => row.key === key), cx))
+      .on_item_click((key, cx) =>
+        this.toggleChange(
+          rows.find((row) => row.key === key),
+          cx,
+        ),
+      )
       .size_full();
     const widest = lines.reduce((most, line) => Math.max(most, line.length), 0);
     return div()
@@ -83,10 +86,15 @@ export const viewerCodeMethods = {
       this.runsFor = lines;
       this.runsPath = path;
       if (lines.length <= WHOLE_FILE_LINES)
-        this.colorLater(lines, lexerLanguage(path), {
-          live: () => this.runsFor === lines && this.runsPath === path,
-          done: (runs) => (this.runs = runs),
-        }, cx);
+        this.colorLater(
+          lines,
+          lexerLanguage(path),
+          {
+            live: () => this.runsFor === lines && this.runsPath === path,
+            done: (runs) => (this.runs = runs),
+          },
+          cx,
+        );
     }
     return this.runs;
   },
@@ -146,21 +154,11 @@ export const viewerCodeMethods = {
   fileRow(row, lineRuns) {
     const t = theme();
     if (row.type === "removed")
-      return h_flex()
-        .id(`viewer-${row.key}`)
-        .h(REMOVED_ROW)
-        .w_full()
-        .items_center()
-        .cursor_pointer()
-        .child(div().h(2).w_full().bg(t.ansi1));
+      return h_flex().id(`viewer-${row.key}`).h(REMOVED_ROW).w_full().items_center().cursor_pointer().child(div().h(2).w_full().bg(t.ansi1));
     const old = row.type === "old";
     const open = row.hunk && this.openHunks.has(hunkKey(row.hunk));
     // A line whose old version is showing reads as what replaced it.
-    const color = old
-      ? t.ansi1
-      : row.hunk
-        ? { added: t.ansi2, changed: open ? t.ansi2 : t.ansi3 }[row.hunk.kind]
-        : null;
+    const color = old ? t.ansi1 : row.hunk ? { added: t.ansi2, changed: open ? t.ansi2 : t.ansi3 }[row.hunk.kind] : null;
     const SYNTAX = syntaxColors(t);
     const runs = old ? [{ text: row.text, kind: "old" }] : this.rowRuns(row, lineRuns);
     return h_flex()

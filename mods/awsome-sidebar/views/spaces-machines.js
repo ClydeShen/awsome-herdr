@@ -44,10 +44,7 @@ export const machineMethods = {
 
   // A machine that was rebuilt or replaced: one click connects to the new one.
   rebuilt(machine) {
-    return (
-      machine?.state === "unreachable" &&
-      /^a different core answers there \("[^"]+"\)$/.test(machine.why ?? "")
-    );
+    return machine?.state === "unreachable" && /^a different core answers there \("[^"]+"\)$/.test(machine.why ?? "");
   },
 
   // The command that fixes a machine waiting for a password or a host key.
@@ -71,7 +68,16 @@ export const machineMethods = {
           .gap(5)
           .items_center()
           // The full command only when it's cut off: the sidebar less its padding and the copy button (L20).
-          .child(div().flex_1().min_w(0).truncate().when(login.length * 6.5 > (this.width ?? 260) - 48, (el) => el.tooltip(login)).text_size(TEXT.small).text_color(t.muted).child(login))
+          .child(
+            div()
+              .flex_1()
+              .min_w(0)
+              .truncate()
+              .when(login.length * 6.5 > (this.width ?? 260) - 48, (el) => el.tooltip(login))
+              .text_size(TEXT.small)
+              .text_color(t.muted)
+              .child(login),
+          )
           .child(
             div()
               .id(`machine-login-copy-${m}`)
@@ -179,66 +185,73 @@ export const machineMethods = {
       })
       .child(Icon(m ? "server" : "monitor", 13));
     if (collapsed) return head;
-    return head
-      .child(
-        div()
-          .flex_1()
-          .truncate()
-          .child(m ?? "This computer"),
-      )
-      .when(!connected && !rebuilt && !login, (el) =>
-        el.child(
+    return (
+      head
+        .child(
           div()
-            .flex_none()
-            .child((machine?.state ?? "asleep").replace(/_/g, " ")),
-        ),
-      )
-      // Rebuilt or replaced: one click connects to the core that answers there now.
-      .when(rebuilt, (el) =>
-        el.child(
-          h_flex()
-            .flex_none()
-            .gap(3)
-            .items_center()
-            .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
-            .child(
-              div()
-                .id(`machine-connect-${m}`)
-                .text_color(repair?.error ? t.blocked : t.muted)
-                .hover((s) => s.text_color(t.foreground))
-                .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
-                .on_click((_e, cx) => {
-                  cx.stop_propagation();
-                  this.reconnect(machine, cx);
-                })
-                .child(repair?.busy ? "Connecting…" : "Connect"),
-            ),
-        ),
-      )
-      // The core says the machine stops its agents when the connection ends.
-      .when(machine?.keeps_running_after_logout === false, (el) =>
-        el.child(
+            .flex_1()
+            .truncate()
+            .child(m ?? "This computer"),
+        )
+        .when(!connected && !rebuilt && !login, (el) =>
+          el.child(
+            div()
+              .flex_none()
+              .child((machine?.state ?? "asleep").replace(/_/g, " ")),
+          ),
+        )
+        // Rebuilt or replaced: one click connects to the core that answers there now.
+        .when(rebuilt, (el) =>
+          el.child(
+            h_flex()
+              .flex_none()
+              .gap(3)
+              .items_center()
+              .child(
+                div()
+                  .max_w(140)
+                  .truncate()
+                  .child(repair?.error || "rebuilt ·"),
+              )
+              .child(
+                div()
+                  .id(`machine-connect-${m}`)
+                  .text_color(repair?.error ? t.blocked : t.muted)
+                  .hover((s) => s.text_color(t.foreground))
+                  .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
+                  .on_click((_e, cx) => {
+                    cx.stop_propagation();
+                    this.reconnect(machine, cx);
+                  })
+                  .child(repair?.busy ? "Connecting…" : "Connect"),
+              ),
+          ),
+        )
+        // The core says the machine stops its agents when the connection ends.
+        .when(machine?.keeps_running_after_logout === false, (el) =>
+          el.child(
+            div()
+              .id(`machine-logout-${m}`)
+              .flex_none()
+              .text_color(t.blocked)
+              .tooltip("Agents stop when you disconnect. Click for the fix.")
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                openOverlay({ mod: "machine-add", kind: "dialog", width: 560 });
+              })
+              .child("⚠"),
+          ),
+        )
+        .when(connected, (el) => el.child(this.machineAddButton(m, t)))
+        .child(
           div()
-            .id(`machine-logout-${m}`)
+            .size(6)
+            .rounded(3)
             .flex_none()
-            .text_color(t.blocked)
-            .tooltip("Agents stop when you disconnect. Click for the fix.")
-            .on_click((_e, cx) => {
-              cx.stop_propagation();
-              openOverlay({ mod: "machine-add", kind: "dialog", width: 560 });
-            })
-            .child("⚠"),
-        ),
-      )
-      .when(connected, (el) => el.child(this.machineAddButton(m, t)))
-      .child(
-        div()
-          .size(6)
-          .rounded(3)
-          .flex_none()
-          .bg(connected ? t.ansi2 : t.dim),
-      )
-      .child(Icon(`chevron-${this.folded.has(m) ? "right" : "down"}`, 11));
+            .bg(connected ? t.ansi2 : t.dim),
+        )
+        .child(Icon(`chevron-${this.folded.has(m) ? "right" : "down"}`, 11))
+    );
   },
 
   machineAddButton(m, t) {

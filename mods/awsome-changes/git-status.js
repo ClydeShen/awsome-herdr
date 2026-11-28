@@ -6,12 +6,17 @@
 // U D A R M, the first that holds: conflict, deleted, new (untracked, added, copied), renamed,
 // modified (the rest, type changes too). "" for no change (" ", "!!").
 export const gitLetter = (code) =>
-  /U/.test(code) || code === "AA" || code === "DD" ? "U"
-    : code.includes("D") ? "D"
-    : code === "??" || code.includes("A") || code.includes("C") ? "A"
-    : code.includes("R") ? "R"
-    : /[MT]/.test(code) ? "M"
-    : "";
+  /U/.test(code) || code === "AA" || code === "DD"
+    ? "U"
+    : code.includes("D")
+      ? "D"
+      : code === "??" || code.includes("A") || code.includes("C")
+        ? "A"
+        : code.includes("R")
+          ? "R"
+          : /[MT]/.test(code)
+            ? "M"
+            : "";
 
 const TOKEN = { M: "ansi3", A: "ansi2", D: "ansi1", R: "ansi6", U: "ansi5" };
 export const gitColor = (t, letter) => (letter ? t[TOKEN[letter]] : null);

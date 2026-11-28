@@ -100,7 +100,11 @@ export function headingAnchor(title) {
     .replace(/\s/g, "-");
 }
 
-const attribute = (tag, name) => new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag)?.slice(1).find((v) => v != null);
+const attribute = (tag, name) =>
+  new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i")
+    .exec(tag)
+    ?.slice(1)
+    .find((v) => v != null);
 const pixels = (value) => (/^\d+$/.test(value ?? "") ? Number(value) : undefined);
 
 // A line made only of pictures, as `{ items }`, or null when anything else is on it:
@@ -147,7 +151,7 @@ export function imageLine(line, refs, folder) {
       const item = markdownImage();
       const end = item && sticky(LINK_END);
       if (!end) return null;
-      items.push({ ...item, href: end[3] != null ? refs.get(end[3].toLowerCase()) ?? null : (end[1] ?? end[2]) });
+      items.push({ ...item, href: end[3] != null ? (refs.get(end[3].toLowerCase()) ?? null) : (end[1] ?? end[2]) });
       continue;
     }
     if (rest[at] === "!") {
@@ -255,8 +259,11 @@ export function markdownBlocks(text, folder) {
   flush();
   // One plain picture on its own stays the simple shape the viewer has always drawn.
   return blocks.map((block) => {
-    const only = block.type === "images" && block.rows.length === 1 && block.rows[0].items.length === 1 && !block.rows[0].bullet ? block.rows[0].items[0] : null;
-    return only && !only.href && !only.width && !only.height ? { type: "image", alt: only.alt, ...(only.path ? { path: only.path } : { url: only.url }) } : block;
+    const only =
+      block.type === "images" && block.rows.length === 1 && block.rows[0].items.length === 1 && !block.rows[0].bullet ? block.rows[0].items[0] : null;
+    return only && !only.href && !only.width && !only.height
+      ? { type: "image", alt: only.alt, ...(only.path ? { path: only.path } : { url: only.url }) }
+      : block;
   });
 }
 
@@ -319,8 +326,7 @@ export function buildRows(lines, hunks, open) {
     if (hunk.kind === "removed") removedAt.set(Math.min(hunk.line, lines.length), hunk);
     else {
       startingAt.set(hunk.line, hunk);
-      for (let i = hunk.line; i < Math.min(hunk.line + (hunk.count ?? lines.length), lines.length); i++)
-        covering.set(i, hunk);
+      for (let i = hunk.line; i < Math.min(hunk.line + (hunk.count ?? lines.length), lines.length); i++) covering.set(i, hunk);
     }
   }
   const rows = [];
@@ -342,8 +348,7 @@ export function buildRows(lines, hunks, open) {
     }
     const starting = startingAt.get(i);
     if (starting && open.has(hunkKey(starting))) oldRows(starting);
-    if (i < lines.length)
-      rows.push({ key: `line-${i}`, type: "line", number: i + 1, text: lines[i], hunk: covering.get(i) });
+    if (i < lines.length) rows.push({ key: `line-${i}`, type: "line", number: i + 1, text: lines[i], hunk: covering.get(i) });
   }
   return rows;
 }
@@ -355,9 +360,7 @@ export const hunkKey = (hunk) => `${hunk.kind}-${hunk.oldStart}`;
 export function viewable(text) {
   if (text === null) return { problem: "This file is no longer available." };
   if (text.includes("\0")) return { problem: "This is a binary file, so there's no text to show." };
-  return text.length > MAX_CHARS
-    ? { text: `${text.slice(0, MAX_CHARS)}\n… (file truncated)`, truncated: true }
-    : { text };
+  return text.length > MAX_CHARS ? { text: `${text.slice(0, MAX_CHARS)}\n… (file truncated)`, truncated: true } : { text };
 }
 
 // A file's text as the editor holds it: line feeds only, no byte order mark. What was taken

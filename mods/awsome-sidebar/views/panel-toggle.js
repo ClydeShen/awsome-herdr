@@ -27,15 +27,7 @@ export class PanelToggle {
   render() {
     const t = theme();
     const panel = this.panel();
-    const bar = h_flex()
-      .id("panel-toggle-bar")
-      .size_full()
-      .pr(10)
-      .items_center()
-      .justify_end()
-      .bg(t.chrome)
-      .border_b(1)
-      .border_color(t.border);
+    const bar = h_flex().id("panel-toggle-bar").size_full().pr(10).items_center().justify_end().bg(t.chrome).border_b(1).border_color(t.border);
     if (!panel) return bar;
     return bar.child(
       IconButton({

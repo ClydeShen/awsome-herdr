@@ -11,8 +11,7 @@ export const viewerFileMethods = {
     if (!file || !this.gutterOn || this.diffing || isImage(file.path)) return;
     this.diffing = file;
     cx.spawn(async (cx) => {
-      const git = (args) =>
-        exec("git", ["--no-optional-locks", ...args], { cwd: file.root, on: file.on }).catch(() => null);
+      const git = (args) => exec("git", ["--no-optional-locks", ...args], { cwd: file.root, on: file.on }).catch(() => null);
       let marks = [];
       const status = await git(["status", "--porcelain=v1", "--", file.path]);
       if (status?.code === 0 && status.stdout.startsWith("??")) {
@@ -133,7 +132,15 @@ export const viewerFileMethods = {
 
   // The editor is what's on screen: not an image, a problem, the preview or changed lines.
   editorShown() {
-    return Boolean(this.code) && !(this.file && isImage(this.file.path)) && !this.problem && this.text !== undefined && !this.showsPreview() && !this.gutterOn && (!this.slot || this.slotShown());
+    return (
+      Boolean(this.code) &&
+      !(this.file && isImage(this.file.path)) &&
+      !this.problem &&
+      this.text !== undefined &&
+      !this.showsPreview() &&
+      !this.gutterOn &&
+      (!this.slot || this.slotShown())
+    );
   },
 
   isActive() {

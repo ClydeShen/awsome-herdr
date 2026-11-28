@@ -17,13 +17,7 @@
       "description": "The mod's name, as Herdr shows it."
     },
     "place": {
-      "enum": [
-        "left",
-        "right",
-        "top",
-        "bottom",
-        "none"
-      ],
+      "enum": ["left", "right", "top", "bottom", "none"],
       "description": "Where Herdr first docks the mod. \"none\": only where a layout or another mod puts it."
     },
     "size": {
@@ -40,11 +34,7 @@
       "description": "How mod.open shows it.",
       "properties": {
         "kind": {
-          "enum": [
-            "dialog",
-            "popup",
-            "window"
-          ]
+          "enum": ["dialog", "popup", "window"]
         },
         "width": {
           "type": "number",
@@ -218,10 +208,7 @@
             "file": {
               "title": "File refresh",
               "description": "How often a file on another machine, or one that can't be watched, is read again. A file on this machine follows its folder's changes, and is also read again every 10 seconds as a safety net.",
-              "type": [
-                "string",
-                "integer"
-              ],
+              "type": ["string", "integer"],
               "format": "duration",
               "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
               "default": "2s"
@@ -247,20 +234,13 @@
         "markdown": {
           "title": "Markdown opens as",
           "type": "string",
-          "enum": [
-            "preview",
-            "code"
-          ],
+          "enum": ["preview", "code"],
           "default": "code"
         },
         "wrap": {
           "title": "Wrap lines",
           "type": "string",
-          "enum": [
-            "markdown",
-            "on",
-            "off"
-          ],
+          "enum": ["markdown", "on", "off"],
           "x-labels": {
             "markdown": "Markdown only",
             "on": "All files",

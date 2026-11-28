@@ -47,7 +47,15 @@ export const viewerPreviewMethods = {
     }
     this.imageReading = file;
     cx.spawn(async (cx) => {
-      const { program, args } = pickCopyImage(file.path, absolute(CACHE), this.viewerId, extension(file.path), absolute(this.imageCopy), window()?.platform, Boolean(this.imageCopy));
+      const { program, args } = pickCopyImage(
+        file.path,
+        absolute(CACHE),
+        this.viewerId,
+        extension(file.path),
+        absolute(this.imageCopy),
+        window()?.platform,
+        Boolean(this.imageCopy),
+      );
       const result = await exec(program, args, { timeout: 10000 }).catch(() => null);
       const copy = result?.code === 0 ? `${CACHE}/${result.stdout.trim()}` : null;
       if (copy) {
@@ -62,7 +70,7 @@ export const viewerPreviewMethods = {
           cx.notify();
         }
       }
-      const obsolete = [...(this.imageCopies ?? [])].filter(path => this.closed || path !== this.imageShown);
+      const obsolete = [...(this.imageCopies ?? [])].filter((path) => this.closed || path !== this.imageShown);
       const batch = obsolete.slice(0, 32);
       const deferred = obsolete.slice(32);
       for (const path of batch) {
@@ -87,13 +95,7 @@ export const viewerPreviewMethods = {
     if (this.file.on) return Message("Images on another machine can't be shown here.");
     if (this.problem) return Message(this.problem);
     if (!this.imageShown) return Message("Loading…");
-    return h_flex()
-      .id("viewer-image")
-      .flex_1()
-      .min_h(0)
-      .min_w(0)
-      .p(16)
-      .child(image(this.imageShown).flex_1().min_w(0).h_full());
+    return h_flex().id("viewer-image").flex_1().min_h(0).min_w(0).p(16).child(image(this.imageShown).flex_1().min_w(0).h_full());
   },
 
   // Preview or Code, chosen per tab and kept in the registry, else the setting (source first,
@@ -118,9 +120,7 @@ export const viewerPreviewMethods = {
 
   // Every picture a Markdown file shows, on its own line or in a row.
   markdownSources() {
-    return this.previewBlocks().flatMap((block) =>
-      block.type === "image" ? [block] : block.type === "images" ? block.rows.flatMap((row) => row.items) : [],
-    );
+    return this.previewBlocks().flatMap((block) => (block.type === "image" ? [block] : block.type === "images" ? block.rows.flatMap((row) => row.items) : []));
   },
 
   // A Markdown file's pictures, copied into the cache the way the image viewer does. One from
@@ -260,10 +260,15 @@ export const viewerPreviewMethods = {
     if (!block.runs && !block.queued) {
       block.queued = true;
       if (lines.length <= WHOLE_FILE_LINES)
-        this.colorLater(lines, fenceLanguage(block.lang), {
-          live: () => this.blocks?.includes(block),
-          done: (runs) => (block.runs = runs),
-        }, cx);
+        this.colorLater(
+          lines,
+          fenceLanguage(block.lang),
+          {
+            live: () => this.blocks?.includes(block),
+            done: (runs) => (block.runs = runs),
+          },
+          cx,
+        );
     }
     const blockRuns = block.runs ?? lines.map((line) => [{ text: line, kind: null }]);
     const widest = lines.reduce((n, line) => Math.max(n, line.length), 0);
@@ -284,7 +289,12 @@ export const viewerPreviewMethods = {
           .pr(2)
           .items_center()
           .justify_between()
-          .child(div().text_size(TEXT.caption).text_color(t.dim).child(block.lang || " "))
+          .child(
+            div()
+              .text_size(TEXT.caption)
+              .text_color(t.dim)
+              .child(block.lang || " "),
+          )
           .child(
             IconButton({
               id: `viewer-code-copy-${i}`,
@@ -369,7 +379,10 @@ export const viewerPreviewMethods = {
             .when(section, (el) => el.mt(12))
             .gap(10)
             .child(
-              div().border_b_1().border_color(theme().border).pb(5)
+              div()
+                .border_b_1()
+                .border_color(theme().border)
+                .pb(5)
                 .child(markdown(id, [heading[1], "", ...references].join("\n"))),
             )
             .when(lines.length > references.length, (el) => el.child(markdown(`${id}-body`, body)));

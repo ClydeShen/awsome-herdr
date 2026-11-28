@@ -246,10 +246,7 @@ export function insertLine(text, sel, dir) {
 // Select whole lines. Covered lines are extended by the next line; otherwise the
 // selection grows to whole touched lines. The edit itself is a no-op.
 export function selectLine(text, sel) {
-  const covers =
-    sel.start !== sel.end &&
-    sel.start === lineStartAt(text, sel.start) &&
-    (sel.end === text.length || sel.end === lineStartAt(text, sel.end));
+  const covers = sel.start !== sel.end && sel.start === lineStartAt(text, sel.start) && (sel.end === text.length || sel.end === lineStartAt(text, sel.end));
   let start;
   let end;
   if (covers) {

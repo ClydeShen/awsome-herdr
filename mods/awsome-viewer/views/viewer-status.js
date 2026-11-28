@@ -19,15 +19,34 @@ export const viewerStatusMethods = {
     if (!this.isActive()) return null;
     if (!this.editorShown()) return this.statusShown ? [] : null;
     return [
-        { id: "pos", name: "Cursor position", side: "left", order: 30, keep: 90, text: this.cursorText(), tip: "Go to line" },
-        { id: "ind", name: "Indentation", side: "left", order: 40, keep: 60, icon: INDENT_ICON, text: this.indentText(), tip: "Indentation", choices: this.indentChoices() },
-        { id: "enc", name: "Encoding", side: "left", order: 50, keep: 40, text: this.bom ? "UTF-8 BOM" : "UTF-8", tip: "Encoding" },
-        { id: "eol", name: "Line endings", side: "left", order: 60, keep: 70, text: this.eol === "\r\n" ? "CRLF" : "LF", tip: "Line endings", choices: [
+      { id: "pos", name: "Cursor position", side: "left", order: 30, keep: 90, text: this.cursorText(), tip: "Go to line" },
+      {
+        id: "ind",
+        name: "Indentation",
+        side: "left",
+        order: 40,
+        keep: 60,
+        icon: INDENT_ICON,
+        text: this.indentText(),
+        tip: "Indentation",
+        choices: this.indentChoices(),
+      },
+      { id: "enc", name: "Encoding", side: "left", order: 50, keep: 40, text: this.bom ? "UTF-8 BOM" : "UTF-8", tip: "Encoding" },
+      {
+        id: "eol",
+        name: "Line endings",
+        side: "left",
+        order: 60,
+        keep: 70,
+        text: this.eol === "\r\n" ? "CRLF" : "LF",
+        tip: "Line endings",
+        choices: [
           { id: "lf", label: "LF", checked: this.eol !== "\r\n" },
           { id: "crlf", label: "CRLF", checked: this.eol === "\r\n" },
-        ] },
-        { id: "wrap", name: "Wrap lines", side: "left", order: 70, keep: 30, icon: WRAP_ICON, tip: "Wrap lines", active: this.wrapped },
-        ...(this.editable() ? [] : [{ id: "ro", name: "Read-only", side: "left", order: 80, keep: 20, icon: READ_ONLY_ICON, tip: this.readOnlyReason() }]),
+        ],
+      },
+      { id: "wrap", name: "Wrap lines", side: "left", order: 70, keep: 30, icon: WRAP_ICON, tip: "Wrap lines", active: this.wrapped },
+      ...(this.editable() ? [] : [{ id: "ro", name: "Read-only", side: "left", order: 80, keep: 20, icon: READ_ONLY_ICON, tip: this.readOnlyReason() }]),
     ];
   },
 
@@ -65,7 +84,8 @@ export const viewerStatusMethods = {
   // it reuses the text the change event keeps (this.text) and its last answer while neither the
   // text nor the selection moved, instead of copying the whole text out of the editor each time.
   cursorText() {
-    const range = this.code.selected_range(), text = this.text ?? this.code.value();
+    const range = this.code.selected_range(),
+      text = this.text ?? this.code.value();
     const memo = this.cursorMemo;
     if (memo && memo.text === text && memo.start === range.start && memo.end === range.end) return memo.out;
     const { line, column, selected } = cursorAt(text, range);

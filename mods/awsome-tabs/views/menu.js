@@ -14,8 +14,7 @@ export const menuMethods = {
     const active = isActive(entry.action);
     const label = entry.label ?? entry.id;
     const tooltip = entry.tooltip ?? label;
-    const dropHere =
-      !menu && drag?.active && drag.target?.kind === "toolbar" && drag.target.id === entry.id;
+    const dropHere = !menu && drag?.active && drag.target?.kind === "toolbar" && drag.target.id === entry.id;
     const button = h_flex()
       .id(`action-${entry.id}`)
       .relative()

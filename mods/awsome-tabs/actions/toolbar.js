@@ -3,8 +3,7 @@
 // Normalize persisted/shared input without mutating it. All mutators below
 // return fresh arrays so callers can safely publish them through setShared.
 export function toolbarPreferences(value) {
-  const ids = (items) =>
-    Array.isArray(items) ? [...new Set(items.filter((id) => typeof id === "string"))] : [];
+  const ids = (items) => (Array.isArray(items) ? [...new Set(items.filter((id) => typeof id === "string"))] : []);
   return { hidden: ids(value?.hidden), order: ids(value?.order) };
 }
 
@@ -12,9 +11,7 @@ function arrangedActions(entries, preferences) {
   const { order } = toolbarPreferences(preferences);
   const rank = new Map(order.map((id, index) => [id, index]));
   // Stable sorting leaves newly configured, unranked entries in input order.
-  return entries
-    .slice()
-    .sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+  return entries.slice().sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
 }
 
 export function toolbarPartition(entries, preferences, limit) {

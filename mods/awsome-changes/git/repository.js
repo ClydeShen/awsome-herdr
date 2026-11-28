@@ -1,26 +1,11 @@
 // The mod's Git state: following the repository, changing the index, history,
 // commit and amend. The reads themselves are in git-reads.js.
 import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, window } from "herdr";
-import {
-  readStatus,
-  readFileStatus,
-  readBranchAndRepo,
-  readCommitted,
-  readRemoteHead,
-  readBehind,
-  readLog,
-  readCommitFiles,
-} from "./reads.js";
+import { readStatus, readFileStatus, readBranchAndRepo, readCommitted, readRemoteHead, readBehind, readLog, readCommitFiles } from "./reads.js";
 import { layoutLanes } from "./model.js";
 
 // Reads must not take optional index locks or start fsmonitor helpers.
-const READ_ONLY = [
-  "--no-optional-locks",
-  "-c",
-  "core.fsmonitor=false",
-  "-c",
-  "diff.autoRefreshIndex=false",
-];
+const READ_ONLY = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 const BULK_PATHS = 200; // Per command, to stay under the system's argument limit.
 
 // The active terminal's folder, or the repository saved for our own diff tab,
@@ -34,11 +19,7 @@ function activeLocation() {
     if (source) return source;
   }
   return {
-    cwd:
-      candidates.find((p) => p.focused)?.cwd ??
-      candidates[0]?.cwd ??
-      focused()?.cwd ??
-      space?.folder,
+    cwd: candidates.find((p) => p.focused)?.cwd ?? candidates[0]?.cwd ?? focused()?.cwd ?? space?.folder,
     on: space?.machine ?? null,
   };
 }
@@ -47,12 +28,7 @@ export const gitMethods = {
   // ── Repository ────────────────────────────────────────────────────────────
 
   location() {
-    if (this.mode === "diff")
-      return (
-        (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.source ??
-        this.source ??
-        activeLocation()
-      );
+    if (this.mode === "diff") return (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.source ?? this.source ?? activeLocation();
     return this.source ?? activeLocation();
   },
 
@@ -277,11 +253,7 @@ export const gitMethods = {
     const commands = [];
     for (let i = 0; i < wanted.length; i += BULK_PATHS) {
       const paths = wanted.slice(i, i + BULK_PATHS).map((f) => f.path);
-      commands.push(
-        stage
-          ? ["--literal-pathspecs", "add", "--", ...paths]
-          : ["--literal-pathspecs", "reset", "-q", "HEAD", "--", ...paths],
-      );
+      commands.push(stage ? ["--literal-pathspecs", "add", "--", ...paths] : ["--literal-pathspecs", "reset", "-q", "HEAD", "--", ...paths]);
     }
     return commands;
   },
@@ -378,14 +350,7 @@ export const gitMethods = {
   // ── Commit and amend ──────────────────────────────────────────────────────
 
   setCommitMode(mode, cx) {
-    if (
-      !this.input ||
-      !this.root ||
-      this.busy ||
-      this.contextKey() !== this.context ||
-      (mode === "amend" && !this.hasHead)
-    )
-      return;
+    if (!this.input || !this.root || this.busy || this.contextKey() !== this.context || (mode === "amend" && !this.hasHead)) return;
     // Leaving Amend takes back the message it loaded, unless it was edited.
     if (mode === "commit" && this.amendLoaded && this.message === this.amendLoaded) {
       this.message = "";
@@ -409,8 +374,7 @@ export const gitMethods = {
         if (result.code !== 0) throw Error((result.stderr || result.stdout).trim());
         const separator = result.stdout.indexOf("\0");
         const head = result.stdout.slice(0, separator);
-        if (separator < 0 || !/^[0-9a-f]{40,64}$/i.test(head))
-          throw Error("Cannot read the latest commit.");
+        if (separator < 0 || !/^[0-9a-f]{40,64}$/i.test(head)) throw Error("Cannot read the latest commit.");
         this.amendHead = head;
         // Never replace a draft, or one edited while this read was running.
         if (!this.message.trim() && this.messageRevision === revision) {
@@ -419,8 +383,7 @@ export const gitMethods = {
           this.amendLoaded = this.message;
         }
       } catch (error) {
-        if (token === this.amendToken && this.isCurrent(context))
-          this.note = `Cannot prepare amend: ${error.message}`;
+        if (token === this.amendToken && this.isCurrent(context)) this.note = `Cannot prepare amend: ${error.message}`;
       } finally {
         if (token === this.amendToken) {
           this.amendLoading = false;
@@ -440,22 +403,9 @@ export const gitMethods = {
   },
 
   canCommit() {
-    if (
-      !this.input ||
-      !this.message.trim() ||
-      !this.root ||
-      this.busy ||
-      this.loading ||
-      this.conflicts ||
-      this.contextKey() !== this.context
-    )
-      return false;
+    if (!this.input || !this.message.trim() || !this.root || this.busy || this.loading || this.conflicts || this.contextKey() !== this.context) return false;
     // A message-only amend is valid; a new commit needs something staged.
-    return Boolean(
-      this.commitMode === "amend"
-        ? this.hasHead && this.amendHead && !this.amendLoading
-        : this.stagedCount,
-    );
+    return Boolean(this.commitMode === "amend" ? this.hasHead && this.amendHead && !this.amendLoading : this.stagedCount);
   },
 
   // Both use the index as it is, never `-a`. A failure keeps the draft, and a
@@ -476,14 +426,9 @@ export const gitMethods = {
         if (amend) {
           // Another tool may have moved HEAD since Amend was chosen.
           const head = await this.git(["rev-parse", "--verify", "HEAD"], root, on);
-          if (head.code !== 0 || head.stdout.trim() !== expected)
-            throw Error("The latest commit changed. Choose Amend again before retrying.");
+          if (head.code !== 0 || head.stdout.trim() !== expected) throw Error("The latest commit changed. Choose Amend again before retrying.");
         }
-        const result = await this.git(
-          ["commit", ...(amend ? ["--amend"] : []), "-m", draft.trim()],
-          root,
-          on,
-        );
+        const result = await this.git(["commit", ...(amend ? ["--amend"] : []), "-m", draft.trim()], root, on);
         if (result.code !== 0) throw Error((result.stderr || result.stdout).trim());
         this.reload = Date.now();
         setShared("awsome-changes.reload", { root, on: on ?? null, at: this.reload });
@@ -496,8 +441,7 @@ export const gitMethods = {
           this.amendHead = null;
         }
       } catch (error) {
-        if (this.isCurrent(context))
-          this.note = `${amend ? "Amend" : "Commit"} failed: ${error.message}`;
+        if (this.isCurrent(context)) this.note = `${amend ? "Amend" : "Commit"} failed: ${error.message}`;
       } finally {
         this.busy = false;
         this.operation = null;

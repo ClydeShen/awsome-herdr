@@ -20,20 +20,37 @@ export const windows = (on) => !on && window()?.platform === "windows";
 // Windows lists with `sh` when it is there (Git for Windows brings it; about 30 ms a call) and with
 // PowerShell otherwise (about 200 ms: a PowerShell process takes that long to start).
 let shRuns;
-export const hasSh = () => (shRuns ??= exec("sh", ["-c", "true"], { timeout: 10000 }).then((r) => r.code === 0, () => false));
+export const hasSh = () =>
+  (shRuns ??= exec("sh", ["-c", "true"], { timeout: 10000 }).then(
+    (r) => r.code === 0,
+    () => false,
+  ));
 
 export async function listDir(path, on) {
   if (!windows(on)) return listPosix(path, on);
   if (await hasSh()) {
-    try { return await listPosix(path, on); } catch { /* a path sh cannot take: PowerShell can */ }
+    try {
+      return await listPosix(path, on);
+    } catch {
+      /* a path sh cannot take: PowerShell can */
+    }
   }
   return listPowerShell(path);
 }
 
 export async function listPowerShell(path) {
-  const r = await exec("powershell", ["-NoProfile", "-Command", `& { param($p) @(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object Name -ne '.git' | Select-Object -First ${PER_FOLDER + 1} | ForEach-Object { $rp = [bool]($_.Attributes -band [IO.FileAttributes]::ReparsePoint); @{ name=$_.Name; dir=($_.PSIsContainer -and -not $rp); link=$rp; size=$(if ($_.PSIsContainer) {0} else {$_.Length}); mtime=[DateTimeOffset]::new($_.LastWriteTimeUtc).ToUnixTimeMilliseconds() } }) | ConvertTo-Json -Compress } ${psQuote(path)}`], { timeout: 10000 });
+  const r = await exec(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `& { param($p) @(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object Name -ne '.git' | Select-Object -First ${PER_FOLDER + 1} | ForEach-Object { $rp = [bool]($_.Attributes -band [IO.FileAttributes]::ReparsePoint); @{ name=$_.Name; dir=($_.PSIsContainer -and -not $rp); link=$rp; size=$(if ($_.PSIsContainer) {0} else {$_.Length}); mtime=[DateTimeOffset]::new($_.LastWriteTimeUtc).ToUnixTimeMilliseconds() } }) | ConvertTo-Json -Compress } ${psQuote(path)}`,
+    ],
+    { timeout: 10000 },
+  );
   if (r.code !== 0) throw new Error(r.stderr || "Cannot list this folder");
-  const raw = JSON.parse(r.stdout || "[]"), list = Array.isArray(raw) ? raw : [raw];
+  const raw = JSON.parse(r.stdout || "[]"),
+    list = Array.isArray(raw) ? raw : [raw];
   return { entries: sortEntries(list.slice(0, PER_FOLDER)), more: list.length > PER_FOLDER };
 }
 
@@ -50,7 +67,14 @@ export async function listPosix(path, on) {
 const tools = new Map();
 export const hasTool = (name, on) => {
   const key = `${on ?? ""} ${name}`;
-  if (!tools.has(key)) tools.set(key, exec(name, ["--version"], { on, timeout: 10000 }).then((r) => r.code === 0, () => false));
+  if (!tools.has(key))
+    tools.set(
+      key,
+      exec(name, ["--version"], { on, timeout: 10000 }).then(
+        (r) => r.code === 0,
+        () => false,
+      ),
+    );
   return tools.get(key);
 };
 
@@ -98,18 +122,36 @@ async function toolFiles(root, on, depth, skip) {
 // The fallback walk: PowerShell on Windows without sh, else find. Keeps the PRUNE lists and the depth limit.
 async function walkIndex(root, on, atHome, depth) {
   if (windows(on)) {
-    const r = await exec("powershell", ["-NoProfile", "-Command", `& { param($p) $b = (Resolve-Path -LiteralPath $p).Path.TrimEnd('\\'); Get-ChildItem -LiteralPath $b -Recurse -Force -Depth ${depth} -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '[\\\\/](\\.git|node_modules|target|\\.venv|__pycache__|dist|\\.next)([\\\\/]|$)' } | Select-Object -First 40000 | ForEach-Object { $(if ($_.PSIsContainer) {'d'} else {'f'}) + ($_.FullName.Substring($b.Length + 1) -replace '\\\\', '/') } } ${psQuote(root)}`], { timeout: 30000 });
-    const dirs = new Set(), all = [];
-    for (const line of r.stdout.split(/\r?\n/)) if (line.length > 1) { const rel = line.slice(1); all.push(rel); if (line[0] === "d") dirs.add(rel); }
+    const r = await exec(
+      "powershell",
+      [
+        "-NoProfile",
+        "-Command",
+        `& { param($p) $b = (Resolve-Path -LiteralPath $p).Path.TrimEnd('\\'); Get-ChildItem -LiteralPath $b -Recurse -Force -Depth ${depth} -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '[\\\\/](\\.git|node_modules|target|\\.venv|__pycache__|dist|\\.next)([\\\\/]|$)' } | Select-Object -First 40000 | ForEach-Object { $(if ($_.PSIsContainer) {'d'} else {'f'}) + ($_.FullName.Substring($b.Length + 1) -replace '\\\\', '/') } } ${psQuote(root)}`,
+      ],
+      { timeout: 30000 },
+    );
+    const dirs = new Set(),
+      all = [];
+    for (const line of r.stdout.split(/\r?\n/))
+      if (line.length > 1) {
+        const rel = line.slice(1);
+        all.push(rel);
+        if (line[0] === "d") dirs.add(rel);
+      }
     return { dirs, ...searchIndex(all) };
   }
   const names = [...PRUNE, ...(atHome ? HOME_PRUNE : [])].map((n) => `-name '${n}'`).join(" -o ");
   const script = `cd "$1" || exit 3; find . -maxdepth ${depth} \\( ${names} \\) -prune -o -type d -print 2>/dev/null | head -n 20000; echo //; find . -maxdepth ${depth} \\( ${names} \\) -prune -o ! -type d -print 2>/dev/null | head -n 40000`;
   const r = await exec("sh", ["-c", script, NAME, root], { on, timeout: 30000 });
-  const dirs = new Set(), all = [];
+  const dirs = new Set(),
+    all = [];
   let inDirs = true;
   for (const line of r.stdout.split("\n")) {
-    if (line === "//") { inDirs = false; continue; }
+    if (line === "//") {
+      inDirs = false;
+      continue;
+    }
     if (!line.startsWith("./")) continue;
     const rel = line.slice(2);
     all.push(rel);

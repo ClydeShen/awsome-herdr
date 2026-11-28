@@ -38,7 +38,14 @@ export const installedMethods = {
                       .child(row.missing ? `${row.name} · no mod.json` : row.name),
                   ),
               )
-              .child(div().flex_none().w(60).text_size(12.5).text_color(t.dim).child(row.version ?? ""))
+              .child(
+                div()
+                  .flex_none()
+                  .w(60)
+                  .text_size(12.5)
+                  .text_color(t.dim)
+                  .child(row.version ?? ""),
+              )
               .child(
                 div()
                   .flex_none()

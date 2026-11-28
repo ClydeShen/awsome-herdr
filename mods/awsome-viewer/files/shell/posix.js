@@ -4,7 +4,8 @@
 // The cleanup sweep's own contract: a missing cache
 // folder is an empty, successful listing, because the sweep must be able to finish; a path that
 // exists but cannot be listed is still an error, so a real fault never clears the warning.
-const CLEANUP_LISTING = 'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; n=$((n+1)); [ "$n" -le "$2" ] && continue; [ "$n" -gt $(($2+501)) ] && break; if [ -d "$p" ]; then k=d; else k=f; fi; printf "%s\\0%s\\0" "$k" "${p##*/}"; done; [ -d "$1" ] || [ ! -e "$1" ]';
+const CLEANUP_LISTING =
+  'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; n=$((n+1)); [ "$n" -le "$2" ] && continue; [ "$n" -gt $(($2+501)) ] && break; if [ -d "$p" ]; then k=d; else k=f; fi; printf "%s\\0%s\\0" "$k" "${p##*/}"; done; [ -d "$1" ] || [ ! -e "$1" ]';
 
 // --- Image copy (viewer + markdown) ---
 // Copies go in a hidden folder: saving any other file in a mod's folder makes Herdr reload
@@ -49,7 +50,10 @@ mv -f -- "$t" "$2.$e" && printf %s "$2.$e"`;
 
 export const posix = {
   cleanupListing: (path, offset) => ({ program: "sh", args: ["-c", CLEANUP_LISTING, "cleanup-list", path, String(offset)] }),
-  copyImage: (src, cacheDir, start, ext, old, retain = false) => ({ program: "sh", args: ["-c", COPY_IMAGE, "copy-image", src, cacheDir, start, ext, old, ...(retain ? ["retain"] : [])] }),
+  copyImage: (src, cacheDir, start, ext, old, retain = false) => ({
+    program: "sh",
+    args: ["-c", COPY_IMAGE, "copy-image", src, cacheDir, start, ext, old, ...(retain ? ["retain"] : [])],
+  }),
   fetchImage: (url, base) => ({ program: "sh", args: ["-c", FETCH_IMAGE, "fetch-image", url, base] }),
   removeCopies: (paths) => ({ program: "rm", args: ["-f", "--", ...paths] }),
 };

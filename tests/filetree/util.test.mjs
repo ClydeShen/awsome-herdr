@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dirOf, baseOf, join, ancestors, relTo, formatSize, words, sortEntries, parsePosixStat, parseNulList, dirsOf, isGitStateChange, gitDecorOn, nextPoll } from "../../mods/awsome-filetree/util.js";
+import {
+  dirOf,
+  baseOf,
+  join,
+  ancestors,
+  relTo,
+  formatSize,
+  words,
+  sortEntries,
+  parsePosixStat,
+  parseNulList,
+  dirsOf,
+  isGitStateChange,
+  gitDecorOn,
+  nextPoll,
+} from "../../mods/awsome-filetree/util.js";
 
 const bs = String.fromCharCode(92);
 
@@ -52,16 +67,14 @@ test("sortEntries puts folders first, then natural name order", () => {
     { name: "a.txt", dir: false },
     { name: "B", dir: true },
   ];
-  assert.deepEqual(sortEntries(list).map((e) => e.name), ["a", "B", "a.txt", "b.txt"]);
+  assert.deepEqual(
+    sortEntries(list).map((e) => e.name),
+    ["a", "B", "a.txt", "b.txt"],
+  );
 });
 
 test("parsePosixStat reads stat lines and skips the rest", () => {
-  const out = [
-    "regular file/12/1700000000/a b.txt",
-    "directory/4096/1700000100/src",
-    "symbolic link/3/1700000200/ln",
-    "garbage line",
-  ].join("\n");
+  const out = ["regular file/12/1700000000/a b.txt", "directory/4096/1700000100/src", "symbolic link/3/1700000200/ln", "garbage line"].join("\n");
   const list = parsePosixStat(out);
   assert.equal(list.length, 3);
   assert.deepEqual(list[0], { name: "a b.txt", dir: false, link: false, size: 12, mtime: 1700000000000 });
@@ -93,7 +106,19 @@ test("dirsOf lists every folder above the files, once each", () => {
 
 test("isGitStateChange knows what moves `git status` and what is noise", () => {
   for (const rel of [".git/index", ".git/HEAD", ".git/refs/heads/main", ".git/refs/remotes/origin/main"]) assert.equal(isGitStateChange(rel), true, rel);
-  for (const rel of [".git", ".git/index.lock", ".git/HEAD.lock", ".git/refs/heads/main.lock", ".git/objects/ab/cdef", ".git/logs/HEAD", ".git/COMMIT_EDITMSG", ".git/packed-refs.lock", "src/.git/index", "index"]) assert.equal(isGitStateChange(rel), false, rel);
+  for (const rel of [
+    ".git",
+    ".git/index.lock",
+    ".git/HEAD.lock",
+    ".git/refs/heads/main.lock",
+    ".git/objects/ab/cdef",
+    ".git/logs/HEAD",
+    ".git/COMMIT_EDITMSG",
+    ".git/packed-refs.lock",
+    "src/.git/index",
+    "index",
+  ])
+    assert.equal(isGitStateChange(rel), false, rel);
 });
 
 test("gitDecorOn: auto follows Awsome Changes, on and off win, unknown values count as auto", () => {

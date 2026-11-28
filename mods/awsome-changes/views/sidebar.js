@@ -5,7 +5,8 @@ import { Panel } from "./ui.js";
 
 // A request to the viewer mod, which owns the preview column (docs/REQUIREMENTS.md 4.0). This mod
 // writes only its own entry of the request table.
-const askViewer = (kind, args) => setShared("awsome-viewer.requests", { ...(shared("awsome-viewer.requests") ?? {}), "awsome-changes": { kind, ...args, n: Date.now() } });
+const askViewer = (kind, args) =>
+  setShared("awsome-viewer.requests", { ...(shared("awsome-viewer.requests") ?? {}), "awsome-changes": { kind, ...args, n: Date.now() } });
 
 export const sidebarMethods = {
   // ── Preferences ───────────────────────────────────────────────────────────

@@ -17,13 +17,7 @@
       "description": "The mod's name, as Herdr shows it."
     },
     "place": {
-      "enum": [
-        "left",
-        "right",
-        "top",
-        "bottom",
-        "none"
-      ],
+      "enum": ["left", "right", "top", "bottom", "none"],
       "description": "Where Herdr first docks the mod. \"none\": only where a layout or another mod puts it."
     },
     "size": {
@@ -40,11 +34,7 @@
       "description": "How mod.open shows it.",
       "properties": {
         "kind": {
-          "enum": [
-            "dialog",
-            "popup",
-            "window"
-          ]
+          "enum": ["dialog", "popup", "window"]
         },
         "width": {
           "type": "number",
@@ -55,9 +45,7 @@
           "minimum": 0
         },
         "frame": {
-          "enum": [
-            "none"
-          ],
+          "enum": ["none"],
           "description": "\"none\": no frame around it."
         }
       }
@@ -152,10 +140,7 @@
               "title": "Single-click",
               "description": "What a single click on a file does. Preview: show it in the preview column. Select only: just select it; double-click or Enter opens it in a tab.",
               "type": "string",
-              "enum": [
-                "slot",
-                "off"
-              ],
+              "enum": ["slot", "off"],
               "x-enum-labels": {
                 "slot": "Preview",
                 "off": "Select only"
@@ -186,11 +171,7 @@
               "title": "Git decorations",
               "description": "Git colors and letters on rows, and the summary bar. Auto: only when Awsome Changes is installed. Off: the tree never reads Git.",
               "type": "string",
-              "enum": [
-                "auto",
-                "on",
-                "off"
-              ],
+              "enum": ["auto", "on", "off"],
               "x-enum-labels": {
                 "auto": "Auto",
                 "on": "On",

@@ -52,97 +52,101 @@ export const commitDetailsMethods = {
         .child(UiIcon(icon, P.fileIcon).text_color(t.muted))
         .child(content);
     const text = (value, mono = false, color = t.foreground) =>
-      div().min_w(0).truncate().text_size(P.text).text_color(color).when(mono, (el) => el.font_family(codeFont())).child(value);
-    const committedBy =
-      commit.committer && commit.committer !== commit.author
-        ? `\nCommitted by ${commit.committer} · ${stamp(commit.committedAt)}`
-        : "";
-    return v_flex()
-      // Per commit, so picking another starts at the top.
-      .id(`commit-detail-${commit.hash}`)
-      .flex_1()
-      .min_h(0)
-      .overflow_y_scrollbar()
-      .child(
-        // Subject and body in one selectable text, so one drag copies both; the subject bold, both
-        // in foreground (hierarchy by weight, as GitHub Desktop does).
-        div()
-          .px(P.px)
-          .pt(8)
-          .child(
-            TextView.markdown(`commit-message-${commit.hash}`, messageMarkdown(commit))
-              .selectable(true)
-              .text_size(P.body)
-              .line_height(P.line / P.body)
-              .text_color(t.foreground),
-          ),
-      )
-      .child(
-        v_flex()
-          .pt(P.section)
-          .child(meta("user", text(commit.author), `${commit.author} <${commit.email}>${committedBy}`))
-          .child(meta("clock", text(`${stamp(commit.at)} · ${timeAgo(commit.at)}`, true, t.muted), stampFull(commit.at)))
-          .child(
-            meta(
-              "hash",
-              h_flex()
-                .gap(4)
-                .items_center()
-                .child(
-                  // Selectable too, so the hash can be copied without the button.
-                  TextView.markdown(`commit-hash-${commit.hash}`, commit.short)
-                    .selectable(true)
-                    .text_size(P.text)
-                    .font_family(codeFont())
-                    .text_color(t.foreground),
-                )
-                .child(
-                  h_flex()
-                    .gap(P.groupGap)
-                    .child(
-                      PaneButton({
-                        id: "commit-copy",
-                        icon: "copy",
-                        label: "Copy full hash",
-                        onClick: (cx) => {
-                          cx.write_to_clipboard(commit.hash);
-                          notify({ title: "Copied", body: commit.hash, level: "info", timeout: 2000 });
-                        },
-                      }),
-                    )
-                    .when(Boolean(url), (el) =>
-                      el.child(PaneButton({ id: "commit-open", icon: "arrow-square-out", label: "Open on GitHub", onClick: (cx) => cx.open_url(url) })),
-                    ),
-                ),
-              commit.hash,
+      div()
+        .min_w(0)
+        .truncate()
+        .text_size(P.text)
+        .text_color(color)
+        .when(mono, (el) => el.font_family(codeFont()))
+        .child(value);
+    const committedBy = commit.committer && commit.committer !== commit.author ? `\nCommitted by ${commit.committer} · ${stamp(commit.committedAt)}` : "";
+    return (
+      v_flex()
+        // Per commit, so picking another starts at the top.
+        .id(`commit-detail-${commit.hash}`)
+        .flex_1()
+        .min_h(0)
+        .overflow_y_scrollbar()
+        .child(
+          // Subject and body in one selectable text, so one drag copies both; the subject bold, both
+          // in foreground (hierarchy by weight, as GitHub Desktop does).
+          div()
+            .px(P.px)
+            .pt(8)
+            .child(
+              TextView.markdown(`commit-message-${commit.hash}`, messageMarkdown(commit))
+                .selectable(true)
+                .text_size(P.body)
+                .line_height(P.line / P.body)
+                .text_color(t.foreground),
             ),
-          )
-          .when(commit.refs.length > 0, (el) =>
-            el.child(
+        )
+        .child(
+          v_flex()
+            .pt(P.section)
+            .child(meta("user", text(commit.author), `${commit.author} <${commit.email}>${committedBy}`))
+            .child(meta("clock", text(`${stamp(commit.at)} · ${timeAgo(commit.at)}`, true, t.muted), stampFull(commit.at)))
+            .child(
               meta(
-                // Refs are bookmarks on a commit; `tag` already means "group by prefix" (design/icons.json).
-                "bookmark-simple",
+                "hash",
                 h_flex()
-                  .flex_1()
-                  .min_w(0)
-                  .flex_wrap()
                   .gap(4)
-                  .py(2)
-                  .children(commit.refs.map((ref) => RefLabel({ ...ref, color: t.foreground, full: true }))),
+                  .items_center()
+                  .child(
+                    // Selectable too, so the hash can be copied without the button.
+                    TextView.markdown(`commit-hash-${commit.hash}`, commit.short)
+                      .selectable(true)
+                      .text_size(P.text)
+                      .font_family(codeFont())
+                      .text_color(t.foreground),
+                  )
+                  .child(
+                    h_flex()
+                      .gap(P.groupGap)
+                      .child(
+                        PaneButton({
+                          id: "commit-copy",
+                          icon: "copy",
+                          label: "Copy full hash",
+                          onClick: (cx) => {
+                            cx.write_to_clipboard(commit.hash);
+                            notify({ title: "Copied", body: commit.hash, level: "info", timeout: 2000 });
+                          },
+                        }),
+                      )
+                      .when(Boolean(url), (el) =>
+                        el.child(PaneButton({ id: "commit-open", icon: "arrow-square-out", label: "Open on GitHub", onClick: (cx) => cx.open_url(url) })),
+                      ),
+                  ),
+                commit.hash,
+              ),
+            )
+            .when(commit.refs.length > 0, (el) =>
+              el.child(
+                meta(
+                  // Refs are bookmarks on a commit; `tag` already means "group by prefix" (design/icons.json).
+                  "bookmark-simple",
+                  h_flex()
+                    .flex_1()
+                    .min_w(0)
+                    .flex_wrap()
+                    .gap(4)
+                    .py(2)
+                    .children(commit.refs.map((ref) => RefLabel({ ...ref, color: t.foreground, full: true }))),
+                ),
               ),
             ),
-          ),
-      )
-      .child(div().mt(P.section).h(1).flex_none().bg(t.border))
-      .child(this.renderCommitFiles())
-      .child(div().h(P.end).flex_none());
+        )
+        .child(div().mt(P.section).h(1).flex_none().bg(t.border))
+        .child(this.renderCommitFiles())
+        .child(div().h(P.end).flex_none())
+    );
   },
 
   renderCommitFiles() {
     const t = theme();
     const files = v_flex().id("commit-files").flex_none();
-    const title = (children) =>
-      h_flex().h(P.title).px(P.px).items_center().text_size(P.titleText).font_medium().text_color(t.muted).children(children);
+    const title = (children) => h_flex().h(P.title).px(P.px).items_center().text_size(P.titleText).font_medium().text_color(t.muted).children(children);
     if (this.commitFilesError)
       return files.child(
         v_flex()
@@ -163,16 +167,34 @@ export const commitDetailsMethods = {
     return files
       .child(
         title([
-          div().flex_1().child(`${grouped(list.length)} ${list.length === 1 ? "file" : "files"} changed`),
+          div()
+            .flex_1()
+            .child(`${grouped(list.length)} ${list.length === 1 ? "file" : "files"} changed`),
           h_flex()
             .w(P.delta)
             .flex_none()
             .font_family(codeFont())
-            .child(div().w(P.half).text_right().text_color(t.ansi2).child(add ? `+${grouped(add)}` : ""))
-            .child(div().w(P.half).text_right().text_color(t.ansi1).child(del ? `−${grouped(del)}` : "")),
+            .child(
+              div()
+                .w(P.half)
+                .text_right()
+                .text_color(t.ansi2)
+                .child(add ? `+${grouped(add)}` : ""),
+            )
+            .child(
+              div()
+                .w(P.half)
+                .text_right()
+                .text_color(t.ansi1)
+                .child(del ? `−${grouped(del)}` : ""),
+            ),
         ]).when(merge, (el) => el.tooltip("Compared with the first parent")),
       )
-      .child(v_flex().px(P.inset).children(list.slice(0, limit).map((file) => this.commitFileRow(file))))
+      .child(
+        v_flex()
+          .px(P.inset)
+          .children(list.slice(0, limit).map((file) => this.commitFileRow(file))),
+      )
       .when(list.length > limit, (el) =>
         el.child(
           div()
@@ -203,9 +225,7 @@ export const commitDetailsMethods = {
       dir: parts.join("/"),
       delta: file.binary ? { add: "", del: "" } : { add: file.add ? grouped(file.add) : "", del: file.del ? grouped(file.del) : "" },
       actions:
-        this.hoverKey === key
-          ? [PaneButton({ id: `preview-${key}`, icon: "eye", label: "Preview", onClick: (cx) => this.openFile(file.path, cx) })]
-          : null,
+        this.hoverKey === key ? [PaneButton({ id: `preview-${key}`, icon: "eye", label: "Preview", onClick: (cx) => this.openFile(file.path, cx) })] : null,
       selected: open?.path === file.path && open?.scope === "commit",
       // The status in words, where a rename came from, binary; the path only if cut off.
       tip: tipFor([

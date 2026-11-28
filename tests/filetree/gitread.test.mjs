@@ -6,15 +6,9 @@ import { gitBucket } from "../../mods/awsome-filetree/git-status.js";
 test("parseStatus reads branch, files, untracked, ignored, folder status and counts", () => {
   const git = emptyGit();
   git.prefix = "";
-  const stdout = [
-    "## main...origin/main [ahead 2, behind 1]",
-    " M src/a.js",
-    "?? newdir/",
-    "?? top.txt",
-    "!! node_modules/",
-    "A  src/new.js",
-    " D gone.txt",
-  ].join("\0") + "\0";
+  const stdout =
+    ["## main...origin/main [ahead 2, behind 1]", " M src/a.js", "?? newdir/", "?? top.txt", "!! node_modules/", "A  src/new.js", " D gone.txt"].join("\0") +
+    "\0";
   parseStatus(stdout, git);
 
   assert.deepEqual(git.branch, { head: "main", upstream: "origin/main", ahead: 2, behind: 1 });

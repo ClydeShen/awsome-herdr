@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  // Every rule is either an error or off: a warning is a rule nobody enforces (docs/ENG-LESSONS.md). Each rule turned off says why below. Globals are what Herdr's runtime declares (gpui-kit.d.ts): there is no setTimeout, document, URL or performance, so using one is an undefined name.
+  "plugins": ["eslint", "import", "oxc", "unicorn", "promise"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error",
+    "pedantic": "off",
+    "style": "off",
+    "restriction": "off",
+    "nursery": "off"
+  },
+  "env": { "es2024": true },
+  "globals": {
+    "console": "readonly",
+    "fetch": "readonly",
+    "process": "readonly",
+    "window": "readonly",
+    "localStorage": "readonly",
+    "sessionStorage": "readonly",
+    "globalThis": "readonly"
+  },
+  "ignorePatterns": ["**/gpui-kit.d.ts", "**/.cache/**", "**/node_modules/**", "mods/awsome-viewer/files/detect-indent.js", "mods/awsome-tabs/123/**"],
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrors": "none" }],
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "require-await": "error",
+    "max-lines": ["error", { "max": 800, "skipBlankLines": true, "skipComments": true }],
+    "import/named": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "import/no-self-import": "error",
+
+    "eslint/no-shadow": "off",
+    //   Herdr's own pattern shadows on purpose: cx.spawn(async (cx) => ...) and timer callbacks take a fresh cx with the same name (MOD-STANDARDS R1.6).
+    "unicorn/no-unnecessary-await": "off",
+    //   `await null` is the official way to run work after the current frame (MOD-STANDARDS, later()); the rule calls it useless.
+    "eslint/no-await-in-loop": "off",
+    //   Processes run one at a time on purpose (exec per step, stop at the first failure; never flood the machine with parallel spawns, REQUIREMENTS §4.0 budget).
+    "unicorn/consistent-function-scoping": "off",
+    //   Small closures inside render and handlers read better next to their use; no runtime cost worth the churn.
+    "unicorn/no-array-sort": "off",
+    //   Asks for toSorted(); QuickJS support in Herdr's runtime is unverified, and the sorted arrays are fresh copies already.
+    "unicorn/no-array-reverse": "off",
+    //   Same as no-array-sort (toReversed).
+    "oxc/no-map-spread": "off",
+    //   Immutable copies in map() are the intended style (render reads state, never mutates it); the lists are small.
+    "eslint/no-underscore-dangle": "off",
+    //   A leading _ marks an unused parameter (no-unused-vars argsIgnorePattern).
+    "promise/always-return": "off"
+    //   then() callbacks that only cause effects are fine; no promise chain here relies on a value.
+  },
+  "overrides": [
+    {
+      "files": ["tests/**/*.mjs", "scripts/**/*.mjs"],
+      "rules": { "require-await": "off", "max-lines": "off" }
+    },
+    {
+      "files": ["mods/awsome-filetree/main.js"],
+      "rules": { "max-lines": ["error", { "max": 1980, "skipBlankLines": true, "skipComments": true }] }
+    }
+  ]
+}

@@ -27,10 +27,7 @@ export const orderMethods = {
 
   // Spaces in order, each worktree space moved under its main checkout's.
   ordered({ sp, facts } = this.snapshot()) {
-    const ready = (w) =>
-      this.shown.has(w.id) ||
-      facts.get(w.id).key in this.git ||
-      Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
+    const ready = (w) => this.shown.has(w.id) || facts.get(w.id).key in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     const list = sp.map((w, i) => ({ w, i, g: this.git[facts.get(w.id).key] ?? null }));
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
@@ -99,11 +96,7 @@ export const orderMethods = {
   // on every redraw.
   orderingDue(now) {
     return (
-      this.ordering &&
-      now - this.ordering.at >= 1000 &&
-      this.ordering.machines.every((name) =>
-        machines().some((m) => m.name === name && m.layout === "ready"),
-      )
+      this.ordering && now - this.ordering.at >= 1000 && this.ordering.machines.every((name) => machines().some((m) => m.name === name && m.layout === "ready"))
     );
   },
 
@@ -136,8 +129,7 @@ export const orderMethods = {
       }
     if (!dirty) return;
     // Gone and old: the list alone is empty right after a start.
-    for (const [k, c] of Object.entries(this.changed))
-      if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
+    for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
     try {
       localStorage.setItem("spaces.changed", JSON.stringify(this.changed));
     } catch {}

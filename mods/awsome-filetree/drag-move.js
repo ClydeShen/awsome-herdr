@@ -11,14 +11,22 @@ import { START_PX, EXPAND_MS, CHIP_OFFSET, CLICK_QUIET_MS, rowAt, dropTarget, ho
 
 const zoom = () => settings().zoom ?? 1;
 const inside = (box, p) => Boolean(box) && p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height;
-const firstLine = (r) => (r.stderr || r.stdout || "").split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 60);
+const firstLine = (r) =>
+  (r.stderr || r.stdout || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .find(Boolean)
+    ?.slice(0, 60);
 
 // Runs the steps of a plan in order; stops at the first one that fails.
 async function runPlan(tree, plans) {
   let r = { code: 0, stdout: "", stderr: "" };
   for (const plan of plans) {
-    try { r = await exec(plan.program, plan.args, { on: tree.on, timeout: 20000 }); }
-    catch (e) { r = { code: 1, stdout: "", stderr: String(e?.message ?? e) }; }
+    try {
+      r = await exec(plan.program, plan.args, { on: tree.on, timeout: 20000 });
+    } catch (e) {
+      r = { code: 1, stdout: "", stderr: String(e?.message ?? e) };
+    }
     if (r.code !== 0) break;
   }
   return r;
@@ -41,7 +49,11 @@ export const dragMethods = {
   dragMove(e, cx, row) {
     const d = this.drag;
     if (!d || !e.local_position) return;
-    if (e.pressed_button !== "left") { if (d.active) this.cancelDrag(cx); else this.dropDragState(); return; }
+    if (e.pressed_button !== "left") {
+      if (d.active) this.cancelDrag(cx);
+      else this.dropDragState();
+      return;
+    }
     this.listBox = e.bounds ?? this.listBox;
     const z = zoom();
     const at = { x: e.position.x / z, y: e.position.y / z };
@@ -78,8 +90,12 @@ export const dragMethods = {
   dragLeave(cx) {
     const d = this.drag;
     if (!d?.active) return;
-    d.target = null; d.ok = false; d.local = null; d.hover = null;
-    d.timer?.cancel(); d.timer = null;
+    d.target = null;
+    d.ok = false;
+    d.local = null;
+    d.hover = null;
+    d.timer?.cancel();
+    d.timer = null;
     cx.notify();
   },
 
@@ -132,11 +148,29 @@ export const dragMethods = {
     if (!d?.active || !d.local) return [];
     const out = [];
     if (d.ok && d.target === "") out.push(div().absolute().top(4).left(4).right(4).bottom(4).rounded(R).border_1().border_color(t.accent));
-    const first = d.items[0], dir = Boolean(this.lastRows.find((r) => r.rel === first)?.e?.dir);
-    out.push(h_flex().id("ft-drag-chip").absolute().left(d.local.x + CHIP_OFFSET).top(d.local.y + CHIP_OFFSET)
-      .h(22).px(8).gap(6).items_center().rounded(R).border_1().border_color(t.accent).bg(t.raised).text_color(t.foreground).text_size(12).opacity(0.95).whitespace_nowrap()
-      .when(d.items.length === 1, (el) => el.child(image(icon(first, dir)).size(16).flex_none()))
-      .child(div().child(chipLabel(d.items))));
+    const first = d.items[0],
+      dir = Boolean(this.lastRows.find((r) => r.rel === first)?.e?.dir);
+    out.push(
+      h_flex()
+        .id("ft-drag-chip")
+        .absolute()
+        .left(d.local.x + CHIP_OFFSET)
+        .top(d.local.y + CHIP_OFFSET)
+        .h(22)
+        .px(8)
+        .gap(6)
+        .items_center()
+        .rounded(R)
+        .border_1()
+        .border_color(t.accent)
+        .bg(t.raised)
+        .text_color(t.foreground)
+        .text_size(12)
+        .opacity(0.95)
+        .whitespace_nowrap()
+        .when(d.items.length === 1, (el) => el.child(image(icon(first, dir)).size(16).flex_none()))
+        .child(div().child(chipLabel(d.items))),
+    );
     return out;
   },
 
@@ -144,23 +178,35 @@ export const dragMethods = {
   // message (never replaced); a failure stops the rest. One undo entry covers the whole drag.
   dragDrop(cx, items, target) {
     cx.spawn(async (cx) => {
-      try { await this.moveNow(cx, items, target); }
-      catch (e) { notify({ title: "Could not move the items", body: String(e?.message ?? e), level: "error" }); }
+      try {
+        await this.moveNow(cx, items, target);
+      } catch (e) {
+        notify({ title: "Could not move the items", body: String(e?.message ?? e), level: "error" });
+      }
       cx.notify();
     });
   },
 
   async moveNow(cx, items, target) {
-    const ctx = this.ctx, platform = platformOf(this), moved = [];
+    const ctx = this.ctx,
+      platform = platformOf(this),
+      moved = [];
     const targetName = target ? baseOf(target) : baseOf(this.root);
     if (target && !this.entries.has(target)) await this.loadFolder(target, ctx);
     if (!this.current(ctx)) return;
     const names = new Set((this.entries.get(target) ?? []).map((e) => e.name));
     for (const rel of items) {
-      const name = baseOf(rel), dest = destOf(rel, target);
-      if (names.has(name)) { notify({ title: `“${name}” is already in “${targetName}”`, level: "warning", timeout: 3000 }); continue; }
+      const name = baseOf(rel),
+        dest = destOf(rel, target);
+      if (names.has(name)) {
+        notify({ title: `“${name}” is already in “${targetName}”`, level: "warning", timeout: 3000 });
+        continue;
+      }
       const r = await runPlan(this, movePlan(platform, join(this.root, rel), join(this.root, dest)));
-      if (r.code !== 0) { notify({ title: `Could not move “${name}”`, body: firstLine(r) || "", level: "error" }); break; }
+      if (r.code !== 0) {
+        notify({ title: `Could not move “${name}”`, body: firstLine(r) || "", level: "error" });
+        break;
+      }
       moved.push({ from: rel, to: dest });
     }
     if (!moved.length) return;
@@ -171,7 +217,8 @@ export const dragMethods = {
       this.index = null;
       this.refresh(cx, [...new Set([...moved.map((m) => dirOf(m.from)), target])]);
       const first = moved[0].to;
-      this.cursor = first; this.anchor = first;
+      this.cursor = first;
+      this.anchor = first;
       this.sel = new Set(moved.map((m) => m.to));
       this.scrollTo = first;
     }
@@ -180,16 +227,23 @@ export const dragMethods = {
 
   // Undo of a move: each item goes back. An item whose old place is taken again is skipped with a message.
   async moveBack(cx, items) {
-    const ctx = this.ctx, platform = platformOf(this), back = [];
+    const ctx = this.ctx,
+      platform = platformOf(this),
+      back = [];
     const rel = (abs) => abs.slice(this.root.length).replace(/^[\\/]+/, "");
     for (const it of items) {
-      const from = rel(it.from), name = baseOf(from), home = dirOf(from);
+      const from = rel(it.from),
+        name = baseOf(from),
+        home = dirOf(from);
       const r = await runPlan(this, movePlan(platform, it.to, it.from));
       if (r.code !== 0) {
         const taken = (this.entries.get(home) ?? []).some((e) => e.name === name);
         const folder = home ? baseOf(home) : baseOf(this.root);
-        notify(taken ? { title: `“${name}” is already in “${folder}”`, level: "warning", timeout: 3000 }
-          : { title: `Could not move “${name}” back`, body: firstLine(r) || "", level: "error" });
+        notify(
+          taken
+            ? { title: `“${name}” is already in “${folder}”`, level: "warning", timeout: 3000 }
+            : { title: `Could not move “${name}” back`, body: firstLine(r) || "", level: "error" },
+        );
         continue;
       }
       back.push({ from: rel(it.to), to: from });
@@ -199,7 +253,8 @@ export const dragMethods = {
     this.index = null;
     this.refresh(cx, [...new Set(back.flatMap((m) => [dirOf(m.from), dirOf(m.to)]))]);
     const first = back[0].to;
-    this.cursor = first; this.anchor = first;
+    this.cursor = first;
+    this.anchor = first;
     this.sel = new Set(back.map((m) => m.to));
     this.scrollTo = first;
   },
@@ -209,8 +264,12 @@ export const dragMethods = {
     for (const f of [...this.folders]) {
       if (f !== from && !f.startsWith(from + "/")) continue;
       const g = to + f.slice(from.length);
-      this.folders.delete(f); this.folders.add(g);
-      if (this.entries.has(f)) { this.entries.set(g, this.entries.get(f)); this.entries.delete(f); }
+      this.folders.delete(f);
+      this.folders.add(g);
+      if (this.entries.has(f)) {
+        this.entries.set(g, this.entries.get(f));
+        this.entries.delete(f);
+      }
     }
   },
 };

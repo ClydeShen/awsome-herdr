@@ -103,8 +103,7 @@ export const gitMethods = {
     cx.spawn(async (cx) => {
       try {
         const r = await hc(["machine", "ls", "--json"]);
-        if (r.code === 0)
-          this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary);
+        if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary);
       } catch {
         // Keep the last machine list if core is temporarily unavailable.
       }

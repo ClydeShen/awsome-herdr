@@ -99,8 +99,7 @@ export class Spaces {
     // Machines being reconnected, kept across restarts.
     try {
       this.reconnecting = JSON.parse(localStorage.getItem("machines.reconnecting") ?? "{}");
-      if (!this.reconnecting || typeof this.reconnecting !== "object" || Array.isArray(this.reconnecting))
-        this.reconnecting = {};
+      if (!this.reconnecting || typeof this.reconnecting !== "object" || Array.isArray(this.reconnecting)) this.reconnecting = {};
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch {
       this.reconnecting = {};
@@ -160,14 +159,18 @@ export class Spaces {
     this.queueRequests(cx);
     // A folded group opens when its space is shown: once per change of the shown space.
     const shown = sp.find((s) => s.active);
-    if (shown && shown.id !== this.unfolded && !this.unfoldPending)
-      later(this, cx, () => this.unfoldShown(), "unfoldPending");
+    if (shown && shown.id !== this.unfolded && !this.unfoldPending) later(this, cx, () => this.unfoldShown(), "unfoldPending");
     const parents = this.parentsOf(sp, facts);
     if (JSON.stringify(parents) !== JSON.stringify(shared(PARENTS) ?? null))
-      later(this, cx, () => {
-        const fresh = this.snapshot();
-        setShared(PARENTS, this.parentsOf(fresh.sp, fresh.facts));
-      }, "parentsPending");
+      later(
+        this,
+        cx,
+        () => {
+          const fresh = this.snapshot();
+          setShared(PARENTS, this.parentsOf(fresh.sp, fresh.facts));
+        },
+        "parentsPending",
+      );
     if (this.stampsDue(sp)) later(this, cx, () => this.track(spaces(), Date.now()), "stampPending");
   }
 

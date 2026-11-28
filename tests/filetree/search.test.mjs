@@ -10,12 +10,55 @@ function naive(all, q, showHidden, limit) {
 }
 
 const all = [
-  "README.md", "src", "src/App.tsx", "src/app.css", "src/lib/Utils.ts", "src/lib/utils.test.ts",
-  "docs/Guide.md", "docs/guide-zh.md", "docs/images", "docs/images/Logo.PNG", ".github", ".github/workflows/CI.yml",
-  "scripts/build.sh", "scripts/Build-All.ps1", "package.json", "Package-Lock.json", "src/app.css",
-  "tests/filetree/Search.test.mjs", ".env.example", "APP-notes.txt", "src/lib/APPLY.ts", "x/y/z/deep-File.JS",
+  "README.md",
+  "src",
+  "src/App.tsx",
+  "src/app.css",
+  "src/lib/Utils.ts",
+  "src/lib/utils.test.ts",
+  "docs/Guide.md",
+  "docs/guide-zh.md",
+  "docs/images",
+  "docs/images/Logo.PNG",
+  ".github",
+  ".github/workflows/CI.yml",
+  "scripts/build.sh",
+  "scripts/Build-All.ps1",
+  "package.json",
+  "Package-Lock.json",
+  "src/app.css",
+  "tests/filetree/Search.test.mjs",
+  ".env.example",
+  "APP-notes.txt",
+  "src/lib/APPLY.ts",
+  "x/y/z/deep-File.JS",
 ];
-const queries = ["a", "app", "app.", "APP", "src", "src/", "lib/u", "utils", "u", "tsx", "guide", "guid", "zh", "build", "  build ", "xyz", "pack", "package", "e", "ci", ".env", "deep-file", "ts", "t"];
+const queries = [
+  "a",
+  "app",
+  "app.",
+  "APP",
+  "src",
+  "src/",
+  "lib/u",
+  "utils",
+  "u",
+  "tsx",
+  "guide",
+  "guid",
+  "zh",
+  "build",
+  "  build ",
+  "xyz",
+  "pack",
+  "package",
+  "e",
+  "ci",
+  ".env",
+  "deep-file",
+  "ts",
+  "t",
+];
 
 test("searchIndex lowercases each path, its basename, and marks dotted paths", () => {
   const idx = searchIndex(["Src/App.TS", ".git/Config", "a/.b/c.md"]);
@@ -32,7 +75,11 @@ test("matchIds plus hitPaths equal the naive filter for every query, both dotfil
       const q = raw.trim().toLowerCase();
       if (!q) continue;
       for (const limit of [1, 5, 200]) {
-        assert.deepEqual(hitPaths(idx, matchIds(idx, q, showHidden), limit), naive(all, q, showHidden, limit), `${JSON.stringify(raw)} hidden=${showHidden} limit=${limit}`);
+        assert.deepEqual(
+          hitPaths(idx, matchIds(idx, q, showHidden), limit),
+          naive(all, q, showHidden, limit),
+          `${JSON.stringify(raw)} hidden=${showHidden} limit=${limit}`,
+        );
       }
     }
   }

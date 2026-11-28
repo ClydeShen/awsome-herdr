@@ -49,7 +49,11 @@ export default class AwsomeIcons extends View {
                 .h(26)
                 .gap(8)
                 .items_center()
-                .child(image(fileIcon(this.table, name, { dir, light })).size(16).flex_none())
+                .child(
+                  image(fileIcon(this.table, name, { dir, light }))
+                    .size(16)
+                    .flex_none(),
+                )
                 .child(div().truncate().child(name)),
             )
           : [],

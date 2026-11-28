@@ -52,12 +52,7 @@ export const historyCommitsMethods = {
               .size_range(P.title + H.listRows * P.list)
               .child(v_flex().size_full().min_h(0).child(commitsTitle).child(commitsBody)),
           )
-          .child(
-            resizable_panel()
-              .size(detail)
-              .size_range(H.detailMin)
-              .child(v_flex().size_full().min_h(0).child(detailTitle).child(this.renderCommitBody())),
-          ),
+          .child(resizable_panel().size(detail).size_range(H.detailMin).child(v_flex().size_full().min_h(0).child(detailTitle).child(this.renderCommitBody()))),
       );
     }
     return body
@@ -78,27 +73,25 @@ export const historyCommitsMethods = {
     const sizes = this.commitsDone ? [...commits.map(() => P.list), P.end] : P.list;
     return list
       .child(
-        v_virtual_list("graph-rows", count, sizes, (i) => commits[i]?.hash ?? (this.commitsDone ? "end" : "loading"), (range) => {
-          if (!this.commitsDone && range.end >= commits.length - H.loadAhead) this.wantMore = true;
-          const rows = [];
-          for (let i = range.start; i < range.end; i++)
-            rows.push(
-              i < commits.length
-                ? this.graphRow(i)
-                : this.commitsDone
-                  ? div().id("graph-end").w_full().h(P.end)
-                  : h_flex()
-                    .id("graph-loading")
-                    .w_full()
-                    .h(P.list)
-                    .px(P.rowPx)
-                    .items_center()
-                    .text_size(P.text)
-                    .text_color(t.muted)
-                    .child("Loading…"),
-            );
-          return rows;
-        })
+        v_virtual_list(
+          "graph-rows",
+          count,
+          sizes,
+          (i) => commits[i]?.hash ?? (this.commitsDone ? "end" : "loading"),
+          (range) => {
+            if (!this.commitsDone && range.end >= commits.length - H.loadAhead) this.wantMore = true;
+            const rows = [];
+            for (let i = range.start; i < range.end; i++)
+              rows.push(
+                i < commits.length
+                  ? this.graphRow(i)
+                  : this.commitsDone
+                    ? div().id("graph-end").w_full().h(P.end)
+                    : h_flex().id("graph-loading").w_full().h(P.list).px(P.rowPx).items_center().text_size(P.text).text_color(t.muted).child("Loading…"),
+              );
+            return rows;
+          },
+        )
           .size_full()
           // A virtual list's rows can't hold handlers (gpui-kit.d.ts): the list takes the click.
           .on_item_click((key, cx) => {
@@ -128,41 +121,43 @@ export const historyCommitsMethods = {
     const shown = commit.refs.slice(0, H.labels);
     const hidden = commit.refs.slice(H.labels);
     const mono = (text) => div().flex_none().text_size(P.secondary).font_family(codeFont()).text_color(t.muted).child(text);
-    return h_flex()
-      .id(`graph-${commit.hash}`)
-      .w_full()
-      .h(P.list)
-      .flex_none()
-      .px(P.rowPx)
-      .gap(P.gap)
-      .items_center()
-      .rounded(P.radius)
-      .cursor_pointer()
-      .when(this.selectedCommit?.hash === commit.hash, (el) => el.bg(t.selected))
-      .hover((s) => s.bg(t.hover))
-      // The author and the full time aren't on the row; the subject only when it's cut off (L20).
-      .tooltip(`${this.subjectCut(commit, row, shown) ? `${commit.subject}\n` : ""}${commit.author} · ${stamp(commit.at)}`)
-      .child(LaneCell({ row, lanes: this.graph.width, color, ring: head || commit.parents.length > 1 }))
-      .child(div().flex_1().min_w(H.subjectMin).truncate().text_size(P.body).child(commit.subject))
-      .when(shown.length > 0, (el) =>
-        el.child(
-          h_flex()
-            .flex_shrink_1()
-            .min_w(H.labelMin)
-            .gap(P.gap)
-            .overflow_hidden()
-            .children(shown.map((ref) => RefLabel({ ...ref, color: color(row.lane) })))
-            .when(hidden.length > 0, (el) =>
-              el.child(
-                RefLabel({ kind: "more", name: `+${hidden.length}` })
-                  .flex_none()
-                  .tooltip(hidden.map((ref) => ref.name).join(", ")),
+    return (
+      h_flex()
+        .id(`graph-${commit.hash}`)
+        .w_full()
+        .h(P.list)
+        .flex_none()
+        .px(P.rowPx)
+        .gap(P.gap)
+        .items_center()
+        .rounded(P.radius)
+        .cursor_pointer()
+        .when(this.selectedCommit?.hash === commit.hash, (el) => el.bg(t.selected))
+        .hover((s) => s.bg(t.hover))
+        // The author and the full time aren't on the row; the subject only when it's cut off (L20).
+        .tooltip(`${this.subjectCut(commit, row, shown) ? `${commit.subject}\n` : ""}${commit.author} · ${stamp(commit.at)}`)
+        .child(LaneCell({ row, lanes: this.graph.width, color, ring: head || commit.parents.length > 1 }))
+        .child(div().flex_1().min_w(H.subjectMin).truncate().text_size(P.body).child(commit.subject))
+        .when(shown.length > 0, (el) =>
+          el.child(
+            h_flex()
+              .flex_shrink_1()
+              .min_w(H.labelMin)
+              .gap(P.gap)
+              .overflow_hidden()
+              .children(shown.map((ref) => RefLabel({ ...ref, color: color(row.lane) })))
+              .when(hidden.length > 0, (el) =>
+                el.child(
+                  RefLabel({ kind: "more", name: `+${hidden.length}` })
+                    .flex_none()
+                    .tooltip(hidden.map((ref) => ref.name).join(", ")),
+                ),
               ),
-            ),
-        ),
-      )
-      .child(mono(shortAgo(commit.at)).w(H.time).text_right())
-      .child(mono(commit.short));
+          ),
+        )
+        .child(mono(shortAgo(commit.at)).w(H.time).text_right())
+        .child(mono(commit.short))
+    );
   },
 
   // List: the commits grouped by where they are (local, remote, default branch), as before.
@@ -236,7 +231,9 @@ export const historyCommitsMethods = {
       }),
     );
     if (collapsed) return;
-    const rows = v_flex().px(P.inset).children(commits.map((commit) => this.commitRow(commit)));
+    const rows = v_flex()
+      .px(P.inset)
+      .children(commits.map((commit) => this.commitRow(commit)));
     if (withMore && !this.commitsDone)
       rows.child(
         h_flex()
@@ -278,7 +275,11 @@ export const historyCommitsMethods = {
           .gap(1)
           .child(div().truncate().text_size(P.body).child(commit.subject))
           .child(
-            div().truncate().text_size(P.secondary).text_color(t.muted).child(`${commit.author} · ${timeAgo(commit.at)}`),
+            div()
+              .truncate()
+              .text_size(P.secondary)
+              .text_color(t.muted)
+              .child(`${commit.author} · ${timeAgo(commit.at)}`),
           ),
       )
       .child(div().flex_none().text_size(P.secondary).text_color(t.muted).font_family(codeFont()).child(commit.short));

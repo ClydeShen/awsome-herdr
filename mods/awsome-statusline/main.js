@@ -26,7 +26,12 @@ const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
 // Sizes in px, estimated for the shrink decision: about 6.6 per character at 11.8, the 13px icon
 // with its 6px gap, a chip's 6px padding on each side. Gaps: 16 between Herdr's items, 4 between
 // chips, 10 between the two (so text is 16 from text everywhere, with a chip's own padding).
-const CHAR_PX = 6.6, ICON_PX = 13, DOT_PX = 6, GAP_PX = 6, CHIP_PAD = 6, BAR_PAD = 14;
+const CHAR_PX = 6.6,
+  ICON_PX = 13,
+  DOT_PX = 6,
+  GAP_PX = 6,
+  CHIP_PAD = 6,
+  BAR_PAD = 14;
 const gapBetween = (a, b) => (a.native && b.native ? 16 : a.native || b.native ? 10 : 4);
 
 // e.dot is the width of a drawn dot in place of an icon (the agents item); it is drawn, not an icon.
@@ -51,7 +56,10 @@ function shrink(left, right, avail) {
   const steps = [];
   let machineDone = false;
   const hide = (e, to) => {
-    if (to === "hidden" && e.keep >= 90 && !machineDone) { machineDone = true; steps.push(["machine", "icon"]); }
+    if (to === "hidden" && e.keep >= 90 && !machineDone) {
+      machineDone = true;
+      steps.push(["machine", "icon"]);
+    }
     steps.push([e.key, to]);
   };
   for (const e of byKeep(chipsOf(right))) hide(e, e.icon ? "icon" : "hidden");
@@ -72,11 +80,24 @@ const iconLabel = (icon, text, mode) => {
 
 // A contributed item: a chip with the hover look of Herdr's Esc chip (§4.9).
 function chip(c, mode, t, click) {
-  return h_flex().id(`statusline-${c.key}`).px(6).py(2).gap(6).items_center().rounded(5).cursor_pointer()
+  return h_flex()
+    .id(`statusline-${c.key}`)
+    .px(6)
+    .py(2)
+    .gap(6)
+    .items_center()
+    .rounded(5)
+    .cursor_pointer()
     .hover((s) => s.bg(t.hover).text_color(t.foreground))
     .when(Boolean(c.tip), (el) => el.tooltip(c.tip))
     .on_click(() => click(c))
-    .when(Boolean(c.icon), (el) => el.child(svg(c.icon).size(13).text_color(c.active ? t.foreground : t.dim)))
+    .when(Boolean(c.icon), (el) =>
+      el.child(
+        svg(c.icon)
+          .size(13)
+          .text_color(c.active ? t.foreground : t.dim),
+      ),
+    )
     .when(mode === "full" && Boolean(c.text), (el) => el.child(c.text));
 }
 
@@ -93,8 +114,7 @@ function click(c) {
 // awsome-menu's statusline scope, beside the pointer; the chosen row comes back as a request.
 function openChoices(item, title, choices) {
   const entries = [{ title }, ...choices.map((ch) => (ch === "-" ? "-" : { id: ch.id, label: ch.label }))];
-  openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", at: "pointer", ...menuFrame(entries),
-    props: { scope: "statusline", item, title, choices } });
+  openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", at: "pointer", ...menuFrame(entries), props: { scope: "statusline", item, title, choices } });
 }
 
 export default class AwsomeStatusline extends View {
@@ -118,7 +138,10 @@ export default class AwsomeStatusline extends View {
       await null;
       let hidden = null;
       for (const r of fresh) {
-        if (r.item !== SHOW_ITEM) { setShared(CLICK, { item: r.item, choice: r.choice, at: Date.now() }); continue; }
+        if (r.item !== SHOW_ITEM) {
+          setShared(CLICK, { item: r.item, choice: r.choice, at: Date.now() });
+          continue;
+        }
         hidden = toggleHidden(hidden ?? hiddenOf(shared(HIDDEN)), r.choice);
       }
       if (hidden) setShared(HIDDEN, hidden);
@@ -149,21 +172,68 @@ export default class AwsomeStatusline extends View {
     const hint = this.hint(t);
 
     const natives = [
-      { key: "machine", name: "Machine", native: true, order: 10, icon: ICON(machine ? "server" : "monitor"), text: machine ?? "This computer",
-        draw: (mode) => iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode) },
-      ...(branch ? [{ key: "branch", name: "Branch", native: true, order: 20, icon: ICON("branch"), text: branch,
-        draw: () => iconLabel(ICON("branch"), branch, "full") }] : []),
-      { key: "agents", name: "Agents", native: true, order: 100, dot: true, text: needs ? `${count} ${needText}` : count,
-        draw: () => h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(count)
-          .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child(needText))) },
+      {
+        key: "machine",
+        name: "Machine",
+        native: true,
+        order: 10,
+        icon: ICON(machine ? "server" : "monitor"),
+        text: machine ?? "This computer",
+        draw: (mode) => iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode),
+      },
+      ...(branch
+        ? [
+            {
+              key: "branch",
+              name: "Branch",
+              native: true,
+              order: 20,
+              icon: ICON("branch"),
+              text: branch,
+              draw: () => iconLabel(ICON("branch"), branch, "full"),
+            },
+          ]
+        : []),
+      {
+        key: "agents",
+        name: "Agents",
+        native: true,
+        order: 100,
+        dot: true,
+        text: needs ? `${count} ${needText}` : count,
+        draw: () =>
+          h_flex()
+            .gap(6)
+            .items_center()
+            .child(div().size(6).rounded(3).bg(t.dim))
+            .child(count)
+            .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child(needText))),
+      },
     ];
-    const palette = { key: "palette", name: "Command hint", native: true, text: hint,
-      draw: () => div().id("palette").text_color(t.dim).on_click(() => run("app.palette")).child(hint) };
+    const palette = {
+      key: "palette",
+      name: "Command hint",
+      native: true,
+      text: hint,
+      draw: () =>
+        div()
+          .id("palette")
+          .text_color(t.dim)
+          .on_click(() => run("app.palette"))
+          .child(hint),
+    };
 
     const map = shared(ITEMS) ?? {};
-    const chips = Object.entries(map).flatMap(([mod, items]) => (Array.isArray(items) ? items : []).map((it) => ({
-      ...it, key: `${mod}.${it.id}`, name: it.name ?? it.id, keep: it.keep ?? 50, native: false, draw: (mode) => chip({ ...it, key: `${mod}.${it.id}` }, mode, t, click),
-    })));
+    const chips = Object.entries(map).flatMap(([mod, items]) =>
+      (Array.isArray(items) ? items : []).map((it) => ({
+        ...it,
+        key: `${mod}.${it.id}`,
+        name: it.name ?? it.id,
+        keep: it.keep ?? 50,
+        native: false,
+        draw: (mode) => chip({ ...it, key: `${mod}.${it.id}` }, mode, t, click),
+      })),
+    );
     const byOrder = (a, b) => a.order - b.order;
     const left = [...natives, ...chips.filter((c) => c.side !== "right")].sort(byOrder);
     const right = [...chips.filter((c) => c.side === "right").sort(byOrder), palette];
@@ -178,17 +248,29 @@ export default class AwsomeStatusline extends View {
     const avail = this.width == null ? Infinity : this.width - BAR_PAD * 2;
     const modeOf = shrink(shownLeft, shownRight, avail);
     const shown = (list) => list.filter((e) => modeOf(e) !== "hidden");
-    const row = (list) => shown(list).map((e, i, a) => {
-      const el = e.draw(modeOf(e));
-      return i ? el.ml(gapBetween(a[i - 1], e)) : el;
-    });
+    const row = (list) =>
+      shown(list).map((e, i, a) => {
+        const el = e.draw(modeOf(e));
+        return i ? el.ml(gapBetween(a[i - 1], e)) : el;
+      });
 
-    return h_flex().size_full().px(BAR_PAD).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8).text_color(t.muted)
+    return h_flex()
+      .size_full()
+      .px(BAR_PAD)
+      .items_center()
+      .bg(t.chrome)
+      .border_t(1)
+      .border_color(t.border)
+      .text_size(11.8)
+      .text_color(t.muted)
       .on_mouse_down("right", () => showMenu())
       .on_size_change((s, cx) => {
         // on_size_change reports window px (AGENTS.md "Event positions and on_size_change sizes are window px"); this.width is kept in design px.
         const width = s.width / (settings().zoom || 1);
-        if (width !== this.width) { this.width = width; cx.notify(); }
+        if (width !== this.width) {
+          this.width = width;
+          cx.notify();
+        }
       })
       .child(h_flex().items_center().children(row(shownLeft)))
       .child(div().flex_1())

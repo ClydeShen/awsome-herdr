@@ -6,13 +6,21 @@ import { dirOf } from "./util.js";
 import { platformOf } from "./platform.js";
 
 async function run(tree, plan) {
-  try { return await exec(plan.program, plan.args, { on: tree.on, timeout: 20000 }); }
-  catch (e) { return { code: 1, stdout: "", stderr: String(e?.message ?? e) }; }
+  try {
+    return await exec(plan.program, plan.args, { on: tree.on, timeout: 20000 });
+  } catch (e) {
+    return { code: 1, stdout: "", stderr: String(e?.message ?? e) };
+  }
 }
 
 // Awaits exec, after which an event's `cx` is no longer valid: the work runs in a spawn of its own.
 export function undoLast(tree, cx) {
-  return new Promise((resolve) => cx.spawn(async (cx) => { await undoNow(tree, cx); resolve(); }));
+  return new Promise((resolve) =>
+    cx.spawn(async (cx) => {
+      await undoNow(tree, cx);
+      resolve();
+    }),
+  );
 }
 
 async function undoNow(tree, cx) {
@@ -39,7 +47,8 @@ async function undoNow(tree, cx) {
     } else if (entry.kind === "move") {
       await tree.moveBack(cx, entry.items);
     } else {
-      const from = rel(entry.from), to = rel(entry.to);
+      const from = rel(entry.from),
+        to = rel(entry.to);
       for (const plan of renamePlan(platform, entry.to, entry.from, String(Date.now()))) {
         const r = await run(tree, plan);
         if (r.code !== 0) {

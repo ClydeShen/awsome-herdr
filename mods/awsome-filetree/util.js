@@ -3,10 +3,12 @@
 // Natural order, case-insensitive ("file2" before "file10"); this runtime has no Intl.
 export const collator = {
   compare(a, b) {
-    const x = a.toLowerCase().match(/\d+|\D+/g) ?? [], y = b.toLowerCase().match(/\d+|\D+/g) ?? [];
+    const x = a.toLowerCase().match(/\d+|\D+/g) ?? [],
+      y = b.toLowerCase().match(/\d+|\D+/g) ?? [];
     for (let i = 0; i < Math.min(x.length, y.length); i++) {
       if (x[i] === y[i]) continue;
-      const nx = /^\d/.test(x[i]), ny = /^\d/.test(y[i]);
+      const nx = /^\d/.test(x[i]),
+        ny = /^\d/.test(y[i]);
       if (nx && ny) return Number(x[i]) - Number(y[i]) || x[i].length - y[i].length;
       return x[i] < y[i] ? -1 : 1;
     }
@@ -16,7 +18,11 @@ export const collator = {
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export const dirOf = (rel) => (rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
-export const baseOf = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
+export const baseOf = (path) =>
+  path
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .pop() || path;
 export const join = (root, rel) => (rel ? (/[\\/]$/.test(root) ? root + rel : `${root}/${rel}`) : root);
 export function ancestors(rel) {
   const out = [];
@@ -38,30 +44,44 @@ export function formatSize(bytes) {
   if (bytes == null || bytes < 0) return "";
   if (bytes < 1024) return `${bytes} B`;
   const units = ["K", "M", "G", "T"];
-  let v = bytes / 1024, i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  let v = bytes / 1024,
+    i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
   return `${v < 100 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
 }
 // "2026-11-26 14:03": the full time, for a tooltip when the row shows no date.
 export function fullStamp(ms) {
-  const d = new Date(ms), p = (v) => String(v).padStart(2, "0");
+  const d = new Date(ms),
+    p = (v) => String(v).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 export function stamp(ms) {
   if (!ms) return "";
-  const d = new Date(ms), now = new Date(), p = (v) => String(v).padStart(2, "0");
+  const d = new Date(ms),
+    now = new Date(),
+    p = (v) => String(v).padStart(2, "0");
   if (d.toDateString() === now.toDateString()) return `${p(d.getHours())}:${p(d.getMinutes())}`;
   const month = MONTHS[d.getMonth()];
   return d.getFullYear() === now.getFullYear() ? `${month} ${d.getDate()}` : `${month} ${d.getFullYear()}`;
 }
 export function words(command) {
   const out = [];
-  let word = null, quote = "";
+  let word = null,
+    quote = "";
   for (const ch of command) {
-    if (quote) { if (ch === quote) quote = ""; else word = (word ?? "") + ch; }
-    else if (ch === '"' || ch === "'") { quote = ch; word ??= ""; }
-    else if (/\s/.test(ch)) { if (word !== null) out.push(word); word = null; }
-    else word = (word ?? "") + ch;
+    if (quote) {
+      if (ch === quote) quote = "";
+      else word = (word ?? "") + ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      word ??= "";
+    } else if (/\s/.test(ch)) {
+      if (word !== null) out.push(word);
+      word = null;
+    } else word = (word ?? "") + ch;
   }
   if (word !== null) out.push(word);
   return out;
@@ -100,11 +120,10 @@ export const dirsOf = (paths) => new Set(paths.flatMap(ancestors));
 // A change inside .git that alters what `git status` says: the index (stage, unstage, commit), HEAD
 // (a checkout) and the refs (a branch moved). Lock files, objects and logs change all the time
 // during one command and say nothing new. `rel` is relative to the folder that holds .git.
-export const isGitStateChange = (rel) =>
-  rel === ".git/index" || rel === ".git/HEAD" || (rel.startsWith(".git/refs/") && !rel.endsWith(".lock"));
+export const isGitStateChange = (rel) => rel === ".git/index" || rel === ".git/HEAD" || (rel.startsWith(".git/refs/") && !rel.endsWith(".lock"));
 
 // The Git decorations setting: "auto" follows whether awsome-changes is installed; any unknown value counts as auto.
-export const gitDecorOn = (setting, changesInstalled) => setting === "on" ? true : setting === "off" ? false : Boolean(changesInstalled);
+export const gitDecorOn = (setting, changesInstalled) => (setting === "on" ? true : setting === "off" ? false : Boolean(changesInstalled));
 // Next poll gap after a read that took durationMs (the official Files mod's rule): at least 10 s, and
 // 5 times a slow read, capped at 60 s.
 export const nextPoll = (durationMs) => Math.max(10000, durationMs < 500 ? 0 : Math.min(60000, 5 * durationMs));
@@ -112,7 +131,10 @@ export const nextPoll = (durationMs) => Math.max(10000, durationMs < 500 ? 0 : M
 // returns the positions in `all` that match a query, names first (the order the view shows); a query that
 // extends an earlier one passes that earlier id list as `from`, which holds every match of the shorter query.
 export function searchIndex(all) {
-  const n = all.length, lower = new Array(n), lowerBase = new Array(n), dotted = new Array(n);
+  const n = all.length,
+    lower = new Array(n),
+    lowerBase = new Array(n),
+    dotted = new Array(n);
   for (let i = 0; i < n; i++) {
     const rel = all[i];
     lower[i] = rel.toLowerCase();
@@ -123,10 +145,12 @@ export function searchIndex(all) {
 }
 export function matchIds(index, q, showHidden, from) {
   const { lower, lowerBase, dotted } = index;
-  const named = [], other = [];
+  const named = [],
+    other = [];
   const test = (i) => {
     if (!lower[i].includes(q) || (!showHidden && dotted[i])) return;
-    if (lowerBase[i].includes(q)) named.push(i); else other.push(i);
+    if (lowerBase[i].includes(q)) named.push(i);
+    else other.push(i);
   };
   if (from) for (const i of from) test(i);
   else for (let i = 0; i < lower.length; i++) test(i);

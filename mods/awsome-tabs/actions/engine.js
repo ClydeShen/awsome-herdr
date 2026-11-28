@@ -39,8 +39,7 @@ function togglePanel(action) {
   const root = layout();
   const panel = find(root, action.container);
   const stack = find(root, action.stack);
-  if (!panel || !stack?.children?.some((child) => child.id === action.target))
-    throw Error("Panel action references a missing container, stack, or child");
+  if (!panel || !stack?.children?.some((child) => child.id === action.target)) throw Error("Panel action references a missing container, stack, or child");
   if (isActive(action, root)) return run("layout.hide", { id: action.container });
   run("layout.select", { stack: action.stack, child: action.target });
   return run("layout.show", { id: action.container });

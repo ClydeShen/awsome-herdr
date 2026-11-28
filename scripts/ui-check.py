@@ -343,9 +343,9 @@ LABEL_ATTR = re.compile(r"""\blabel:\s*((?:[^,{}()]|\([^()]*\))*?)\s*(?:,|\}|$)"
 
 
 def icon_labels(code):
-    """(icon, label) for every action icon: single-line objects (menu entries) and PaneButton({...})
-    calls that name both. A ternary label gives each of its words."""
-    chunks = re.findall(r"\{[^{}\n]*\}", code) + re.findall(r"PaneButton\(\{(.*?)\}\)", code, re.S)
+    """(icon, label) for every action icon: innermost objects (menu entries, on one line or wrapped over
+    several by the formatter) and PaneButton({...}) calls that name both. A ternary label gives each of its words."""
+    chunks = re.findall(r"\{[^{}]*\}", code) + re.findall(r"PaneButton\(\{(.*?)\}\)", code, re.S)
     seen = set()
     for c in chunks:
         i, l = ICON_ATTR.search(c), LABEL_ATTR.search(c)

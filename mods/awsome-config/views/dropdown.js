@@ -9,7 +9,10 @@ export const dropdownMethods = {
     const open = this.openMenu === id;
     const setOpen = (value, cx) => {
       this.openMenu = value ? id : null;
-      this.menuIndex = Math.max(0, entries.findIndex(([v]) => v === now));
+      this.menuIndex = Math.max(
+        0,
+        entries.findIndex(([v]) => v === now),
+      );
       // Opened by a click, the keyboard would stay on the trigger.
       if (value) this.menuFocus.focus();
       else this.handle.focus();
@@ -35,7 +38,12 @@ export const dropdownMethods = {
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => setOpen(!open, cx))
-      .child(div().flex_1().truncate().child(choices[now] ?? String(now ?? "")))
+      .child(
+        div()
+          .flex_1()
+          .truncate()
+          .child(choices[now] ?? String(now ?? "")),
+      )
       .child(svg(I("chevron-down")).size(12).text_color(t.dim));
     const menu = v_flex()
       .id(`${id}-menu`)
@@ -86,7 +94,11 @@ export const dropdownMethods = {
       .when(open, (el) => el.track_focus(this.triggerFocus))
       .content_focus_handle(this.menuFocus)
       .on_open_change((value, cx) => setOpen(value, cx))
-      .child(Popup.new(`${id}-popup`, trigger).anchor("top_right").when(open, (el) => el.content(menu)));
+      .child(
+        Popup.new(`${id}-popup`, trigger)
+          .anchor("top_right")
+          .when(open, (el) => el.content(menu)),
+      );
   },
 
   // − value +

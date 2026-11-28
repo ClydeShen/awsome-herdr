@@ -76,11 +76,24 @@ export const askMethods = {
     return div()
       .size_full()
       .on_size_change((s) =>
-        setShared("awsome-viewer.rendered", { scope: kind, width: Math.round(s.width), height: Math.round(s.height), expected: { width: CONFIRM.width, height: confirmHeight(question) }, at: Date.now() }),
+        setShared("awsome-viewer.rendered", {
+          scope: kind,
+          width: Math.round(s.width),
+          height: Math.round(s.height),
+          expected: { width: CONFIRM.width, height: confirmHeight(question) },
+          at: Date.now(),
+        }),
       )
       .track_focus(this.askFocus)
       .on_key_down((e, cx) => {
-        if (confirmKey(e.key, () => this.answer("yes"), () => this.answer("cancel"))) cx.stop_propagation();
+        if (
+          confirmKey(
+            e.key,
+            () => this.answer("yes"),
+            () => this.answer("cancel"),
+          )
+        )
+          cx.stop_propagation();
       })
       .child(
         confirmView({

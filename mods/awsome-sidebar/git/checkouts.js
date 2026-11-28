@@ -50,10 +50,7 @@ export async function readCheckout(cwd, on) {
     return null;
   }
 
-  const [branch, counts] = await both(
-    git(["symbolic-ref", "-q", "HEAD"]),
-    git(["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]),
-  );
+  const [branch, counts] = await both(git(["symbolic-ref", "-q", "HEAD"]), git(["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]));
   // The repo's own .git folder names it; a worktree's top differs from it.
   const root = top.stdout.replace(/\n$/, "");
   const repo = common.stdout.replace(/\n$/, "");

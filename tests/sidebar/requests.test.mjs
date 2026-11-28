@@ -38,7 +38,10 @@ test("requesters are kept apart", () => {
     "awsome-other": { kind: "rename", group: "g2", n: START + 1 },
   };
   const fresh = newRequests(table, handled, START);
-  assert.deepEqual(fresh.map((r) => r.group), ["g2"]);
+  assert.deepEqual(
+    fresh.map((r) => r.group),
+    ["g2"],
+  );
   assert.equal(handled["awsome-other"], START + 1);
 });
 

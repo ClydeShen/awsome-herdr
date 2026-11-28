@@ -182,7 +182,14 @@ export const groupMethods = {
         else if (d?.group === g.id) this.editGroup(g.id, { folded: !g.folded });
         this.endDrag(cx);
       })
-      .child(h_flex().size(16).flex_none().items_center().justify_center().child(Icon(`chevron-${g.folded ? "right" : "down"}`, 12).text_color(t.muted)))
+      .child(
+        h_flex()
+          .size(16)
+          .flex_none()
+          .items_center()
+          .justify_center()
+          .child(Icon(`chevron-${g.folded ? "right" : "down"}`, 12).text_color(t.muted)),
+      )
       .child(editing ? this.renameField(g, t) : div().min_w(0).truncate().text_size(13).font_medium().text_color(t.foreground).child(g.name))
       .when(need, (el) => el.child(div().id(`needs-${g.id}`).size(8).flex_none().rounded_full().bg(t.blocked).tooltip("An agent needs you")));
   },
@@ -360,7 +367,14 @@ export const groupMethods = {
     if (!ids) return null;
     const mine = tg.side === "before" ? ids[0] === w.id : ids.at(-1) === w.id && !(!tg.join && this.stripAfter.has(tg.fam));
     if (!mine) return null;
-    return div().absolute().left(0).right(0).h(2).bg(t.accent).when(tg.side === "before", (l) => l.top(0)).when(tg.side === "after", (l) => l.bottom(0));
+    return div()
+      .absolute()
+      .left(0)
+      .right(0)
+      .h(2)
+      .bg(t.accent)
+      .when(tg.side === "before", (l) => l.top(0))
+      .when(tg.side === "after", (l) => l.bottom(0));
   },
 
   endDrag(cx) {
@@ -382,7 +396,11 @@ export const groupMethods = {
     const moving = new Set(d.heads.flatMap(ids));
     const rest = order.filter((id) => !moving.has(id));
     let ref = target.fam;
-    if (target.header) ref = this.membersOf(target.header).filter((h) => !d.heads.includes(h)).at(-1) ?? null;
+    if (target.header)
+      ref =
+        this.membersOf(target.header)
+          .filter((h) => !d.heads.includes(h))
+          .at(-1) ?? null;
     let next = order;
     if (ref) {
       const around = ids(ref).filter((id) => rest.includes(id));

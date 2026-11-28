@@ -62,9 +62,7 @@ export const prMethods = {
   // Keep ordinary clicks available to the enclosing space row. Modified link
   // presses must stop both mouse events: the row selects on mouse-up, not click.
   isPRLinkClick(event) {
-    return window()?.platform === "macos"
-      ? Boolean(event.modifiers?.platform)
-      : Boolean(event.modifiers?.control || event.modifiers?.platform);
+    return window()?.platform === "macos" ? Boolean(event.modifiers?.platform) : Boolean(event.modifiers?.control || event.modifiers?.platform);
   },
 
   prNumber(w, pr, status) {
@@ -74,9 +72,7 @@ export const prMethods = {
       .id(`space-pr-link-${w.id}-${pr.repository}-${pr.number}`)
       .text_size(TEXT.caption)
       .cursor_pointer()
-      .tooltip(
-        `${pr.repository}#${pr.number} · ${status.label}\n${pr.title}\n${url}\n${shortcut}-click to open`,
-      )
+      .tooltip(`${pr.repository}#${pr.number} · ${status.label}\n${pr.title}\n${url}\n${shortcut}-click to open`)
       .on_mouse_down("left", (event, cx) => {
         if (!this.isPRLinkClick(event)) return;
         cx.stop_propagation();

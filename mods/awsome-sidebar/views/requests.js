@@ -28,14 +28,22 @@ export const requestMethods = {
   // One request, by its kind (the kinds are listed in docs/REQUIREMENTS.md §4.0).
   handleRequest(req, cx) {
     switch (req.kind) {
-      case "join": return this.setMembers(this.chosenSpaces(req.spaces), req.group);
-      case "newGroup": return this.newGroupFor(this.chosenSpaces(req.spaces), cx);
-      case "ungroup": return this.ungroup(req.group);
-      case "fold": return this.editGroup(req.group, { folded: req.folded });
-      case "rename": return this.startRename(req.group, cx);
-      case "groupColor": return this.recolorGroups(req.groups, req.value);
-      case "look": return this.applyLook(this.chosenSpaces(req.spaces), req.part, req.value);
-      default: return undefined;
+      case "join":
+        return this.setMembers(this.chosenSpaces(req.spaces), req.group);
+      case "newGroup":
+        return this.newGroupFor(this.chosenSpaces(req.spaces), cx);
+      case "ungroup":
+        return this.ungroup(req.group);
+      case "fold":
+        return this.editGroup(req.group, { folded: req.folded });
+      case "rename":
+        return this.startRename(req.group, cx);
+      case "groupColor":
+        return this.recolorGroups(req.groups, req.value);
+      case "look":
+        return this.applyLook(this.chosenSpaces(req.spaces), req.part, req.value);
+      default:
+        return undefined;
     }
   },
 
@@ -72,9 +80,11 @@ export const requestMethods = {
     const sharedIcon = this.iconOf(list);
     const colors = { ...(shared("space.colors") ?? {}) };
     for (const s of list) {
-      const k = lookKey(s), was = looks[k] ?? {};
+      const k = lookKey(s),
+        was = looks[k] ?? {};
       const next = part === "color" ? { ...was, color: value } : { ...was, icon: value === sharedIcon ? null : value };
-      if (!next.color && !next.icon) delete looks[k]; else looks[k] = next;
+      if (!next.color && !next.icon) delete looks[k];
+      else looks[k] = next;
       if (part === "color" && value) colors[s.id] = value;
     }
     setShared(LOOKS, looks);
@@ -85,6 +95,6 @@ export const requestMethods = {
   iconOf(list) {
     const looks = shared(LOOKS) ?? {};
     const all = list.map((s) => looks[lookKey(s)] ?? {});
-    return all.length && all.every((l) => (l.icon ?? null) === (all[0].icon ?? null)) ? all[0].icon ?? null : null;
+    return all.length && all.every((l) => (l.icon ?? null) === (all[0].icon ?? null)) ? (all[0].icon ?? null) : null;
   },
 };

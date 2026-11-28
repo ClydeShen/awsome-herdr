@@ -22,4 +22,21 @@ const INDENT_ICON = "mods/awsome-viewer/icons/text-indent.svg";
 const WRAP_ICON = "mods/awsome-viewer/icons/arrow-u-down-left.svg";
 const READ_ONLY_ICON = "mods/awsome-viewer/icons/pencil-simple-slash.svg";
 
-export { CHAR_WIDTH, LINE_COLUMNS, rowHeight, REMOVED_ROW, COLOR_CHARS, COLOR_TICK_MS, DRAFT_MS, CURSOR_MS, LINE_BAR, ACTIVE, STATUS, CLICK, ITEM_PREFIX, INDENT_ICON, WRAP_ICON, READ_ONLY_ICON };
+export {
+  CHAR_WIDTH,
+  LINE_COLUMNS,
+  rowHeight,
+  REMOVED_ROW,
+  COLOR_CHARS,
+  COLOR_TICK_MS,
+  DRAFT_MS,
+  CURSOR_MS,
+  LINE_BAR,
+  ACTIVE,
+  STATUS,
+  CLICK,
+  ITEM_PREFIX,
+  INDENT_ICON,
+  WRAP_ICON,
+  READ_ONLY_ICON,
+};

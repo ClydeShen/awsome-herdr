@@ -43,7 +43,9 @@ export const viewerMethods = {
     if (!tab || !panes().some((p) => p.tab === tab && p.mod === "awsome-viewer")) return;
     // Focus can sit in another space while this tab opens; that space's tab isn't this one.
     if ((where.get(tab) ?? space) !== space) return;
-    const rest = Object.entries(viewerEntries()).filter(([id]) => id !== this.viewerId).map(([, other]) => other);
+    const rest = Object.entries(viewerEntries())
+      .filter(([id]) => id !== this.viewerId)
+      .map(([, other]) => other);
     // A tab reopened behind another one must not take that one's place.
     if (rest.some((other) => holds(other) && other.tab === tab)) return;
     if (entry?.others?.includes(tab)) return;
@@ -53,9 +55,7 @@ export const viewerMethods = {
     if (rest.some((other) => newer(other) && other.others && !other.others.includes(tab))) return;
     // A click skips a viewer while its tab is wrong, so the space may have a new shared tab
     // by now; then this one becomes a tab you keep, leaving one shared tab per space.
-    const sharedHere = rest.some(
-      (other) => other.space === space && other.preview && this.viewerIsLive(other) && !this.wrongTab(other, where),
-    );
+    const sharedHere = rest.some((other) => other.space === space && other.preview && this.viewerIsLive(other) && !this.wrongTab(other, where));
     this.setViewer(this.viewerId, {
       tab,
       space,
@@ -72,15 +72,35 @@ export const viewerMethods = {
     if (this.slot) this.followSlotFrame(cx);
     this.followCleanup(cx);
     this.followPrune(cx);
-    this.watch(cx, "requests", () => JSON.stringify(shared(REQUESTS) ?? {}), (cx) => this.takeRequests(cx));
+    this.watch(
+      cx,
+      "requests",
+      () => JSON.stringify(shared(REQUESTS) ?? {}),
+      (cx) => this.takeRequests(cx),
+    );
     if (this.answerWaiting()) this.later(cx, (cx) => this.takeAnswer(cx), "answerPending");
     if (this.clickWaiting()) this.later(cx, (cx) => this.takeStatusClick(cx), "clickPending");
-    this.watch(cx, "status", () => JSON.stringify(this.statusItems()), (cx) => this.syncStatus(cx));
+    this.watch(
+      cx,
+      "status",
+      () => JSON.stringify(this.statusItems()),
+      (cx) => this.syncStatus(cx),
+    );
     if (this.slot && !this.slotShown()) return;
     this.followClaim(cx);
-    this.watch(cx, "file", () => this.fileKey() ?? "", (cx) => this.syncFile(cx));
+    this.watch(
+      cx,
+      "file",
+      () => this.fileKey() ?? "",
+      (cx) => this.syncFile(cx),
+    );
     if (this.gotoWaiting()) this.later(cx, (cx) => this.gotoStep(cx), "gotoPending");
-    this.watch(cx, "head", () => JSON.stringify(this.headTarget()), () => this.publishHead());
+    this.watch(
+      cx,
+      "head",
+      () => JSON.stringify(this.headTarget()),
+      () => this.publishHead(),
+    );
   },
 
   // Requests from other mods (docs/REQUIREMENTS.md 4.0). The slot takes "preview" and writes the
@@ -92,7 +112,10 @@ export const viewerMethods = {
     const asks = Object.values(shared(REQUESTS) ?? {});
     const newest = (list, seen) => list.filter((r) => r.n > seen).sort((a, b) => b.n - a.n)[0];
     if (this.slot) {
-      const ask = newest(asks.filter((r) => r.kind === "preview"), shared(SLOT)?.n ?? 0);
+      const ask = newest(
+        asks.filter((r) => r.kind === "preview"),
+        shared(SLOT)?.n ?? 0,
+      );
       if (ask) setShared(SLOT, { ...(shared(SLOT) ?? {}), space: ask.space, file: ask.file, n: ask.n, goto: gotoOf(ask) });
       return;
     }
@@ -123,13 +146,17 @@ export const viewerMethods = {
   watch(cx, name, key, fn) {
     this.seen ??= {};
     if (key() === this.seen[name]) return;
-    this.later(cx, (cx) => {
-      try {
-        fn(cx);
-      } finally {
-        this.seen[name] = key();
-      }
-    }, `${name}Pending`);
+    this.later(
+      cx,
+      (cx) => {
+        try {
+          fn(cx);
+        } finally {
+          this.seen[name] = key();
+        }
+      },
+      `${name}Pending`,
+    );
   },
 
   // A one-shot timer for something that waits for a clock: armed once per name, dropped on close.
@@ -155,7 +182,12 @@ export const viewerMethods = {
       this.wakeIn(cx, "prune", wait, (cx) => this.later(cx, () => this.pruneViewers(), "prunePending"));
       return;
     }
-    this.watch(cx, "prune", () => JSON.stringify(viewerEntries()), () => this.pruneViewers());
+    this.watch(
+      cx,
+      "prune",
+      () => JSON.stringify(viewerEntries()),
+      () => this.pruneViewers(),
+    );
   },
 
   // Each cleanup retry follows its own state (cleanupDue): a cooldown is a timer, work is a task.
@@ -170,7 +202,12 @@ export const viewerMethods = {
   // Herdr reports, so its end is a timer.
   followClaim(cx) {
     if (this.slot) return;
-    this.watch(cx, "claim", () => this.claimKey(), () => this.claimTab());
+    this.watch(
+      cx,
+      "claim",
+      () => this.claimKey(),
+      () => this.claimTab(),
+    );
     const ends = Object.values(viewerEntries())
       .filter((entry) => !entry.tab && Date.now() - (entry.at ?? 0) < OPENING_MS)
       .map((entry) => (entry.at ?? 0) + OPENING_MS);
@@ -196,10 +233,14 @@ export const viewerMethods = {
       // The preview column asks before it lets go of edited text (docs/REQUIREMENTS.md 4.8);
       // until the answer comes it keeps showing the edited file.
       if (this.slot && this.dirty()) {
-        this.askToLetGo(cx, () => {}, () => {
-          const entry = shared(SLOT);
-          if (entry) setShared(SLOT, { ...entry, file: { ...this.file } });
-        });
+        this.askToLetGo(
+          cx,
+          () => {},
+          () => {
+            const entry = shared(SLOT);
+            if (entry) setShared(SLOT, { ...entry, file: { ...this.file } });
+          },
+        );
         return;
       }
       this.file = { ...file };
@@ -213,7 +254,21 @@ export const viewerMethods = {
       this.code = null;
       // The operation bar closes silently: it belonged to the file before this one.
       if (this.lineInput) this.lineInput.release();
-      Object.assign(this, { raw: undefined, base: undefined, eol: "\n", bom: false, baseEol: "\n", truncated: false, deleted: false, editorFocused: false, draftText: undefined, draftAt: undefined, lineInput: null, lineBad: false, lineFocused: false });
+      Object.assign(this, {
+        raw: undefined,
+        base: undefined,
+        eol: "\n",
+        bom: false,
+        baseEol: "\n",
+        truncated: false,
+        deleted: false,
+        editorFocused: false,
+        draftText: undefined,
+        draftAt: undefined,
+        lineInput: null,
+        lineBad: false,
+        lineFocused: false,
+      });
       this.hunks = [];
       this.openHunks = new Set();
       this.readFile(cx);
@@ -254,9 +309,7 @@ export const viewerMethods = {
           .border_b(1)
           .border_color(t.border)
           .text_size(TEXT.small)
-          .child(
-            FileIcon({ icons: this.fileIcons, path: this.file.path, color: t.dim, t }),
-          )
+          .child(FileIcon({ icons: this.fileIcons, path: this.file.path, color: t.dim, t }))
           .child(div().flex_none().truncate().max_w(260).font_medium().child(head.title))
           .when(Boolean(this.readOnlyReason()), (el) =>
             el.child(div().id("viewer-read-only").flex_none().tooltip(this.readOnlyReason()).child(Icon("pencil-simple-slash").text_color(t.dim))),

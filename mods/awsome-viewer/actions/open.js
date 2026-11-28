@@ -47,9 +47,7 @@ export const openMethods = {
 
   liveViewers(space) {
     const where = this.tabSpaces();
-    return Object.entries(viewerEntries()).filter(
-      ([, entry]) => entry.space === space && this.viewerIsLive(entry) && !this.wrongTab(entry, where),
-    );
+    return Object.entries(viewerEntries()).filter(([, entry]) => entry.space === space && this.viewerIsLive(entry) && !this.wrongTab(entry, where));
   },
 
   // Tabs that have closed take their entries with them. Not at first: after a restart the

@@ -18,7 +18,8 @@ export const recorderMethods = {
       if (!s || s === "terminal" || s.startsWith("send:")) return;
       const at = s.indexOf(":");
       if (at < 0) return run(s, {});
-      const name = s.slice(0, at), value = s.slice(at + 1);
+      const name = s.slice(0, at),
+        value = s.slice(at + 1);
       const arg = ((commands() ?? []).find((c) => c.name === name)?.args ?? [])[0]?.name;
       run(name, arg ? { [arg]: /^[0-9]+$/.test(value) ? Number(value) : value } : {});
     } catch {}
@@ -79,7 +80,15 @@ export const recorderMethods = {
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => (rec ? null : this.startRecording(mod, field, cx)))
       .children(caps.map((c) => this.kbd(t, c)))
-      .when(!caps.length, (el) => el.child(div().px(2).text_size(12.5).text_color(t.muted).child(rec ? "Press a shortcut" : "None")));
+      .when(!caps.length, (el) =>
+        el.child(
+          div()
+            .px(2)
+            .text_size(12.5)
+            .text_color(t.muted)
+            .child(rec ? "Press a shortcut" : "None"),
+        ),
+      );
     const button = rec
       ? this.iconButton(t, `bc-keybtn-${id}`, "x", "Cancel (Esc)", (cx) => this.stopRecording(cx))
       : this.iconButton(t, `bc-keybtn-${id}`, "pencil-simple", "Change shortcut", (cx) => this.startRecording(mod, field, cx));

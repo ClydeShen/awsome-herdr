@@ -65,7 +65,11 @@ class AwsomeViewer extends View {
     const p = props() ?? given ?? {};
     this.mode = p.mode ?? "viewer";
     // The layout's preview column: a viewer with no tab of its own (views/viewer.js SLOT).
-    if (this.mode === "slot") { this.mode = "viewer"; this.slot = true; p.viewer = "slot"; }
+    if (this.mode === "slot") {
+      this.mode = "viewer";
+      this.slot = true;
+      p.viewer = "slot";
+    }
     // Under `herdr-app check` nothing starts: no helper and no process (MOD-STANDARDS R1.13).
     if (checking()) return;
     // A question from an editor (views/ask.js), drawn as a dialog.
@@ -265,20 +269,26 @@ class AwsomeViewer extends View {
     if (this.imageReading || this.markdownLocalPending?.size) this.markCleanupPending(true);
     cacheOwners.delete(this.viewerId);
     if (cleanupProtectedOwners.delete(this.viewerId)) this.markCleanupPending(false);
-    const copies = [...new Set([this.imageCopy, ...(this.imageCopies ?? []), ...(this.markdownCopies?.values() ?? [])])].filter((c) => c && !c.startsWith("mods/awsome-viewer/.cache/web-"));
+    const copies = [...new Set([this.imageCopy, ...(this.imageCopies ?? []), ...(this.markdownCopies?.values() ?? [])])].filter(
+      (c) => c && !c.startsWith("mods/awsome-viewer/.cache/web-"),
+    );
     this.queueCleanup(copies);
     if (await this.dropCopies(copies)) {
       this.imageCopies?.clear();
       this.imageCopy = null;
       const queue = shared(CLEANUP_KEY);
-      if (Array.isArray(queue)) setShared(CLEANUP_KEY, queue.filter(path => !copies.includes(path)));
+      if (Array.isArray(queue))
+        setShared(
+          CLEANUP_KEY,
+          queue.filter((path) => !copies.includes(path)),
+        );
     }
   }
 
   queueCleanup(copies) {
     const queue = shared(CLEANUP_KEY);
-    const previous = Array.isArray(queue) ? queue.filter(path => typeof path === "string" && CACHE_COPY.test(path)) : [];
-    const all = [...new Set([...previous, ...copies.filter(path => CACHE_COPY.test(path))])];
+    const previous = Array.isArray(queue) ? queue.filter((path) => typeof path === "string" && CACHE_COPY.test(path)) : [];
+    const all = [...new Set([...previous, ...copies.filter((path) => CACHE_COPY.test(path))])];
     if (all.length > CLEANUP_LIMIT) this.markCleanupPending(false);
     setShared(CLEANUP_KEY, all.slice(0, CLEANUP_LIMIT));
   }
@@ -298,8 +308,9 @@ class AwsomeViewer extends View {
     const viewers = shared("awsome-viewer.viewers") ?? {};
     const active = [...Object.keys(viewers), ...cacheOwners];
     if (this.mode === "viewer" && this.viewerId) active.push(this.viewerId);
-    const batch = (Array.isArray(queue) ? queue : []).filter(path => typeof path === "string" && CACHE_COPY.test(path) &&
-      !active.some(id => path.startsWith(`mods/awsome-viewer/.cache/${id}-`))).slice(0, CLEANUP_BATCH);
+    const batch = (Array.isArray(queue) ? queue : [])
+      .filter((path) => typeof path === "string" && CACHE_COPY.test(path) && !active.some((id) => path.startsWith(`mods/awsome-viewer/.cache/${id}-`)))
+      .slice(0, CLEANUP_BATCH);
     return { active, batch };
   }
 
@@ -337,12 +348,15 @@ class AwsomeViewer extends View {
           for (const path of batch) {
             const owners = [...cacheOwners, ...Object.keys(shared("awsome-viewer.viewers") ?? {})];
             if (cleanupWorker !== worker) return;
-            if (owners.some(id => path.startsWith(`mods/awsome-viewer/.cache/${id}-`)) || !(await this.dropCopies([path]))) failed.push(path);
+            if (owners.some((id) => path.startsWith(`mods/awsome-viewer/.cache/${id}-`)) || !(await this.dropCopies([path]))) failed.push(path);
             if (cleanupWorker !== worker) return;
           }
           const latest = shared(CLEANUP_KEY);
           if (Array.isArray(latest)) {
-            setShared(CLEANUP_KEY, latest.filter(path => !batch.includes(path)));
+            setShared(
+              CLEANUP_KEY,
+              latest.filter((path) => !batch.includes(path)),
+            );
             this.queueCleanup(failed);
           }
         }
@@ -367,8 +381,13 @@ class AwsomeViewer extends View {
     const offset = this.cleanupOffset ?? 0;
     const { program, args } = pickCleanupListing(`${appHome()}/mods/awsome-viewer/.cache`, offset, window()?.platform);
     const result = await exec(program, args, {}).catch(() => null);
-    if (cleanupWorker !== worker || result?.code !== 0 || generation !== (Number(shared(CLEANUP_GENERATION)) || 0) ||
-      Date.now() < (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)) return;
+    if (
+      cleanupWorker !== worker ||
+      result?.code !== 0 ||
+      generation !== (Number(shared(CLEANUP_GENERATION)) || 0) ||
+      Date.now() < (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)
+    )
+      return;
     const viewers = shared("awsome-viewer.viewers") ?? {};
     active = [...new Set([...active, ...Object.keys(viewers), ...cacheOwners])];
     for (const id of cleanupProtectedOwners) if (!active.includes(id)) cleanupProtectedOwners.delete(id);
@@ -379,7 +398,7 @@ class AwsomeViewer extends View {
     for (let i = 0; i < consumed * 2; i += 2) {
       const name = fields[i + 1];
       if (fields[i] !== "f" || !SWEEP_COPY.test(name)) continue;
-      const owners = active.filter(id => name.startsWith(`${id}-`));
+      const owners = active.filter((id) => name.startsWith(`${id}-`));
       if (owners.length) {
         this.cleanupSawProtected = true;
         for (const id of owners) cleanupProtectedOwners.add(id);
@@ -392,7 +411,7 @@ class AwsomeViewer extends View {
       for (const path of names) {
         if (cleanupWorker !== worker || generation !== (Number(shared(CLEANUP_GENERATION)) || 0)) return;
         const owners = [...cacheOwners, ...Object.keys(shared("awsome-viewer.viewers") ?? {})];
-        const protectedBy = owners.filter(id => path.startsWith(`mods/awsome-viewer/.cache/${id}-`));
+        const protectedBy = owners.filter((id) => path.startsWith(`mods/awsome-viewer/.cache/${id}-`));
         if (protectedBy.length) {
           this.cleanupSawProtected = true;
           for (const id of protectedBy) cleanupProtectedOwners.add(id);
@@ -405,9 +424,13 @@ class AwsomeViewer extends View {
     if (count > consumed) this.cleanupOffset = offset + consumed - removed;
     else {
       this.cleanupOffset = 0;
-      if (!this.cleanupSawCopies && !this.cleanupSawProtected && !(shared(CLEANUP_KEY)?.length)) {
-        if (this.cleanupConfirmEmpty && generation === (Number(shared(CLEANUP_GENERATION)) || 0) &&
-          Date.now() >= (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)) setShared(CLEANUP_OVERFLOW, false);
+      if (!this.cleanupSawCopies && !this.cleanupSawProtected && !shared(CLEANUP_KEY)?.length) {
+        if (
+          this.cleanupConfirmEmpty &&
+          generation === (Number(shared(CLEANUP_GENERATION)) || 0) &&
+          Date.now() >= (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)
+        )
+          setShared(CLEANUP_OVERFLOW, false);
         else this.cleanupConfirmEmpty = true;
       } else this.cleanupConfirmEmpty = false;
       this.cleanupSawCopies = false;

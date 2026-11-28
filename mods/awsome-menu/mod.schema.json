@@ -17,13 +17,7 @@
       "description": "The mod's name, as Herdr shows it."
     },
     "place": {
-      "enum": [
-        "left",
-        "right",
-        "top",
-        "bottom",
-        "none"
-      ],
+      "enum": ["left", "right", "top", "bottom", "none"],
       "description": "Where Herdr first docks the mod. \"none\": only where a layout or another mod puts it."
     },
     "size": {
@@ -40,11 +34,7 @@
       "description": "How mod.open shows it.",
       "properties": {
         "kind": {
-          "enum": [
-            "dialog",
-            "popup",
-            "window"
-          ]
+          "enum": ["dialog", "popup", "window"]
         },
         "width": {
           "type": "number",
@@ -55,9 +45,7 @@
           "minimum": 0
         },
         "frame": {
-          "enum": [
-            "none"
-          ],
+          "enum": ["none"],
           "description": "\"none\": no frame around it."
         }
       }

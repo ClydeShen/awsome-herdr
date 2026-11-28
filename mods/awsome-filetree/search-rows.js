@@ -10,9 +10,16 @@ const ELLIPSIS = "…";
 export const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 // East Asian wide and fullwidth characters (CJK, Hangul, kana, fullwidth forms) and emoji take two columns.
-const wide = (cp) => (cp >= 0x1100 && cp <= 0x115f) || (cp >= 0x2e80 && cp <= 0xa4cf) || (cp >= 0xac00 && cp <= 0xd7a3)
-  || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) || (cp >= 0xff00 && cp <= 0xff60)
-  || (cp >= 0xffe0 && cp <= 0xffe6) || (cp >= 0x1f300 && cp <= 0x1faff) || (cp >= 0x20000 && cp <= 0x3fffd);
+const wide = (cp) =>
+  (cp >= 0x1100 && cp <= 0x115f) ||
+  (cp >= 0x2e80 && cp <= 0xa4cf) ||
+  (cp >= 0xac00 && cp <= 0xd7a3) ||
+  (cp >= 0xf900 && cp <= 0xfaff) ||
+  (cp >= 0xfe30 && cp <= 0xfe4f) ||
+  (cp >= 0xff00 && cp <= 0xff60) ||
+  (cp >= 0xffe0 && cp <= 0xffe6) ||
+  (cp >= 0x1f300 && cp <= 0x1faff) ||
+  (cp >= 0x20000 && cp <= 0x3fffd);
 
 // The line's text without its leading whitespace (VS Code's search results do the same), and the part
 // before its first match cut to KEEP columns. The ranges move with the text.
@@ -25,7 +32,8 @@ export function trimPrefix(text, ranges, keep = KEEP) {
   if (!ranges.length) return { text, ranges };
   const first = Math.min(...ranges.map((r) => r[0]));
   // Walk back from the match, adding up columns, to the first unit that still fits.
-  let cut = first, cols = 0;
+  let cut = first,
+    cols = 0;
   while (cut > 0) {
     let at = cut - 1;
     const low = text.charCodeAt(at);
@@ -75,13 +83,26 @@ export function buildRows(res, collapsed = new Set()) {
   for (const file of res.files) {
     const open = !collapsed.has(file.rel);
     const cut = file.rel.lastIndexOf("/");
-    out.push({ key: `f:${file.rel}`, kind: "file", rel: file.rel, name: file.rel.slice(cut + 1), folder: cut < 0 ? "" : file.rel.slice(0, cut), count: file.matches.length, open });
+    out.push({
+      key: `f:${file.rel}`,
+      kind: "file",
+      rel: file.rel,
+      name: file.rel.slice(cut + 1),
+      folder: cut < 0 ? "" : file.rel.slice(0, cut),
+      count: file.matches.length,
+      open,
+    });
     if (!open) continue;
     file.matches.forEach((m, i) => {
       const shown = trimPrefix(m.text, m.ranges);
       out.push({
-        key: `m:${file.rel}:${m.line}:${i}`, kind: "match", rel: file.rel, line: m.line,
-        range: m.ranges[0] ?? null, segments: segmentsOf(shown.text, shown.ranges), tip: `${file.rel}:${m.line}`,
+        key: `m:${file.rel}:${m.line}:${i}`,
+        kind: "match",
+        rel: file.rel,
+        line: m.line,
+        range: m.ranges[0] ?? null,
+        segments: segmentsOf(shown.text, shown.ranges),
+        tip: `${file.rel}:${m.line}`,
       });
     });
   }

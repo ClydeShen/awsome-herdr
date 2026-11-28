@@ -79,42 +79,18 @@ export function Panel({ id, framed = true }) {
 
 export function PanelHeader() {
   const t = theme();
-  return h_flex()
-    .h(SIZE.header)
-    .flex_none()
-    .px(14)
-    .gap(8)
-    .items_center()
-    .border_b(1)
-    .border_color(t.border);
+  return h_flex().h(SIZE.header).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border);
 }
 
 // A row matching Herdr's pane header, for a layout that doesn't use ours.
 export function PaneBar() {
   const t = theme();
-  return h_flex()
-    .h(SIZE.paneHeader)
-    .flex_none()
-    .px(10)
-    .gap(8)
-    .items_center()
-    .border_b(1)
-    .border_color(t.border)
-    .text_size(TEXT.small);
+  return h_flex().h(SIZE.paneHeader).flex_none().px(10).gap(8).items_center().border_b(1).border_color(t.border).text_size(TEXT.small);
 }
 
 function Badge(text) {
   const t = theme();
-  return div()
-    .flex_none()
-    .px(5)
-    .py(1)
-    .rounded(RADIUS.small)
-    .border_1()
-    .border_color(t.border)
-    .text_size(TEXT.badge)
-    .text_color(t.muted)
-    .child(String(text));
+  return div().flex_none().px(5).py(1).rounded(RADIUS.small).border_1().border_color(t.border).text_size(TEXT.badge).text_color(t.muted).child(String(text));
 }
 
 // A panel title that doubles as a tab, the same pill as Herdr's tab bar.
@@ -142,15 +118,7 @@ export function HeaderTab({ id, label, count, active, onClick }) {
     .when(count !== undefined && count !== null, (el) => el.child(Badge(count)));
 }
 
-export function IconButton({
-  id,
-  icon,
-  label,
-  onClick,
-  small = false,
-  disabled = false,
-  spinning = false,
-}) {
+export function IconButton({ id, icon, label, onClick, small = false, disabled = false, spinning = false }) {
   const t = theme();
   const size = small ? SIZE.iconSmall : SIZE.icon;
   return div()
@@ -202,17 +170,7 @@ export function TextButton({ id, label, onClick }) {
 
 // A section heading in a list, as in Herdr's agents list. With `onClick` it
 // collapses its section; `divided` draws the rule that separates it from the last.
-export function GroupHeader({
-  id,
-  label,
-  count,
-  detail,
-  danger = false,
-  collapsed = false,
-  divided = false,
-  action,
-  onClick,
-}) {
+export function GroupHeader({ id, label, count, detail, danger = false, collapsed = false, divided = false, action, onClick }) {
   const t = theme();
   return h_flex()
     .id(id)
@@ -382,16 +340,7 @@ export function SplitTrigger({ id, label }) {
 }
 
 // A popup anchored to its trigger.
-export function Menu({
-  id,
-  open,
-  onOpenChange,
-  focus,
-  trigger,
-  children,
-  width = 200,
-  anchor = "top_right",
-}) {
+export function Menu({ id, open, onOpenChange, focus, trigger, children, width = 200, anchor = "top_right" }) {
   const t = theme();
   const body = v_flex()
     .id(`${id}-body`)
@@ -421,14 +370,7 @@ export function Menu({
 
 export function MenuLabel(text) {
   const t = theme();
-  return div()
-    .px(8)
-    .pt(6)
-    .pb(3)
-    .text_size(TEXT.caption)
-    .font_medium()
-    .text_color(t.dim)
-    .child(text);
+  return div().px(8).pt(6).pb(3).text_size(TEXT.caption).font_medium().text_color(t.dim).child(text);
 }
 
 export function MenuDivider() {
@@ -461,7 +403,40 @@ export function MenuOption({ id, icon, label, selected, onClick }) {
 
 // design/tokens.json `panel`: the frame Files and Changes share; scripts/ui-check.py C9 keeps it
 // equal to the token and to the copy in Awsome Files.
-export const PANEL = { header: 30, px: 10, gap: 8, text: 12, icon: 14, pad: 3, radius: 4, groupGap: 2, separator: 12, inset: 4, rowPx: 6, tree: 22, indent: 12, chevron: 12, fileIcon: 16, treeGap: 4, list: 28, title: 28, titleText: 11, body: 13, secondary: 11, delta: 64, half: 32, box: 84, boxPx: 10, boxPy: 7, button: 32, buttonRadius: 8, trigger: 30, end: 12, section: 12, line: 20 };
+export const PANEL = {
+  header: 30,
+  px: 10,
+  gap: 8,
+  text: 12,
+  icon: 14,
+  pad: 3,
+  radius: 4,
+  groupGap: 2,
+  separator: 12,
+  inset: 4,
+  rowPx: 6,
+  tree: 22,
+  indent: 12,
+  chevron: 12,
+  fileIcon: 16,
+  treeGap: 4,
+  list: 28,
+  title: 28,
+  titleText: 11,
+  body: 13,
+  secondary: 11,
+  delta: 64,
+  half: 32,
+  box: 84,
+  boxPx: 10,
+  boxPy: 7,
+  button: 32,
+  buttonRadius: 8,
+  trigger: 30,
+  end: 12,
+  section: 12,
+  line: 20,
+};
 const P = PANEL;
 
 // design/tokens.json `history`: the graph's own values.
@@ -489,7 +464,9 @@ const H = HISTORY;
 
 // Phosphor, shared by every awsome-* mod (§2.2). `name` may also be a full svg path.
 export const UiIcon = (name, size) =>
-  svg(name.includes("/") ? name : `mods/awsome-icons/ui/${name}.svg`).size(size).flex_none();
+  svg(name.includes("/") ? name : `mods/awsome-icons/ui/${name}.svg`)
+    .size(size)
+    .flex_none();
 
 // The one header button: Herdr's pane header (P2b's PaneButton). `active`: the shown view, or a
 // switch that is on.
@@ -528,9 +505,26 @@ export function FrameHeader({ name, views, tools, onName }) {
     .border_b(1)
     .border_color(t.border)
     .text_size(P.text)
-    .child(div().flex_1().min_w(0).truncate().font_family(codeFont()).text_color(t.muted).child(name)
-      .when(Boolean(onName), (el) => el.id("frame-name").cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip("Show files")
-        .on_click((_e, cx) => { cx.stop_propagation(); onName(cx); })))
+    .child(
+      div()
+        .flex_1()
+        .min_w(0)
+        .truncate()
+        .font_family(codeFont())
+        .text_color(t.muted)
+        .child(name)
+        .when(Boolean(onName), (el) =>
+          el
+            .id("frame-name")
+            .cursor_pointer()
+            .hover((s) => s.text_color(t.foreground))
+            .tooltip("Show files")
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              onName(cx);
+            }),
+        ),
+    )
     .child(group(views))
     .child(div().w(1).h(P.separator).flex_none().bg(t.border))
     .child(group(tools));
@@ -573,17 +567,7 @@ export function GroupTitle({ id, open = true, title, count, actions = [], hovere
     .child(UiIcon(open ? "caret-down" : "caret-right", P.chevron).text_color(t.dim))
     .child(h_flex().flex_shrink_1().min_w(0).gap(6).items_center().children(title))
     .when(count !== undefined && count !== null, (el) =>
-      el.child(
-        div()
-          .flex_none()
-          .px(5)
-          .rounded(P.radius)
-          .border_1()
-          .border_color(t.border)
-          .text_size(10)
-          .font_family(codeFont())
-          .child(String(count)),
-      ),
+      el.child(div().flex_none().px(5).rounded(P.radius).border_1().border_color(t.border).text_size(10).font_family(codeFont()).child(String(count))),
     )
     .child(div().flex_1())
     .when(hovered && actions.length > 0, (el) => el.child(h_flex().flex_none().gap(P.groupGap).children(actions)));
@@ -593,75 +577,107 @@ export function GroupTitle({ id, open = true, title, count, actions = [], hovere
 // name in its status color, then a 64px slot for +N −N, or for `actions` while hovered.
 // `flat`: a list without folders keeps no chevron slot, so its icons line up at the content line
 // (x 10) with the icons around it (§4.5b B1).
-export function TreeRow({ id, depth = 0, chevron = null, flat = false, icon, name, color, strike = false, dir, delta, actions, selected, ringed = false, tip, onHover, onClick, onMenu }) {
+export function TreeRow({
+  id,
+  depth = 0,
+  chevron = null,
+  flat = false,
+  icon,
+  name,
+  color,
+  strike = false,
+  dir,
+  delta,
+  actions,
+  selected,
+  ringed = false,
+  tip,
+  onHover,
+  onClick,
+  onMenu,
+}) {
   const t = theme();
-  return h_flex()
-    .id(id)
-    .relative()
-    .h(P.tree)
-    .flex_none()
-    .pl(P.rowPx + depth * P.indent)
-    .pr(P.rowPx)
-    .gap(P.treeGap)
-    .items_center()
-    .rounded(P.radius)
-    .cursor_pointer()
-    .when(Boolean(selected), (el) => el.bg(t.selected))
-    .hover((s) => s.bg(t.hover))
-    .when(Boolean(tip), (el) => el.tooltip(tip))
-    .on_hover((over, cx) => onHover?.(over, cx))
-    .on_click((_e, cx) => onClick(cx))
-    .when(Boolean(onMenu), (el) => el.on_mouse_down("right", (_e, cx) => onMenu(cx)))
-    // The keyboard cursor: 1px accent inside the row, only while the panel has the keyboard (§2.3).
-    .when(ringed, (el) => el.child(div().absolute().inset_0().rounded(P.radius).border_1().border_color(t.accent)))
-    .children(
-      Array.from({ length: depth }, (_, d) =>
-        div().absolute().left(P.rowPx + d * P.indent + P.chevron / 2).top(0).bottom(0).w(1).bg(t.border),
-      ),
-    )
-    .when(!flat, (el) =>
-      el.child(
-        chevron === null
-          ? div().w(P.chevron).flex_none()
-          : UiIcon(chevron ? "caret-down" : "caret-right", P.chevron).text_color(t.dim),
-      ),
-    )
-    .child(icon)
-    .child(
-      div()
-        .flex_none()
-        .max_w(220)
-        .truncate()
-        .font_family(codeFont())
-        .text_size(P.body)
-        .text_color(color ?? t.foreground)
-        .when(strike, (el) => el.line_through())
-        .child(name),
-    )
-    .child(
-      div()
-        .flex_1()
-        .min_w(0)
-        .truncate()
-        .font_family(codeFont())
-        .text_size(P.secondary)
-        .text_color(t.muted)
-        .child(dir ?? ""),
-    )
-    .when(Boolean(actions), (el) =>
-      el.child(h_flex().w(P.delta).flex_none().justify_end().gap(P.groupGap).children(actions)),
-    )
-    .when(!actions && Boolean(delta), (el) =>
-      el.child(
-        h_flex()
-          .w(P.delta)
+  return (
+    h_flex()
+      .id(id)
+      .relative()
+      .h(P.tree)
+      .flex_none()
+      .pl(P.rowPx + depth * P.indent)
+      .pr(P.rowPx)
+      .gap(P.treeGap)
+      .items_center()
+      .rounded(P.radius)
+      .cursor_pointer()
+      .when(Boolean(selected), (el) => el.bg(t.selected))
+      .hover((s) => s.bg(t.hover))
+      .when(Boolean(tip), (el) => el.tooltip(tip))
+      .on_hover((over, cx) => onHover?.(over, cx))
+      .on_click((_e, cx) => onClick(cx))
+      .when(Boolean(onMenu), (el) => el.on_mouse_down("right", (_e, cx) => onMenu(cx)))
+      // The keyboard cursor: 1px accent inside the row, only while the panel has the keyboard (§2.3).
+      .when(ringed, (el) => el.child(div().absolute().inset_0().rounded(P.radius).border_1().border_color(t.accent)))
+      .children(
+        Array.from({ length: depth }, (_, d) =>
+          div()
+            .absolute()
+            .left(P.rowPx + d * P.indent + P.chevron / 2)
+            .top(0)
+            .bottom(0)
+            .w(1)
+            .bg(t.border),
+        ),
+      )
+      .when(!flat, (el) =>
+        el.child(chevron === null ? div().w(P.chevron).flex_none() : UiIcon(chevron ? "caret-down" : "caret-right", P.chevron).text_color(t.dim)),
+      )
+      .child(icon)
+      .child(
+        div()
           .flex_none()
-          .text_size(P.secondary)
+          .max_w(220)
+          .truncate()
           .font_family(codeFont())
-          .child(div().w(P.half).text_right().text_color(t.ansi2).child(delta?.add ? `+${delta.add}` : ""))
-          .child(div().w(P.half).text_right().text_color(t.ansi1).child(delta?.del ? `−${delta.del}` : "")),
-      ),
-    );
+          .text_size(P.body)
+          .text_color(color ?? t.foreground)
+          .when(strike, (el) => el.line_through())
+          .child(name),
+      )
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .font_family(codeFont())
+          .text_size(P.secondary)
+          .text_color(t.muted)
+          .child(dir ?? ""),
+      )
+      .when(Boolean(actions), (el) => el.child(h_flex().w(P.delta).flex_none().justify_end().gap(P.groupGap).children(actions)))
+      .when(!actions && Boolean(delta), (el) =>
+        el.child(
+          h_flex()
+            .w(P.delta)
+            .flex_none()
+            .text_size(P.secondary)
+            .font_family(codeFont())
+            .child(
+              div()
+                .w(P.half)
+                .text_right()
+                .text_color(t.ansi2)
+                .child(delta?.add ? `+${delta.add}` : ""),
+            )
+            .child(
+              div()
+                .w(P.half)
+                .text_right()
+                .text_color(t.ansi1)
+                .child(delta?.del ? `−${delta.del}` : ""),
+            ),
+        ),
+      )
+  );
 }
 
 // One commit's lanes. row: { lane, segments } from layoutLanes; lanes: the column's lane count;
@@ -671,8 +687,7 @@ export function LaneCell({ row, lanes, color, ring }) {
   const centre = P.list / 2;
   // A ring is hollow: a line stops at its edge rather than run through it.
   const gap = ring ? H.ring / 2 : 0;
-  const y = (lane, v, towards) =>
-    v !== 0.5 || lane !== row.lane ? v * P.list : centre + (towards > 0.5 ? gap : -gap);
+  const y = (lane, v, towards) => (v !== 0.5 || lane !== row.lane ? v * P.list : centre + (towards > 0.5 ? gap : -gap));
   const paths = new Map();
   for (const [a, ya, b, yb, c] of row.segments) {
     const fill = color(c);
@@ -700,11 +715,7 @@ export function LaneCell({ row, lanes, color, ring }) {
     .w(Math.min(lanes, H.lanes) * H.lane)
     .h(P.list)
     .overflow_hidden()
-    .children(
-      [...paths].map(([fill, path]) =>
-        window.paint_path(path.build(), fill).absolute().top(0).left(0).size_full(),
-      ),
-    )
+    .children([...paths].map(([fill, path]) => window.paint_path(path.build(), fill).absolute().top(0).left(0).size_full()))
     .child(ring ? dot.border(H.ringStroke).border_color(own) : dot.bg(own));
 }
 

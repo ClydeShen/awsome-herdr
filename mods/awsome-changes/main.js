@@ -82,9 +82,7 @@ class AwsomeChanges extends View {
     this.settings = DEFAULT_SETTINGS;
     this.tab = localStorage.getItem("tab") === "commit" ? "commit" : "changes";
     this.view = localStorage.getItem("view") === "flat" ? "flat" : "tree";
-    this.diffLayout =
-      shared("awsome-changes.diff-layout") ??
-      (localStorage.getItem("diff-layout") === "split" ? "split" : "inline");
+    this.diffLayout = shared("awsome-changes.diff-layout") ?? (localStorage.getItem("diff-layout") === "split" ? "split" : "inline");
     if (this.mode === "sidebar") setShared("awsome-changes.diff-layout", this.diffLayout);
     // The panel's keyboard, for Esc on a commit's details (§4.6a).
     this.focus = cx.focus_handle();
@@ -183,18 +181,11 @@ class AwsomeChanges extends View {
       const { settings, problems } = await loadSettings("awsome-changes", DEFAULT_SETTINGS);
       for (const problem of problems) console.warn(`awsome-changes mod.json settings: ${problem}`);
       // A limit of zero would empty the panel, so it falls back like a bad value.
-      for (const key of Object.keys(settings.limits))
-        if (!(settings.limits[key] > 0)) settings.limits[key] = DEFAULT_SETTINGS.limits[key];
+      for (const key of Object.keys(settings.limits)) if (!(settings.limits[key] > 0)) settings.limits[key] = DEFAULT_SETTINGS.limits[key];
       this.settings = settings;
-      if (localStorage.getItem("view") === null && ["tree", "flat"].includes(settings.default.view))
-        this.view = settings.default.view;
-      if (localStorage.getItem("commit-view") === null && ["list", "graph"].includes(settings.default.history))
-        this.historyView = settings.default.history;
-      if (
-        this.mode === "sidebar" &&
-        localStorage.getItem("diff-layout") === null &&
-        ["inline", "split"].includes(settings.default.diff)
-      ) {
+      if (localStorage.getItem("view") === null && ["tree", "flat"].includes(settings.default.view)) this.view = settings.default.view;
+      if (localStorage.getItem("commit-view") === null && ["list", "graph"].includes(settings.default.history)) this.historyView = settings.default.history;
+      if (this.mode === "sidebar" && localStorage.getItem("diff-layout") === null && ["inline", "split"].includes(settings.default.diff)) {
         this.diffLayout = settings.default.diff;
         setShared("awsome-changes.diff-layout", this.diffLayout);
       }
@@ -214,8 +205,7 @@ class AwsomeChanges extends View {
     if (command === "changes" || command === "commit") this.setTab(command, cx);
     if (command === "flat" || command === "tree") this.setView(command, cx);
     if (command === "inline" || command === "split") this.setDiffLayout(command, cx);
-    if (command === "history-list" || command === "history-graph")
-      this.setHistoryView(command.slice("history-".length), cx);
+    if (command === "history-list" || command === "history-graph") this.setHistoryView(command.slice("history-".length), cx);
     // scripts/ui-open-check.py opens the row menu this way, for the first changed file (L7).
     if (command === "check-open:row" && this.mode === "sidebar") {
       const file = this.files[0];
@@ -236,8 +226,7 @@ class AwsomeChanges extends View {
     }
     if (command.startsWith("open:")) {
       const file = this.files.find((f) => f.path === command.slice(5));
-      if (file)
-        this.pick(file, file.conflict ? "conflict" : file.unstaged ? "unstaged" : "staged", cx);
+      if (file) this.pick(file, file.conflict ? "conflict" : file.unstaged ? "unstaged" : "staged", cx);
     }
   }
 
@@ -269,8 +258,7 @@ class AwsomeChanges extends View {
     const action = shared("awsome-changes.row-action");
     if (action && action.at !== this.rowActionAt && this.mode === "sidebar" && !this.rowPending) {
       this.rowActionAt = action.at;
-      if (action.context === this.context && Date.now() - action.at < 10000)
-        this.later(cx, (cx) => this.rowAction(action, cx), "rowPending");
+      if (action.context === this.context && Date.now() - action.at < 10000) this.later(cx, (cx) => this.rowAction(action, cx), "rowPending");
     }
     const reload = shared("awsome-changes.reload");
     if (

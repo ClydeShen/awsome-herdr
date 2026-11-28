@@ -52,35 +52,32 @@ export class Footer {
   render() {
     const t = theme();
     const updateDot = updates().app.ready ? [div().size(6).rounded_full().bg(t.accent)] : [];
-    return h_flex()
-      .id("sidebar-footer")
-      .size_full()
-      .px(8)
-      .gap(2)
-      .items_center()
-      .bg(t.chrome)
-      .border_t(1)
-      .border_color(t.border)
-      .child(
-        this.button("settings", withKey("Settings", "app.settings"), () => run("app.settings"), t, [
-          Icon("settings"),
-          ...updateDot,
-        ]),
-      )
-      .when(this.hasConfig, (el) =>
-        el.child(
-          this.button("mod-settings", withKey("Mod settings", "mod.open:awsome-config"), () => run("mod.open", { name: "awsome-config" }), t, [
-            Icon("sliders"),
+    return (
+      h_flex()
+        .id("sidebar-footer")
+        .size_full()
+        .px(8)
+        .gap(2)
+        .items_center()
+        .bg(t.chrome)
+        .border_t(1)
+        .border_color(t.border)
+        .child(this.button("settings", withKey("Settings", "app.settings"), () => run("app.settings"), t, [Icon("settings"), ...updateDot]))
+        .when(this.hasConfig, (el) =>
+          el.child(
+            this.button("mod-settings", withKey("Mod settings", "mod.open:awsome-config"), () => run("mod.open", { name: "awsome-config" }), t, [
+              Icon("sliders"),
+            ]),
+          ),
+        )
+        // The gap that puts Add machine at the right end of the line.
+        .child(div().flex_1())
+        .child(
+          this.button("machine", withKey("Add machine", "mod.open:machine-add"), () => run("mod.open", { name: "machine-add" }), t, [
+            Icon("plus", 12),
+            Icon("server"),
           ]),
-        ),
-      )
-      // The gap that puts Add machine at the right end of the line.
-      .child(div().flex_1())
-      .child(
-        this.button("machine", withKey("Add machine", "mod.open:machine-add"), () => run("mod.open", { name: "machine-add" }), t, [
-          Icon("plus", 12),
-          Icon("server"),
-        ]),
-      );
+        )
+    );
   }
 }

@@ -3,22 +3,7 @@
 
 import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import {
-  agents,
-  terminals,
-  panes,
-  focused,
-  spaces,
-  run,
-  theme,
-  shared,
-  setShared,
-  setAgentOrder,
-  window,
-  layout,
-  checking,
-  openOverlay,
-} from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, window, layout, checking, openOverlay } from "herdr";
 import { findNode } from "./find-node.js";
 import { later } from "./later.js";
 import { loadSettings } from "../settings.js";
@@ -84,13 +69,7 @@ function title(tab, l) {
   const live = clean(l?.title);
   // clean() would strip a path's leading ~ or /: test the title with only its status glyph gone.
   const path = /^[~/]|^[A-Za-z]:\\/.test((l?.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
-  const telling =
-    live &&
-    live !== (l?.terminal ?? l?.address) &&
-    live !== prog &&
-    !path &&
-    !live.includes("@") &&
-    live.toLowerCase() !== l?.program?.key;
+  const telling = live && live !== (l?.terminal ?? l?.address) && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== l?.program?.key;
   // A tab nobody named takes the agent's own title, as Herdr's tab bar does.
   return (tab.name === prog || !tab.named) && telling ? live : tab.name;
 }
@@ -130,17 +109,13 @@ function grouping(sort, tabName) {
     const parents = shared("awsome-sidebar.space-parents") ?? {};
     return (a) => {
       const parent = parents[a.space];
-      return parent
-        ? { id: `repo-${parent.key}`, label: parent.label }
-        : { id: `sp-${a.space}`, label: a.space_name || "" };
+      return parent ? { id: `repo-${parent.key}`, label: parent.label } : { id: `sp-${a.space}`, label: a.space_name || "" };
     };
   }
   if (sort === "prefix")
     return (a) => {
       const prefix = namePrefix(a.space_name, tabName(a));
-      return prefix
-        ? { id: `prefix-${prefix}`, label: `${prefix}-` }
-        : { id: "prefix-none", label: "No prefix" };
+      return prefix ? { id: `prefix-${prefix}`, label: `${prefix}-` } : { id: "prefix-none", label: "No prefix" };
     };
   return null;
 }
@@ -156,9 +131,7 @@ function duration(ms) {
 // The agent's icon from the app's program table: a one-color glyph or a picture.
 function icon(p, size, color) {
   if (!p?.icon) return null;
-  return p.tint
-    ? svg(p.icon).size(size).flex_none().text_color(color)
-    : image(p.icon).w(size).h(size).flex_none();
+  return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
 
 // What a row calls an agent: its tab's title, or failing that its own.
@@ -180,8 +153,7 @@ function gatherGroups(list, groupOf, sortId) {
     gathered.set(id, [...(gathered.get(id) ?? []), a]);
   }
   const ids = [...gathered.keys()];
-  if (sortId === "prefix")
-    ids.sort((x, y) => (x === "prefix-none") - (y === "prefix-none") || x.localeCompare(y));
+  if (sortId === "prefix") ids.sort((x, y) => (x === "prefix-none") - (y === "prefix-none") || x.localeCompare(y));
   return ids.flatMap((id) => gathered.get(id));
 }
 
@@ -234,8 +206,7 @@ export class Agents {
     if (!dirty) return;
     // Gone and old: the list alone is empty right after a start.
     const listed = new Set(list.map((a) => a.address));
-    for (const [k, c] of Object.entries(this.changed))
-      if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
+    for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
     localStorage.setItem("changed", JSON.stringify(this.changed));
   }
 
@@ -337,10 +308,7 @@ export class Agents {
     const list = kids.get(addr) ?? [];
     return list.flatMap((k, i) => {
       const last = i === list.length - 1;
-      return [
-        { t: k, lines: [...lead, last ? "└" : "├"] },
-        ...this.tree(kids, k.address, [...lead, last ? "" : "│"]),
-      ];
+      return [{ t: k, lines: [...lead, last ? "└" : "├"] }, ...this.tree(kids, k.address, [...lead, last ? "" : "│"])];
     });
   }
 
@@ -363,16 +331,22 @@ export class Agents {
       .cursor_pointer()
       .when(on, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.hover))
-      .on_click(() =>
-        this.listed.has(k.address)
-          ? run("pane.focus", { terminal: k.address })
-          : this.peek(k.address),
-      )
+      .on_click(() => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
         this.agentMenu(k.address);
       })
-      .children(Array.from({ length: depth }, (_, d) => div().absolute().left(8 + d * 12 + 4).top(0).bottom(0).w(1).bg(t.border)))
+      .children(
+        Array.from({ length: depth }, (_, d) =>
+          div()
+            .absolute()
+            .left(8 + d * 12 + 4)
+            .top(0)
+            .bottom(0)
+            .w(1)
+            .bg(t.border),
+        ),
+      )
       .child(this.statusDot(t, st))
       .child(
         div()
@@ -399,11 +373,12 @@ export class Agents {
   // The word at the right of a row: how long it has worked, or what it needs.
   statusText(t, status, elapsed) {
     const [word, color] =
-      status === "working" ? [elapsed, t.muted]
-      : status === "blocked" ? ["needs you", t.blocked]
-      : status === "done" ? ["done", t.done]
-      : ["idle", t.dim];
-    return div().flex_none().text_size(11).text_color(color).child(word ?? "");
+      status === "working" ? [elapsed, t.muted] : status === "blocked" ? ["needs you", t.blocked] : status === "done" ? ["done", t.done] : ["idle", t.dim];
+    return div()
+      .flex_none()
+      .text_size(11)
+      .text_color(color)
+      .child(word ?? "");
   }
 
   // opts, from the lists view: `view` already read, `heading: false` under its tabs.
@@ -416,26 +391,28 @@ export class Agents {
       ? view.list.flatMap((a, i) => this.agentWithSubs(a, i, view, t))
       : view.groups.flatMap((group, index) => this.groupRows(group, index, view, t));
 
-    return v_flex()
-      .size_full()
-      .min_h(0)
-      .bg(t.chrome)
-      // Under the lists view's tabs, the tab bar's space divides it instead.
-      .when(opts.heading !== false, (el) => el.border_t(1).border_color(t.border))
-      .text_size(TEXT.body)
-      .when(!view.collapsed && opts.heading !== false, (el) => el.child(this.heading(view.sort, t)))
-      .child(
-        v_flex()
-          .id("ag-list")
-          .flex_1()
-          .min_h(0)
-          .px(view.collapsed ? 0 : 8)
-          .gap(4)
-          .overflow_y_scrollbar()
-          .mode("always")
-          .children(rows),
-      )
-      .when(view.collapsed, (el) => el.child(this.expandRow(t)));
+    return (
+      v_flex()
+        .size_full()
+        .min_h(0)
+        .bg(t.chrome)
+        // Under the lists view's tabs, the tab bar's space divides it instead.
+        .when(opts.heading !== false, (el) => el.border_t(1).border_color(t.border))
+        .text_size(TEXT.body)
+        .when(!view.collapsed && opts.heading !== false, (el) => el.child(this.heading(view.sort, t)))
+        .child(
+          v_flex()
+            .id("ag-list")
+            .flex_1()
+            .min_h(0)
+            .px(view.collapsed ? 0 : 8)
+            .gap(4)
+            .overflow_y_scrollbar()
+            .mode("always")
+            .children(rows),
+        )
+        .when(view.collapsed, (el) => el.child(this.expandRow(t)))
+    );
   }
 
   // ── What to show ──────────────────────────────────────────────────────────
@@ -495,30 +472,24 @@ export class Agents {
 
   // An agent's urgency is its own or its most urgent sub-agent's.
   urgencies(list, kids) {
-    const ranks = (a) =>
-      this.tree(kids, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0);
+    const ranks = (a) => this.tree(kids, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0);
     return new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...ranks(a))]));
   }
 
   byUrgency(list, urgency) {
     const rankOf = (a) => urgency.get(a.address);
-    return [...list].sort(
-      (x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq,
-    );
+    return [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
   }
 
   // Groups in list order: spaces (grouped) or priority sections. Agents of a
   // space are next to each other in agents(), so neighbours make a group.
   makeGroups(pinned, rest, groupOf, byPriority, urgency) {
-    const groups = pinned.length
-      ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }]
-      : [];
+    const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
     for (const a of rest) {
       const rank = urgency.get(a.address) || RANK.idle;
       const group = groupOf ? groupOf(a) : { id: `sec-${rank}`, label: SECTION[rank] };
       if (groups.at(-1)?.id === group.id) groups.at(-1).members.push(a);
-      else
-        groups.push({ ...group, status: byPriority ? SECTION_STATUS[rank] : null, members: [a] });
+      else groups.push({ ...group, status: byPriority ? SECTION_STATUS[rank] : null, members: [a] });
     }
     return groups;
   }
@@ -559,19 +530,14 @@ export class Agents {
   }
 
   groupRows(group, index, view, t) {
-    const members = this.folded.has(group.id)
-      ? []
-      : group.members.flatMap((a, i) => this.agentWithSubs(a, i, view, t));
+    const members = this.folded.has(group.id) ? [] : group.members.flatMap((a, i) => this.agentWithSubs(a, i, view, t));
     return [this.groupHeader(group, index, view, t), ...members];
   }
 
   // Folded, a group's header also says its most urgent state.
   groupHeader(group, index, view, t) {
     const folded = this.folded.has(group.id);
-    const top = group.members.reduce(
-      (most, a) => ((RANK[a.status] ?? 0) > (RANK[most] ?? 0) ? a.status : most),
-      null,
-    );
+    const top = group.members.reduce((most, a) => ((RANK[a.status] ?? 0) > (RANK[most] ?? 0) ? a.status : most), null);
     const showTop = folded && !view.byPriority && top && top !== "idle";
     return GroupHeader({
       id: group.id,
@@ -616,14 +582,7 @@ export class Agents {
           .text_color(t.muted)
           .child(String(i + 1)),
       )
-      .child(
-        h_flex()
-          .w(14)
-          .flex_none()
-          .items_center()
-          .justify_center()
-          .child(this.statusDot(t, a.status)),
-      );
+      .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.statusDot(t, a.status)));
   }
 
   // An agent: 28px, status dot, program icon, name, and at the right what it is doing (4.2.6).
@@ -657,9 +616,7 @@ export class Agents {
       .child(this.statusDot(t, a.status))
       .when(Boolean(pic), (el) => el.child(this.agentIcon(a, pic, subs)))
       .child(this.agentName(a, view, t))
-      .when(Boolean(machine), (el) =>
-        el.child(div().text_size(11).font_family("JetBrains Mono").text_color(t.muted).child(machine)),
-      )
+      .when(Boolean(machine), (el) => el.child(div().text_size(11).font_family("JetBrains Mono").text_color(t.muted).child(machine)))
       .when(subs.length > 0, (el) => el.child(this.foldButton(a, subs, t)))
       .when(hovered, (el) => el.child(this.pinButton(a, t)))
       .when(!hovered, (el) => el.child(this.statusText(t, a.status, when ? duration(view.now - when) : null)));
@@ -678,9 +635,7 @@ export class Agents {
     const mods = mine.filter((p) => p.mod);
     const heads = shared("pane-heads") ?? {};
     const head = heads[mods.find((p) => heads[p.pane]?.icon)?.pane];
-    const pub = head
-      ? { icon: head.icon, tint: !head.color }
-      : { icon: shared("mod-icons")?.[mods[0]?.mod], tint: true };
+    const pub = head ? { icon: head.icon, tint: !head.color } : { icon: shared("mod-icons")?.[mods[0]?.mod], tint: true };
     const pic = icon(l?.program, 16, t.dim) ?? icon(pub, 16, t.dim);
     return h_flex()
       .id(`tab-${tab.id}`)
@@ -704,7 +659,13 @@ export class Agents {
           .min_w(0)
           .gap(5)
           .items_center()
-          .child(div().min_w(0).truncate().text_color(lit ? t.foreground : t.muted).child(name))
+          .child(
+            div()
+              .min_w(0)
+              .truncate()
+              .text_color(lit ? t.foreground : t.muted)
+              .child(name),
+          )
           .when(Boolean(prog) && prog !== name, (el) => el.child(this.programName(prog, t))),
       );
   }
@@ -742,27 +703,27 @@ export class Agents {
     const name = this.rowName(a, label);
     const prog = a.program?.name;
     const idle = a.status === "idle" && !a.focused;
-    return h_flex()
-      .flex_1()
-      .min_w(0)
-      .gap(5)
-      .items_center()
-      .child(
-        div()
-          .min_w(0)
-          .max_w(namesSpace ? 140 : 200)
-          .truncate()
-          // The full name only when it's cut off (~7px a character of Geist 13; L20).
-          .when(String(name).length * 7 > (namesSpace ? 140 : 200), (el) => el.tooltip(name))
-          .text_color(idle ? t.muted : t.foreground)
-          .child(name),
-      )
-      // The space, quietly after the name.
-      .when(namesSpace && Boolean(a.space_name), (el) =>
-        el.child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.muted).child(a.space_name)),
-      )
-      // Under its space, the program instead.
-      .when(view.nested && Boolean(prog) && prog !== name, (el) => el.child(this.programName(prog, t)));
+    return (
+      h_flex()
+        .flex_1()
+        .min_w(0)
+        .gap(5)
+        .items_center()
+        .child(
+          div()
+            .min_w(0)
+            .max_w(namesSpace ? 140 : 200)
+            .truncate()
+            // The full name only when it's cut off (~7px a character of Geist 13; L20).
+            .when(String(name).length * 7 > (namesSpace ? 140 : 200), (el) => el.tooltip(name))
+            .text_color(idle ? t.muted : t.foreground)
+            .child(name),
+        )
+        // The space, quietly after the name.
+        .when(namesSpace && Boolean(a.space_name), (el) => el.child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.muted).child(a.space_name)))
+        // Under its space, the program instead.
+        .when(view.nested && Boolean(prog) && prog !== name, (el) => el.child(this.programName(prog, t)))
+    );
   }
 
   // The fold chevron; folded, the count too, colored by the most urgent one.

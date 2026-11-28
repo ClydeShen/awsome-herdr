@@ -35,7 +35,8 @@ export const listMethods = {
     const shown = spaces().find((s) => s.active)?.id ?? null;
     if (m.shift) {
       const anchor = this.anchor ?? shown;
-      const i = this.order.indexOf(anchor), j = this.order.indexOf(w.id);
+      const i = this.order.indexOf(anchor),
+        j = this.order.indexOf(w.id);
       if (i !== -1 && j !== -1 && machine(anchor) === (w.machine ?? null)) {
         const [lo, hi] = i < j ? [i, j] : [j, i];
         this.selected = new Set(this.order.slice(lo, hi + 1).filter((id) => machine(id) === (w.machine ?? null)));

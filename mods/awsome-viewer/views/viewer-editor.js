@@ -3,7 +3,18 @@ import { h_flex, EditorState, Input, InputState } from "gpui-base";
 import { setShared, theme } from "herdr";
 import { isMarkdown, languageOf } from "../files/model.js";
 import { PaneButton, codeFont, codeSize } from "./ui.js";
-import { toggleComment, moveLines, duplicateLines, deleteLines, insertLine, selectLine, indentLines, toggleBlockComment, matchBracket, joinLines } from "../files/edits.js";
+import {
+  toggleComment,
+  moveLines,
+  duplicateLines,
+  deleteLines,
+  insertLine,
+  selectLine,
+  indentLines,
+  toggleBlockComment,
+  matchBracket,
+  joinLines,
+} from "../files/edits.js";
 import { commentTokens } from "../files/comments.js";
 import detectIndent from "../files/detect-indent.js";
 import { LINE_BAR, ACTIVE } from "./viewer-shared.js";

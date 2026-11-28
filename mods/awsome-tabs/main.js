@@ -149,12 +149,30 @@ class Tabs extends View {
     // scripts/ui-open-check.py opens each awsome-menu popup this way, for the shown space (and,
     // for the several-spaces popups, the first two on its machine), to check it is really laid out.
     if (command.startsWith("check-open:")) {
-      const named = command.slice(11), shown = spaces().find((s) => s.active);
-      const ids = spaces().filter((s) => (s.machine ?? null) === (shown?.machine ?? null)).slice(0, 2).map((s) => s.id);
+      const named = command.slice(11),
+        shown = spaces().find((s) => s.active);
+      const ids = spaces()
+        .filter((s) => (s.machine ?? null) === (shown?.machine ?? null))
+        .slice(0, 2)
+        .map((s) => s.id);
       // "grouplooks" is the Appearance picker of the first group; "group" is that group's menu.
       const group = (shared("awsome-sidebar.groups")?.list ?? [])[0]?.id;
       const scope = named === "grouplooks" ? "looks" : named;
-      return openOverlay({ mod: "awsome-menu", kind: scope === "close" ? "dialog" : "popup", frame: "none", width: 600, height: 700, props: { scope, space: shown?.id, spaces: ids, group, groups: named === "grouplooks" && group ? [group] : undefined, terminal: scope === "agent" ? agents()[0]?.address : undefined } });
+      return openOverlay({
+        mod: "awsome-menu",
+        kind: scope === "close" ? "dialog" : "popup",
+        frame: "none",
+        width: 600,
+        height: 700,
+        props: {
+          scope,
+          space: shown?.id,
+          spaces: ids,
+          group,
+          groups: named === "grouplooks" && group ? [group] : undefined,
+          terminal: scope === "agent" ? agents()[0]?.address : undefined,
+        },
+      });
     }
     if (command === "space-menu") {
       const size = (shared("awsome-menu.size") ?? {}).space ?? { width: 300, height: 620 };
@@ -174,14 +192,6 @@ class Tabs extends View {
   }
 }
 
-Object.assign(
-  Tabs.prototype,
-  panelMemoryMethods,
-  arrangementMethods,
-  dragMethods,
-  tabBarMethods,
-  menuMethods,
-  nameMethods,
-);
+Object.assign(Tabs.prototype, panelMemoryMethods, arrangementMethods, dragMethods, tabBarMethods, menuMethods, nameMethods);
 
 export default Tabs;

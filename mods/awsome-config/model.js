@@ -52,8 +52,7 @@ export function deletePath(obj, dotted) {
     trail.push(next);
   }
   delete trail.at(-1)[keys.at(-1)];
-  for (let i = trail.length - 1; i > 0; i--)
-    if (!Object.keys(trail[i]).length) delete trail[i - 1][keys[i - 1]];
+  for (let i = trail.length - 1; i > 0; i--) if (!Object.keys(trail[i]).length) delete trail[i - 1][keys[i - 1]];
   return obj;
 }
 
@@ -107,7 +106,9 @@ export function fieldsOf(schema, settings, platform) {
   const fields = leaves(schema?.properties?.settings).map(([key, spec]) => {
     const macos = platform === "macos" && typeof spec["x-default-macos"] === "string";
     const choices = Array.isArray(spec.enum)
-      ? Object.fromEntries(spec.enum.map((v) => [v, isObject(spec["x-labels"]) && typeof spec["x-labels"][v] === "string" ? spec["x-labels"][v] : humanize(String(v))]))
+      ? Object.fromEntries(
+          spec.enum.map((v) => [v, isObject(spec["x-labels"]) && typeof spec["x-labels"][v] === "string" ? spec["x-labels"][v] : humanize(String(v))]),
+        )
       : null;
     return {
       key,
@@ -157,24 +158,15 @@ export function problemWith(field, value) {
     if (field.max !== null && value > field.max) return `Should be at most ${field.max}.`;
     return null;
   }
-  if (type === "choice")
-    return field.choices && !(value in field.choices)
-      ? `Should be one of: ${Object.keys(field.choices).join(", ")}.`
-      : null;
+  if (type === "choice") return field.choices && !(value in field.choices) ? `Should be one of: ${Object.keys(field.choices).join(", ")}.` : null;
   if (type === "duration")
     return (typeof value === "number" && value > 0) || (typeof value === "string" && DURATION.test(value))
       ? null
       : 'Should be a time such as "450ms", "10s" or "5m".';
   if (type === "size")
-    return (typeof value === "number" && value >= 0) || (typeof value === "string" && SIZE.test(value))
-      ? null
-      : 'Should be a size such as "60KB" or "2MB".';
-  if (type === "key")
-    return typeof value === "string" && KEY.test(value) ? null : 'Should be a key such as "cmd-alt-p".';
-  if (type === "list")
-    return Array.isArray(value) && value.every((v) => typeof v === "string")
-      ? null
-      : "Should be a list of words.";
+    return (typeof value === "number" && value >= 0) || (typeof value === "string" && SIZE.test(value)) ? null : 'Should be a size such as "60KB" or "2MB".';
+  if (type === "key") return typeof value === "string" && KEY.test(value) ? null : 'Should be a key such as "cmd-alt-p".';
+  if (type === "list") return Array.isArray(value) && value.every((v) => typeof v === "string") ? null : "Should be a list of words.";
   return typeof value === "string" ? null : "Should be text.";
 }
 
@@ -183,7 +175,13 @@ export function parseInput(field, text) {
   const trimmed = text.trim();
   let value = trimmed;
   if (field.type === "number") value = trimmed === "" ? NaN : Number(trimmed);
-  else if (field.type === "list") value = trimmed ? trimmed.split(",").map((s) => s.trim()).filter(Boolean) : [];
+  else if (field.type === "list")
+    value = trimmed
+      ? trimmed
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
   else if ((field.type === "duration" || field.type === "size") && /^\d+$/.test(trimmed)) value = Number(trimmed);
   else if (field.type === "key") value = trimmed.toLowerCase();
   const error = problemWith(field, value);
@@ -289,9 +287,7 @@ export function installedRows(entries, shipped) {
 // The rows on one Installed tab, "yours" or "herdr", whose title or folder holds the search.
 export function filterInstalled(rows, tab, query) {
   const text = query.trim().toLowerCase();
-  return rows.filter(
-    (row) => row.herdr === (tab === "herdr") && `${row.title} ${row.name}`.toLowerCase().includes(text),
-  );
+  return rows.filter((row) => row.herdr === (tab === "herdr") && `${row.title} ${row.name}`.toLowerCase().includes(text));
 }
 
 // keys.json with `action` moved onto `key` in its global section. A key that did something

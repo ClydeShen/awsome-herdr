@@ -42,16 +42,10 @@ const C_KEYWORDS = words(
     "protocol public record register return sealed short signed sizeof static struct super switch template " +
     "this throw throws try typedef typename union unsigned using val var virtual void volatile when where while yield",
 );
-const DOCKER_KEYWORDS = words(
-  "ADD ARG AS CMD COPY ENTRYPOINT ENV EXPOSE FROM HEALTHCHECK LABEL ONBUILD RUN SHELL STOPSIGNAL USER VOLUME WORKDIR",
-);
+const DOCKER_KEYWORDS = words("ADD ARG AS CMD COPY ENTRYPOINT ENV EXPOSE FROM HEALTHCHECK LABEL ONBUILD RUN SHELL STOPSIGNAL USER VOLUME WORKDIR");
 const MAKE_KEYWORDS = words("define else endef endif export ifdef ifeq ifndef ifneq include override");
-const GRAPHQL_KEYWORDS = words(
-  "directive enum extend fragment implements input interface mutation on query scalar schema subscription type union",
-);
-const PROTO_KEYWORDS = words(
-  "enum extend import map message oneof option optional package repeated required reserved returns rpc service stream syntax",
-);
+const GRAPHQL_KEYWORDS = words("directive enum extend fragment implements input interface mutation on query scalar schema subscription type union");
+const PROTO_KEYWORDS = words("enum extend import map message oneof option optional package repeated required reserved returns rpc service stream syntax");
 const PRISMA_KEYWORDS = words("datasource enum generator model type view");
 const NONE = new Set();
 
@@ -99,26 +93,111 @@ const SPECS = {
   txt: { plain: true },
 };
 const ALIASES = {
-  mjs: "js", cjs: "js", mts: "ts", cts: "ts", htm: "html", svg: "xml", plist: "xml",
-  scss: "jsonc", less: "jsonc", yml: "yaml", markdown: "md", log: "txt", csv: "txt",
-  h: "c", cc: "c", cpp: "c", cxx: "c", hh: "c", hpp: "c", hxx: "c", m: "c", mm: "c", java: "c",
-  kt: "c", kts: "c", swift: "c", cs: "c", php: "cstr", dart: "cstr", scala: "c", groovy: "cstr", gradle: "cstr",
-  bash: "sh", zsh: "sh", fish: "sh", bashrc: "sh", zshrc: "sh", zshenv: "sh", zprofile: "sh", profile: "sh",
-  nix: "hash", r: "hash", pl: "hash", ex: "hash", exs: "hash", tf: "hash", conf: "hash", gitignore: "hash",
-  dockerignore: "hash", ini: "toml", editorconfig: "toml", npmrc: "toml", mk: "makefile", elm: "hs",
+  mjs: "js",
+  cjs: "js",
+  mts: "ts",
+  cts: "ts",
+  htm: "html",
+  svg: "xml",
+  plist: "xml",
+  scss: "jsonc",
+  less: "jsonc",
+  yml: "yaml",
+  markdown: "md",
+  log: "txt",
+  csv: "txt",
+  h: "c",
+  cc: "c",
+  cpp: "c",
+  cxx: "c",
+  hh: "c",
+  hpp: "c",
+  hxx: "c",
+  m: "c",
+  mm: "c",
+  java: "c",
+  kt: "c",
+  kts: "c",
+  swift: "c",
+  cs: "c",
+  php: "cstr",
+  dart: "cstr",
+  scala: "c",
+  groovy: "cstr",
+  gradle: "cstr",
+  bash: "sh",
+  zsh: "sh",
+  fish: "sh",
+  bashrc: "sh",
+  zshrc: "sh",
+  zshenv: "sh",
+  zprofile: "sh",
+  profile: "sh",
+  nix: "hash",
+  r: "hash",
+  pl: "hash",
+  ex: "hash",
+  exs: "hash",
+  tf: "hash",
+  conf: "hash",
+  gitignore: "hash",
+  dockerignore: "hash",
+  ini: "toml",
+  editorconfig: "toml",
+  npmrc: "toml",
+  mk: "makefile",
+  elm: "hs",
   // JSON with comments, and JSON under other names.
-  "code-workspace": "jsonc", "code-snippets": "jsonc", json5: "jsonc", "sublime-settings": "jsonc",
-  "sublime-project": "jsonc", webmanifest: "json", ipynb: "json", geojson: "json", har: "json",
+  "code-workspace": "jsonc",
+  "code-snippets": "jsonc",
+  json5: "jsonc",
+  "sublime-settings": "jsonc",
+  "sublime-project": "jsonc",
+  webmanifest: "json",
+  ipynb: "json",
+  geojson: "json",
+  har: "json",
   // Config and markup that read as their family.
-  properties: "toml", cfg: "toml", service: "toml", desktop: "toml", gitmodules: "toml",
-  gitattributes: "hash", ps1: "hash", psm1: "hash", gql: "graphql", mdx: "md",
-  csproj: "xml", vbproj: "xml", fsproj: "xml", props: "xml", targets: "xml", xaml: "xml", xsd: "xml", rss: "xml",
+  properties: "toml",
+  cfg: "toml",
+  service: "toml",
+  desktop: "toml",
+  gitmodules: "toml",
+  gitattributes: "hash",
+  ps1: "hash",
+  psm1: "hash",
+  gql: "graphql",
+  mdx: "md",
+  csproj: "xml",
+  vbproj: "xml",
+  fsproj: "xml",
+  props: "xml",
+  targets: "xml",
+  xaml: "xml",
+  xsd: "xml",
+  rss: "xml",
 };
 const SPECIAL_NAMES = {
-  Dockerfile: "dockerfile", Containerfile: "dockerfile", Makefile: "makefile", GNUmakefile: "makefile",
-  Justfile: "makefile", Gemfile: "rb", Rakefile: "rb", Brewfile: "rb", Vagrantfile: "rb", Podfile: "rb",
-  Fastfile: "rb", Procfile: "hash", CODEOWNERS: "hash", ".babelrc": "jsonc", ".eslintrc": "jsonc",
-  ".prettierrc": "jsonc", ".swcrc": "jsonc", ".jshintrc": "jsonc", ".nuxtrc": "env", ".npmrc": "toml",
+  Dockerfile: "dockerfile",
+  Containerfile: "dockerfile",
+  Makefile: "makefile",
+  GNUmakefile: "makefile",
+  Justfile: "makefile",
+  Gemfile: "rb",
+  Rakefile: "rb",
+  Brewfile: "rb",
+  Vagrantfile: "rb",
+  Podfile: "rb",
+  Fastfile: "rb",
+  Procfile: "hash",
+  CODEOWNERS: "hash",
+  ".babelrc": "jsonc",
+  ".eslintrc": "jsonc",
+  ".prettierrc": "jsonc",
+  ".swcrc": "jsonc",
+  ".jshintrc": "jsonc",
+  ".nuxtrc": "env",
+  ".npmrc": "toml",
 };
 // JSON files that are known to allow comments, by name or by folder.
 const JSONC_NAME = /^(?:[jt]sconfig(?:[._-].+)?|devcontainer|\.devcontainer|deno|biome|turbo)\.json$/;
@@ -129,14 +208,18 @@ const JSONC_NAME = /^(?:[jt]sconfig(?:[._-].+)?|devcontainer|\.devcontainer|deno
 export const WHOLE_FILE_LINES = 5000;
 
 const SQL_KEYWORDS = new Set(
-  ("add alter and as asc begin between by case commit create cross delete desc distinct drop else end exists from " +
+  (
+    "add alter and as asc begin between by case commit create cross delete desc distinct drop else end exists from " +
     "full group having if in index inner insert into is join key left like limit not null offset on or order outer " +
-    "primary references returning right rollback select set table then union unique update values view when where with").split(" "),
+    "primary references returning right rollback select set table then union unique update values view when where with"
+  ).split(" "),
 );
 const CONSTANTS = new Set("true false null undefined nil None True False NaN Infinity iota".split(" "));
 const TYPES = new Set(
-  ("any bigint bool boolean byte char double error f32 f64 float float64 i8 i16 i32 i64 int int32 int64 isize " +
-    "never number object rune str string symbol u8 u16 u32 u64 uint unknown usize").split(" "),
+  (
+    "any bigint bool boolean byte char double error f32 f64 float float64 i8 i16 i32 i64 int int32 int64 isize " +
+    "never number object rune str string symbol u8 u16 u32 u64 uint unknown usize"
+  ).split(" "),
 );
 const HIGHLIGHT_CHARS = 2000;
 
@@ -164,10 +247,35 @@ export function languageOf(path) {
 // A Markdown code fence's language as the lexer's: the names people write (`typescript`,
 // `shell`) as well as extensions (`ts`, `sh`). None, or one it doesn't know, stays plain.
 const FENCE_NAMES = {
-  javascript: "js", node: "js", typescript: "ts", shell: "sh", shellscript: "sh", console: "sh", terminal: "sh",
-  zsh: "sh", bash: "sh", python: "py", python3: "py", ruby: "rb", rust: "rs", golang: "go", kotlin: "c",
-  java: "c", csharp: "c", "c#": "c", "c++": "c", cpp: "c", docker: "dockerfile", make: "makefile",
-  dotenv: "env", markdown: "md", text: "txt", plaintext: "txt", jsonc: "jsonc", json5: "jsonc", yml: "yaml",
+  javascript: "js",
+  node: "js",
+  typescript: "ts",
+  shell: "sh",
+  shellscript: "sh",
+  console: "sh",
+  terminal: "sh",
+  zsh: "sh",
+  bash: "sh",
+  python: "py",
+  python3: "py",
+  ruby: "rb",
+  rust: "rs",
+  golang: "go",
+  kotlin: "c",
+  java: "c",
+  csharp: "c",
+  "c#": "c",
+  "c++": "c",
+  cpp: "c",
+  docker: "dockerfile",
+  make: "makefile",
+  dotenv: "env",
+  markdown: "md",
+  text: "txt",
+  plaintext: "txt",
+  jsonc: "jsonc",
+  json5: "jsonc",
+  yml: "yaml",
 };
 export function fenceLanguage(word) {
   const name = String(word ?? "").toLowerCase();
@@ -260,8 +368,7 @@ class Lexer {
   }
 
   flushPlain() {
-    if (this.line.length > this.plainFrom)
-      this.runs.push({ text: this.line.slice(this.plainFrom), kind: null });
+    if (this.line.length > this.plainFrom) this.runs.push({ text: this.line.slice(this.plainFrom), kind: null });
   }
 
   sticky(pattern) {
@@ -345,8 +452,7 @@ class Lexer {
       this.emit(line.length, "comment");
       return true;
     }
-    const comment = spec.block && line.startsWith(spec.block[0], at) ? spec.block
-      : spec.markupComment && line.startsWith("<!--", at) ? ["<!--", "-->"] : null;
+    const comment = spec.block && line.startsWith(spec.block[0], at) ? spec.block : spec.markupComment && line.startsWith("<!--", at) ? ["<!--", "-->"] : null;
     if (comment) {
       const end = line.indexOf(comment[1], at + comment[0].length);
       if (end < 0) {

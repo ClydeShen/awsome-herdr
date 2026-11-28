@@ -19,9 +19,28 @@ export const MESSAGES = {
 };
 
 const RESERVED = new Set([
-  "CON", "PRN", "AUX", "NUL",
-  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-  "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+  "CON",
+  "PRN",
+  "AUX",
+  "NUL",
+  "COM1",
+  "COM2",
+  "COM3",
+  "COM4",
+  "COM5",
+  "COM6",
+  "COM7",
+  "COM8",
+  "COM9",
+  "LPT1",
+  "LPT2",
+  "LPT3",
+  "LPT4",
+  "LPT5",
+  "LPT6",
+  "LPT7",
+  "LPT8",
+  "LPT9",
 ]);
 
 // Case-insensitive on macOS and Windows, exact on Linux.
@@ -77,8 +96,7 @@ const POSIX_FILE = 'mkdir -p -- "$(dirname -- "$1")" && { set -C; : > "$1"; }';
 const POSIX_FOLDER = 'mkdir -p -- "$(dirname -- "$1")" && mkdir -- "$1"';
 // Refuses an existing target first (mv would move a file into an existing folder). After the
 // move, the source must be gone and the target present; `mv -n` alone cannot be trusted.
-const POSIX_RENAME =
-  '[ ! -e "$2" ] && [ ! -L "$2" ] && mv -n -- "$1" "$2" && { [ ! -e "$1" ] && [ ! -L "$1" ] && { [ -e "$2" ] || [ -L "$2" ]; }; }';
+const POSIX_RENAME = '[ ! -e "$2" ] && [ ! -L "$2" ] && mv -n -- "$1" "$2" && { [ ! -e "$1" ] && [ ! -L "$1" ] && { [ -e "$2" ] || [ -L "$2" ]; }; }';
 // Only a regular, non-link file with zero bytes; rmdir only removes an empty folder.
 const POSIX_REMOVE_EMPTY_FILE = '[ -f "$1" ] && [ ! -L "$1" ] && [ ! -s "$1" ] && rm -- "$1"';
 const POSIX_REMOVE_EMPTY_FOLDER = 'rmdir -- "$1"';
@@ -127,7 +145,11 @@ export function renamePlan(platform, from, to, tag = "0") {
 // existing target: Move-Item would replace a file, and mv would move into a folder of that name.
 export function movePlan(platform, from, to) {
   if (platform === "windows") {
-    return [powershell(`if (Test-Path -LiteralPath ${psQuote(to)}) { exit 1 }; Move-Item -LiteralPath ${psQuote(from)} -Destination ${psQuote(to)} -ErrorAction Stop`)];
+    return [
+      powershell(
+        `if (Test-Path -LiteralPath ${psQuote(to)}) { exit 1 }; Move-Item -LiteralPath ${psQuote(from)} -Destination ${psQuote(to)} -ErrorAction Stop`,
+      ),
+    ];
   }
   return [posix(POSIX_RENAME, from, to)];
 }

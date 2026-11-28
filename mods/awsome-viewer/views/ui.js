@@ -15,8 +15,7 @@ export const codeFont = () => settings().font_family ?? "JetBrains Mono";
 // The terminals' size, so a file reads like the terminal beside it.
 export const codeSize = () => settings().font_size ?? 14;
 
-export const Icon = (name, size = 14) =>
-  svg(`mods/awsome-viewer/icons/${name}.svg`).size(size).flex_none();
+export const Icon = (name, size = 14) => svg(`mods/awsome-viewer/icons/${name}.svg`).size(size).flex_none();
 
 // A file's or folder's icon: Awsome Icons' full-colour one when it's installed, else this
 // mod's own, tinted. t: the theme the caller already holds, so a row asks Herdr for nothing more.
@@ -25,15 +24,7 @@ export function FileIcon({ icons, path, dir = false, open = false, color, t, siz
   return picture ? image(picture).size(size).flex_none() : Icon(dir ? "folder" : "file", size).text_color(color);
 }
 
-export function IconButton({
-  id,
-  icon,
-  label,
-  onClick,
-  disabled = false,
-  spinning = false,
-  small = false,
-}) {
+export function IconButton({ id, icon, label, onClick, disabled = false, spinning = false, small = false }) {
   const t = theme();
   return div()
     .id(id)
@@ -141,8 +132,7 @@ export function Message(text, error = false) {
 }
 
 // Rendered Markdown, selectable, in Herdr's own TextView, the way its PR mod shows a description.
-export const Markdown = (id, text) =>
-  TextView.markdown(id, text).text_size(TEXT.body).w_full().min_w(0).scrollable(false).selectable(true);
+export const Markdown = (id, text) => TextView.markdown(id, text).text_size(TEXT.body).w_full().min_w(0).scrollable(false).selectable(true);
 
 function MenuBody({ id, width, focus, children, onKey }) {
   const t = theme();
@@ -247,9 +237,7 @@ export function Select({
           .on_click((_e, cx) => onChoose(choice, cx)),
       )
       .child(div().truncate().child(choice.label))
-      .when(Boolean(choice.detail), (el) =>
-        el.child(div().truncate().text_size(TEXT.caption).text_color(t.dim).child(choice.detail)),
-      ),
+      .when(Boolean(choice.detail), (el) => el.child(div().truncate().text_size(TEXT.caption).text_color(t.dim).child(choice.detail))),
   ]);
   return Popover.new(id)
     .accessibility_label(accessibilityLabel ?? label)
@@ -260,4 +248,3 @@ export function Select({
     .trigger(button)
     .when(open, (el) => el.content(MenuBody({ id, width, focus, children: options, onKey })));
 }
-

@@ -1,13 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { byteToCharOffsets, normalizeRel, firstLine, takeExit, matcherFor, rangesIn, parseRgJson, parseGitGrep } from "../../mods/awsome-filetree/search-parse.js";
+import {
+  byteToCharOffsets,
+  normalizeRel,
+  firstLine,
+  takeExit,
+  matcherFor,
+  rangesIn,
+  parseRgJson,
+  parseGitGrep,
+} from "../../mods/awsome-filetree/search-parse.js";
 
 const bs = String.fromCharCode(92);
 // One rg --json "match" event, as rg prints it (one per line).
-const rgMatch = (path, line, text, subs, n = line) => JSON.stringify({
-  type: "match",
-  data: { path: { text: path }, lines: { text: `${text}\n` }, line_number: n, absolute_offset: 0, submatches: subs.map(([start, end]) => ({ match: { text: "x" }, start, end })) },
-});
+const rgMatch = (path, line, text, subs, n = line) =>
+  JSON.stringify({
+    type: "match",
+    data: {
+      path: { text: path },
+      lines: { text: `${text}\n` },
+      line_number: n,
+      absolute_offset: 0,
+      submatches: subs.map(([start, end]) => ({ match: { text: "x" }, start, end })),
+    },
+  });
 
 test("byteToCharOffsets: Chinese text, UTF-8 bytes to UTF-16 units", () => {
   // 这是一个测试 is 18 bytes + 1 space: "follow" starts at byte 19, char 7.
@@ -36,14 +52,22 @@ test("normalizeRel strips ./ and turns backslashes into slashes", () => {
 test("parseRgJson: multiple submatches with Chinese text before them", () => {
   const text = "这是 follow(cx) 和 follow(cx)";
   // bytes: 这是 = 6, space = 1 -> first "follow(cx)" at byte 7, 10 bytes; " 和 " = 5 bytes; second at 22
-  const out = parseRgJson(`${rgMatch("./a.js", 4, text, [[7, 17], [22, 32]])}\n`);
+  const out = parseRgJson(
+    `${rgMatch("./a.js", 4, text, [
+      [7, 17],
+      [22, 32],
+    ])}\n`,
+  );
   assert.equal(out.count, 1);
   assert.equal(out.truncated, false);
   assert.equal(out.files[0].rel, "a.js");
   const m = out.files[0].matches[0];
   assert.equal(m.line, 4);
   assert.equal(m.text, text);
-  assert.deepEqual(m.ranges, [[3, 13], [16, 26]]);
+  assert.deepEqual(m.ranges, [
+    [3, 13],
+    [16, 26],
+  ]);
   assert.equal(text.slice(3, 13), "follow(cx)");
   assert.equal(text.slice(16, 26), "follow(cx)");
 });
@@ -58,8 +82,14 @@ test("parseRgJson: groups lines by file in first-seen order, skips non-match eve
     "",
   ].join("\n");
   const out = parseRgJson(stdout);
-  assert.deepEqual(out.files.map((f) => f.rel), ["b.js", "a.js"]);
-  assert.deepEqual(out.files[0].matches.map((m) => m.line), [1, 9]);
+  assert.deepEqual(
+    out.files.map((f) => f.rel),
+    ["b.js", "a.js"],
+  );
+  assert.deepEqual(
+    out.files[0].matches.map((m) => m.line),
+    [1, 9],
+  );
   assert.equal(out.count, 3);
 });
 
@@ -93,7 +123,7 @@ test("takeExit: the status line, a cut output (no status), and a marker mid-line
   const ok = takeExit(`${rgMatch("./a.js", 1, "x", [[0, 1]])}\n__RG_EXIT__ 0\n`);
   assert.equal(ok.code, 0);
   assert.equal(ok.body.endsWith("\n"), true);
-  assert.equal(takeExit("{\"type\":\"begin\"}\n").code, null);
+  assert.equal(takeExit('{"type":"begin"}\n').code, null);
   assert.equal(takeExit("abc__RG_EXIT__ 0").code, null);
 });
 
@@ -108,13 +138,19 @@ test("a bad regex throws in matcherFor, so git and rg report the same", () => {
 });
 
 test("matcherFor: case, word and literal rules", () => {
-  assert.deepEqual(rangesIn("Follow follow", matcherFor({ query: "follow", matchCase: false })), [[0, 6], [7, 13]]);
+  assert.deepEqual(rangesIn("Follow follow", matcherFor({ query: "follow", matchCase: false })), [
+    [0, 6],
+    [7, 13],
+  ]);
   assert.deepEqual(rangesIn("Follow follow", matcherFor({ query: "follow", matchCase: true })), [[7, 13]]);
   assert.deepEqual(rangesIn("follows follow", matcherFor({ query: "follow", word: true })), [[8, 14]]);
   // A Chinese letter next to the word is a letter for -w, as rg counts it.
   assert.deepEqual(rangesIn("中follow", matcherFor({ query: "follow", word: true })), []);
   assert.deepEqual(rangesIn("a.b axb", matcherFor({ query: "a.b" })), [[0, 3]]);
-  assert.deepEqual(rangesIn("a1 a22", matcherFor({ query: "a\\d+", regex: true })), [[0, 2], [3, 6]]);
+  assert.deepEqual(rangesIn("a1 a22", matcherFor({ query: "a\\d+", regex: true })), [
+    [0, 2],
+    [3, 6],
+  ]);
 });
 
 test("matcherFor: an empty match highlights nothing and does not loop", () => {
@@ -135,7 +171,10 @@ test("parseGitGrep: a ':' in the text is kept whole", () => {
 
 test("parseGitGrep: several matches in one line and Chinese text", () => {
   const out = parseGitGrep(`f.js\u00001\u00001\u0000这是 follow follow\n`, { query: "follow" });
-  assert.deepEqual(out.files[0].matches[0].ranges, [[3, 9], [10, 16]]);
+  assert.deepEqual(out.files[0].matches[0].ranges, [
+    [3, 9],
+    [10, 16],
+  ]);
   assert.equal("这是 follow follow".slice(3, 9), "follow");
 });
 
@@ -143,7 +182,10 @@ test("parseGitGrep: total and perFile caps (git rejected --max-count)", () => {
   const stdout = ["a.js", "b.js", "a.js", "c.js"].map((f, i) => `${f}\u0000${i + 1}\u00001\u0000follow\n`).join("");
   // a.js's second line is over perFile: skipped, not counted; c.js is the third counted match.
   const out = parseGitGrep(stdout, { query: "follow", total: 3, perFile: 1 });
-  assert.deepEqual(out.files.map((f) => f.rel), ["a.js", "b.js", "c.js"]);
+  assert.deepEqual(
+    out.files.map((f) => f.rel),
+    ["a.js", "b.js", "c.js"],
+  );
   assert.equal(out.count, 3);
   assert.equal(out.truncated, false);
   const capped = parseGitGrep(stdout, { query: "follow", total: 2 });

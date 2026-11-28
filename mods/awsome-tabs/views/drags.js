@@ -11,8 +11,7 @@ export const DRAG_TIMEOUT_MS = 15000;
 const DRAG_DELAY_MS = 0; // No hold needed: moving the pointer starts a drag, as on a desktop.
 const DRAG_DISTANCE = 6; // A click can slip this far and still be a click (shared rule for every awsome-* drag).
 
-const afterMiddle = (event) =>
-  (event.local_position?.x ?? 0) > (event.bounds?.width ?? Infinity) / 2;
+const afterMiddle = (event) => (event.local_position?.x ?? 0) > (event.bounds?.width ?? Infinity) / 2;
 
 export const dragMethods = {
   beginTabDrag(tab, event, cx) {
@@ -83,9 +82,7 @@ export const dragMethods = {
   // stays in each copy (this.actionPoint), so a move redraws this copy alone.
   actionDrag() {
     const drag = shared(DRAG_KEY);
-    return drag?.scope === this.toolbarScope() && this.actionAge(drag) < DRAG_TIMEOUT_MS
-      ? drag
-      : null;
+    return drag?.scope === this.toolbarScope() && this.actionAge(drag) < DRAG_TIMEOUT_MS ? drag : null;
   },
 
   actionAge(drag) {
@@ -160,10 +157,8 @@ export const dragMethods = {
     this.ignoreClickUntil = Date.now() + 300;
     const entry = this.entries().find((item) => item.id === drag.id);
     if (entry && this.config().mode !== "overflow") {
-      if (drag.target?.kind === "overflow")
-        this.savePreferences(hideToolbarAction(this.preferences(), entry.id));
-      else if (drag.target?.kind === "toolbar")
-        this.pinAction(entry, drag.target.id, drag.target.after);
+      if (drag.target?.kind === "overflow") this.savePreferences(hideToolbarAction(this.preferences(), entry.id));
+      else if (drag.target?.kind === "toolbar") this.pinAction(entry, drag.target.id, drag.target.after);
     }
     cx.notify();
     return true;

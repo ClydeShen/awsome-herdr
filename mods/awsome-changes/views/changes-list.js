@@ -23,8 +23,7 @@ export const changesListMethods = {
     const conflicts = this.files.filter((f) => f.conflict);
     const unstaged = this.files.filter((f) => f.unstaged && !f.conflict);
     const staged = this.files.filter((f) => f.staged);
-    if (!conflicts.length && !unstaged.length && !staged.length)
-      if (this.loading || !this.root) list.child(Message("Loading changes…"));
+    if (!conflicts.length && !unstaged.length && !staged.length) if (this.loading || !this.root) list.child(Message("Loading changes…"));
     // VS Code's Source Control groups, named as the user chose (§4.5b B2). The upstream's
     // "Committed, not on origin" group is gone: History's button says what isn't pushed.
     this.addGroup(list, "conflict", "Conflicts", conflicts);
@@ -48,20 +47,24 @@ export const changesListMethods = {
     if (!files.length) return;
     const t = theme();
     const collapsed = this.collapsed.has(scope);
-    const actions = {
-      unstaged: [
-        PaneButton({ id: "discard-all", icon: "arrow-counter-clockwise", label: "Discard all changes…", onClick: (cx) => this.askDiscard(null, cx) }),
-        PaneButton({ id: "stage-all", icon: "plus", label: "Stage all changes", onClick: (cx) => this.indexAction("stage", null, cx) }),
-      ],
-      staged: [
-        PaneButton({ id: "unstage-all", icon: "minus", label: "Unstage all changes", onClick: (cx) => this.indexAction("unstage", null, cx) }),
-      ],
-    }[scope] ?? [];
+    const actions =
+      {
+        unstaged: [
+          PaneButton({ id: "discard-all", icon: "arrow-counter-clockwise", label: "Discard all changes…", onClick: (cx) => this.askDiscard(null, cx) }),
+          PaneButton({ id: "stage-all", icon: "plus", label: "Stage all changes", onClick: (cx) => this.indexAction("stage", null, cx) }),
+        ],
+        staged: [PaneButton({ id: "unstage-all", icon: "minus", label: "Unstage all changes", onClick: (cx) => this.indexAction("unstage", null, cx) })],
+      }[scope] ?? [];
     list.child(
       GroupTitle({
         id: `group-${scope}`,
         open: !collapsed,
-        title: [div().flex_none().when(scope === "conflict", (el) => el.text_color(t.ansi5)).child(label)],
+        title: [
+          div()
+            .flex_none()
+            .when(scope === "conflict", (el) => el.text_color(t.ansi5))
+            .child(label),
+        ],
         count: grouped(files.length),
         hovered: this.hoverKey === `group:${scope}`,
         onHover: this.hover(`group:${scope}`),
@@ -74,16 +77,10 @@ export const changesListMethods = {
     if (this.view === "flat") {
       for (const file of files) rows.child(this.fileRow(file, scope, 0));
     } else {
-      const closed = new Set(
-        [...this.closed].filter((key) => key.startsWith(`${scope}:`)).map((key) => key.slice(scope.length + 1)),
-      );
+      const closed = new Set([...this.closed].filter((key) => key.startsWith(`${scope}:`)).map((key) => key.slice(scope.length + 1)));
       const statusOf = SCOPE_STATUS[scope] ?? ((file) => file.status);
       for (const row of fileTree(files, closed, statusOf))
-        rows.child(
-          row.kind === "folder"
-            ? this.folderRow(row, scope, closed.has(row.path))
-            : this.fileRow(row.file, scope, row.depth),
-        );
+        rows.child(row.kind === "folder" ? this.folderRow(row, scope, closed.has(row.path)) : this.fileRow(row.file, scope, row.depth));
     }
     list.child(rows);
   },
@@ -150,7 +147,14 @@ export const changesListMethods = {
       ? [
           PaneButton({ id: `preview-${key}`, icon: "eye", label: "Preview", onClick: (cx) => this.openFile(file.path, cx) }),
           ...(scope === "unstaged"
-            ? [PaneButton({ id: `discard-${key}`, icon: "arrow-counter-clockwise", label: "Discard changes…", onClick: (cx) => this.askDiscard(file.path, cx) })]
+            ? [
+                PaneButton({
+                  id: `discard-${key}`,
+                  icon: "arrow-counter-clockwise",
+                  label: "Discard changes…",
+                  onClick: (cx) => this.askDiscard(file.path, cx),
+                }),
+              ]
             : []),
           PaneButton({
             id: `${stage}-${key}`,
