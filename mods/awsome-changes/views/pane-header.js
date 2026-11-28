@@ -83,7 +83,7 @@ export const paneHeaderMethods = {
         )
         .when(head?.add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${head.add}`)))
         .when(head?.del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${head.del}`)))
-        .when(p.status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+        .when(p.status === "working", (el) => el.child(svg("mods/awsome-changes/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(p.status === "blocked", (el) =>
           el.child(
             div()

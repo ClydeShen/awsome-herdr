@@ -21,7 +21,8 @@ const SHOW_ITEM = "awsome-statusline.show";
 // awsome-menu's status choices come here as requests (docs/REQUIREMENTS.md §4.0); see follow().
 const REQUESTS = "awsome-statusline.requests";
 const REQUEST_GRACE_MS = 5000;
-const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
+const LAST_WIDTH = "width";
+const ICON = (name) => `mods/awsome-statusline/icons/${name}.svg`;
 
 // Sizes in px, estimated for the shrink decision: about 6.6 per character at 11.8, the 13px icon
 // with its 6px gap, a chip's 6px padding on each side. Gaps: 16 between Herdr's items, 4 between
@@ -121,6 +122,10 @@ export default class AwsomeStatusline extends View {
   init() {
     this.startedAt = Date.now();
     this.handled = {};
+    // Before the first size report, the last one: the bar starts at the width it had, instead of
+    // drawing every item and then shrinking. Only the very first run has none (all items, once).
+    const last = Number(localStorage.getItem(LAST_WIDTH));
+    this.width = last > 0 ? last : null;
   }
 
   // Runs first in render. A requester (awsome-menu) writes its own entry in REQUESTS; a new entry is
@@ -269,6 +274,7 @@ export default class AwsomeStatusline extends View {
         const width = s.width / (settings().zoom || 1);
         if (width !== this.width) {
           this.width = width;
+          localStorage.setItem(LAST_WIDTH, String(width));
           cx.notify();
         }
       })
