@@ -1480,24 +1480,24 @@ Comment: <body>
 **3 发送规则**（真机实测得出，见「依据」）
 - 默认发给当前 space 里聚焦的 agent（没有聚焦的就选这个 space 里最近用过的），发送框里能换。
 - 只在 Herdr 明确报 `idle` 或 `done` 时能发。`working` → 按钮变成 `Send anyway`，下面一行说明 `<name> is working. The comments arrive as its next message.`。`blocked` → 不能发，`<name> is waiting for you.`。状态未知（`null`，比如停在它自己的启动对话框上）→ 不能发，`<name> is not ready.`。
-- 用 `hc send --json <终端> <文字>`；回 `started: true` 且 1.5 秒内进入 `working` 算送达；没进入就补一次 `hc keys <终端> enter`（实测：多按的回车对空输入无害）。送达后 toast `Sent 5 comments to Claude Code`，评论删掉；失败 toast 错误，评论保留。
+- 用 `hc send --json <终端> <文字>`；回 `started: true` 且 1.5 秒内进入 `working` 算送达；没进入就补一次 `hc keys <终端> enter`（实测：多按的回车对空输入无害）。送达后 toast `Sent 5 comments to Claude Code`，评论删掉；失败时错误留在发送框的状态行（出错留在原处，不另弹 toast），评论保留。
 - 没有 agent 时发送框写 `No agent in this space`，按钮灰掉（不替用户启动 agent）。
 
 **4 编辑器里（P6b，awsome-viewer）**
 - **加评论**：头部行的工具组加一个 PaneButton `Comment on selection`（图标 `chat-circle`），任何时候可点：有选区就评论选中的那几行，没有就评论光标所在的一行。点了以后头部下面出现**评论条**，和 Go to line 操作条同一个位置、同一套尺寸（§4.8：`p 10`、`gap 8`、底部 1px `border`、`background` 底；同一时间只有一种条）：
-  - 左边标签 `Lines 12–18`（单行 `Line 12`；11.5、`dim`）。
-  - 输入框是 Changes 提交框的样子（§4.5a 3：`px 10`、`py 8`、4 行高、字号 12、圆角 8、1px `border`，聚焦 `accent`），占位 `Leave a comment`；`Ctrl+Enter`（macOS `Cmd+Enter`）添加（GitHub 的快捷键），Esc 或 × 收起不保存。
-  - 按钮 `Add comment`（§2.2 文字按钮）；编辑已有评论时变成 `Save`，左边多一个红色的 `Delete`（危险操作和保存隔开，§4.8 的做法）。
+  - 左边标签 `Lines 12–18`（单行 `Line 12`；11.5、`muted`：行号要读，不用 `dim`）。
+  - 输入框是 Changes 提交框的样子（§4.5a 3：`px 10`、`py 8`、4 行高、字号 12、圆角 8、1px `border`，聚焦 `accent`），占位 `Leave a comment`；`Ctrl+Enter`（macOS `Cmd+Enter`）添加（GitHub 的快捷键，写在按钮的 tooltip 里：`Add comment (Ctrl+Enter)`，条上不另写提示），Esc 或 × 收起不保存。
+  - 按钮 `Add comment`（§2.2 文字按钮）；编辑已有评论时变成 `Save`，左边多一个红色的 `Delete`（危险操作和保存隔开，§4.8 的做法）。输入框是空的（只有空白）时 `Add comment` / `Save` 灰掉。删除不再确认：评论是没发出的草稿，`Delete` 和 `Save` 已隔开。
 - **评论列表**：编辑器下方一个可以收起的区块，只有这个文件有评论时才出现。
   - 标题行：§2.9 的分组标题（高 28、箭头槽在 x = 10、`Comments` 11 medium `muted`、计数徽标）；右端一个 PaneButton `Send review…`（`paper-plane-right`，打开发送框，第 6 节），总在显示（发送是主要动作，不藏在悬停里）。
-  - 每条一行（§2.9 列表行 28）：左边 `12–18`（JetBrains Mono 11、`dim`，宽 56）、评论文字（13、`foreground`，放不下省略，tooltip 全文）；悬停时行尾出现 × `Delete comment`。点一行 = 跳到那几行并选中、评论条打开成编辑状态。
+  - 每条一行（§2.9 列表行 28）：左边 `12–18`（JetBrains Mono 11、`muted`，宽 56）、评论文字（13、`foreground`，放不下省略，tooltip 全文）；悬停时行尾出现 × `Delete comment`。点一行 = 跳到那几行并选中、评论条打开成编辑状态；文件后来变短、行号超出末尾时跳到最后一行（评论里的 `code` 快照仍能看出原来评论的是什么）。
   - 区块最多占 viewer 高度的 30%，再多就在区块里滚动；收起状态记在 viewer 的 `localStorage`。
 - **选区发给 agent**（不写评论，只是把引用交给 agent，像 VS Code 的 `Add Selection to Chat`）：头部工具组 PaneButton `Send selection to agent`（`paper-plane-right`）：把 `path:12-18` 加上代码块**放进**聚焦 agent 的输入框，不按回车（剪贴板 + `terminal.paste`，和文件树已有的 `Send to agent` 同一条路，用后还原剪贴板），用户接着写问题。同样受第 3 节的状态规则限制（未知、`blocked` 不放）。
 
 **5 diff 里（P5，awsome-changes）**
-- **选行**：单击 diff 的一行 = 选中这一行（`selected` 底，§2.3）；Shift + 单击 = 从上次选的行扩到这一行；只能在同一边（新 / 旧）里连续选，跨过另一边的行时选区停在边界。Esc 清除选区。
+- **选行**：单击 diff 的一行 = 选中这一行（`selection` 底：和编辑器的选区同一个颜色；`selected` 叠在增删的底色上看不出来，GitHub 选中 diff 行也用单独的高亮色）；Shift + 单击 = 从上次选的行扩到这一行；只能在同一边（新 / 旧）里连续选，跨过另一边的行时选区停在边界。Esc 清除选区。
 - **加评论**：diff 头部的工具组加 PaneButton `Comment on selected lines`（`chat-circle`，没有选行时灰掉，tooltip `Select lines first`）；点了出现和编辑器同一个评论条（在 diff 头部下面）。
-- **评论显示在行下**（GitHub）：被评论范围的最后一行下面插一个评论块（虚拟列表里的一行，高度按文字行数算）：左右各缩进到代码列，`raised` 底、1px `border`、圆角 8、`px 10 py 6`；第一行 `12–18`（Mono 11、`dim`），下面是评论文字（13、`foreground`、换行）。被评论的行左边 2px `accent` 竖线（和 diff 的增删色条同一个位置的另一层）。点评论块 = 在评论条里编辑（虚拟列表的行里不能放按钮，所以整块就是一个点击目标）。
+- **评论显示在行下**（GitHub）：被评论范围的最后一行下面插一个评论块（虚拟列表里的一行，高度按文字行数算）：左右各缩进到代码列，`raised` 底、1px `border`、圆角 8、`px 10 py 6`；第一行 `12–18`（Mono 11、`muted`），下面是评论文字（13、`foreground`、换行）。被评论的行左边 2px `accent` 竖线（和 diff 的增删色条同一个位置的另一层）。点评论块 = 在评论条里编辑（虚拟列表的行里不能放按钮，所以整块就是一个点击目标）。
 - **发送**：diff 头部 PaneButton `Send review…`（`paper-plane-right`，没有评论时灰掉）。Changes 面板的文件行上，有评论的文件在行尾计数前多一个 12px `chat-circle`（`dim`）。
 
 **6 发送框**（一个对话框，照 awsome-menu 的确认框家族：宽 420、`pad 18`、`gap 12`、标题 15）
@@ -1505,7 +1505,8 @@ Comment: <body>
 - `To` 一行：当前选中的 agent（程序图标 16 + 名字 + 状态点），点开是这个 space 的 agent 列表（awsome-menu 的菜单），只列 agent。
 - 总说明输入框（提交框的样子，2 行高，占位 `Add a note for the agent (optional)`）。
 - 状态说明一行（第 3 节的文字，`working` 时 `dim`，不能发时 `blocked` 色）。
-- 按钮：`Cancel`、`Send`（或 `Send anyway`），Enter 发送（输入框里是 `Ctrl+Enter`），Esc 取消。
+- 按钮：`Cancel`、`Send`（或 `Send anyway`），Enter 发送（输入框里是 `Ctrl+Enter`），Esc 取消。打开时焦点在对话框本身（不在说明框里），所以 Enter 直接发送；点进说明框才打字。
+- 发送中：按钮变成 `Sending…` 并灰掉（Cancel 也灰掉），直到第 3 节判定送达或失败；送达后对话框关闭并 toast，失败时对话框留着、状态行写错误（`blocked` 色），评论保留。
 - 汇总：同时读 `awsome-viewer.comments` 和 `awsome-changes.comments`，同一个 `root` 下的都带上；按文件、行号排序。
 
 **7 终端里点 `path:line` 跳进编辑器**（P6b）：viewer 的 `mod.json` 声明 `link_handlers`（所有文件），导出 `link.js` 的 `handleLink`：Herdr 已经认出路径和 `:行`、`:行:列`、`:5-12`、`#L5`，交给 viewer 在全局预览位打开并跳到那一行（§4.7 搜索结果的同一条路）。限制写明：Windows 的反斜杠路径和不带目录的纯文件名，Herdr 不会交过来。
