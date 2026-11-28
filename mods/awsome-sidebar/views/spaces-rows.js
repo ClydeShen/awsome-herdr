@@ -76,7 +76,7 @@ export const rowMethods = {
 
   // ── Expanded/compact rows and sidebar rendering ──────────────────────────
 
-  row({ w, i, g, tree }, t, facts) {
+  row({ w, g, tree }, t, facts) {
     const status = this.checkoutStatus(w, facts);
     const hasPRLine = Boolean(status?.error);
     // One row is lit: under the lists view, the focused agent beneath takes it.

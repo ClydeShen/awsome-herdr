@@ -1,6 +1,6 @@
 import { div } from "gpui-kit";
 import { h_flex, Scrollbar, v_virtual_list } from "gpui-base";
-import { run, theme } from "herdr";
+import { theme } from "herdr";
 import { buildRows, fileLinesOf, hunkKey } from "../files/model.js";
 import { WHOLE_FILE_LINES, languageOf as lexerLanguage, syntaxColors, tokenizeLine } from "../syntax.js";
 import { codeFont, codeSize } from "./ui.js";

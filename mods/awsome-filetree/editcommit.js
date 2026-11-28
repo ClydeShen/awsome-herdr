@@ -74,6 +74,7 @@ async function commitEditNow(tree, cx) {
         holds.push(tree.hold({ kind: "add", folder: edit.folder, name, entry: kept }));
       }
       const moved = [];
+      // oxlint-disable-next-line unicorn/no-useless-spread -- the loop adds new names to tree.folders; a live iterator would visit them
       for (const f of [...tree.folders]) {
         if (f === edit.orig || f.startsWith(edit.orig + "/")) {
           const g = newRel + f.slice(edit.orig.length);

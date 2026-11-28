@@ -1,7 +1,7 @@
 // Drag to move in the Files tree (docs/REQUIREMENTS.md §4.4, "拖拽移动的完整规格"). Mixed into FileTree.prototype
 // (main.js); `this` is the tree. The rows of a virtual list take no handlers, so every drag handler sits on the
 // list container and works out the row under the pointer from the position (rowAt). Rules: drag-rules.js.
-import { exec, notify, settings, window } from "herdr";
+import { exec, notify, settings } from "herdr";
 import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { movePlan } from "./fileops.js";
@@ -261,6 +261,7 @@ export const dragMethods = {
 
   // A moved folder keeps its open state: its own key and the keys under it move to the new name.
   remapFolders(from, to) {
+    // oxlint-disable-next-line unicorn/no-useless-spread -- the loop adds the new keys to this.folders; a live iterator would visit them
     for (const f of [...this.folders]) {
       if (f !== from && !f.startsWith(from + "/")) continue;
       const g = to + f.slice(from.length);

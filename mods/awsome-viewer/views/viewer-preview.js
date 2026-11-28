@@ -1,6 +1,6 @@
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, exec, run, theme, window } from "herdr";
+import { appHome, exec, theme, window } from "herdr";
 import { baseName, isImage, isMarkdown, REFERENCE, markdownBlocks, parentOf, resolvePath } from "../files/model.js";
 import { WHOLE_FILE_LINES, fenceLanguage, syntaxColors } from "../syntax.js";
 import { BUSY, pickCopyImage, pickFetchImage, pickRm } from "../files/shell.js";

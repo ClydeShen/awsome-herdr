@@ -51,8 +51,7 @@ import {
 const NAME = "awsome-filetree";
 // A request to the viewer mod, which owns the tabs and the preview column (docs/REQUIREMENTS.md 4.0).
 // This mod writes only its own entry of the request table.
-const askViewer = (kind, args) =>
-  setShared("awsome-viewer.requests", { ...(shared("awsome-viewer.requests") ?? {}), [NAME]: { kind, ...args, n: Date.now() } });
+const askViewer = (kind, args) => setShared("awsome-viewer.requests", { ...shared("awsome-viewer.requests"), [NAME]: { kind, ...args, n: Date.now() } });
 // Names, paths and branches are set in the terminal font so O/0 and I/l/1 stay apart (docs/REQUIREMENTS.md §2.2).
 const codeFont = () => settings().font_family ?? "JetBrains Mono";
 
@@ -62,7 +61,7 @@ const trashBlock = (local) => (local ? null : MESSAGES.remoteDisabled);
 // The file tree's context menu (docs/REQUIREMENTS.md §4.3c 1, §2.6): a folder's new items first, then
 // open, organise, copy, and Rename and Move to Trash last. `self` is null when only sizing it.
 // New, rename and trash run in the tree itself, which is asked through shared state (`ask`).
-function menuEntries(m, self) {
+function menuEntries(m, _self) {
   const platform = window()?.platform,
     mac = platform === "macos";
   const reveal = mac ? "Reveal in Finder" : platform === "windows" ? "Reveal in File Explorer" : "Open in file manager";
@@ -482,7 +481,7 @@ class FileTree extends View {
   }
 
   // Herdr calls this when the copy closes. The root watch ends now, and its loop starts no other.
-  async close(cx) {
+  close(_cx) {
     this.closed = true;
     this.watchPending?.cancel();
     this.watchPending = null;
@@ -653,7 +652,7 @@ class FileTree extends View {
 
   toggle(path, cx) {
     if (this.folders.has(path)) {
-      for (const folder of [...this.folders])
+      for (const folder of this.folders)
         if (folder === path || folder.startsWith(path + "/")) {
           this.folders.delete(folder);
           this.entries.delete(folder);
@@ -692,7 +691,7 @@ class FileTree extends View {
 
   collapseAll(cx) {
     this.folders = new Set();
-    for (const k of [...this.entries.keys()]) if (k) this.entries.delete(k);
+    for (const k of this.entries.keys()) if (k) this.entries.delete(k);
     cx.notify();
   }
 
@@ -1242,7 +1241,7 @@ class FileTree extends View {
       return;
     }
     if (!this.confirmDelete) {
-      cx.spawn(async (cx) => this.trashRun(rels, cx));
+      cx.spawn((cx) => this.trashRun(rels, cx));
       return;
     }
     openOverlay({
@@ -1480,7 +1479,7 @@ class FileTree extends View {
   }
 
   // ── drawing ──────────────────────────────────────────────────────────────────────────
-  button(id, label, tip, on, onClick, t, R) {
+  button(id, label, tip, on, onClick, t, _R) {
     return div()
       .id(id)
       .p(P.pad)
@@ -1576,7 +1575,7 @@ class FileTree extends View {
       );
   }
 
-  row(r, t, R, now) {
+  row(r, t, R, _now) {
     if (r.edit) return editRow(this, r, t, R, { P, ROW, MSG, UI, iconOf, codeFont });
     const { rel, e, depth, open } = r,
       g = this.git;
@@ -1730,7 +1729,7 @@ class FileTree extends View {
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .tooltip([short ? full : "", "Open Changes"].filter(Boolean).join(" · "))
-      .on_click((_e, cx) => {
+      .on_click((_e, _cx) => {
         run("layout.select", { stack: "panel-body", child: "changes" });
         run("awsome-changes.changes");
       })
@@ -1819,7 +1818,7 @@ class FileTree extends View {
       .child(confirmView({ id: `${NAME}-send`, ...text, onConfirm: yes, onCancel: close, mono: codeFont() }));
   }
 
-  renderMenu(cx) {
+  renderMenu(_cx) {
     const entries = menuEntries(this.menu, this);
     const close = () => closeOverlay(props().overlay);
     const run = (e, cx) => {
@@ -1843,7 +1842,7 @@ class FileTree extends View {
   renderTrash() {
     const close = () => closeOverlay(props().overlay);
     const { root, rels } = this.trash;
-    const yes = (cx) => {
+    const yes = (_cx) => {
       close();
       setShared(`${NAME}.op`, { kind: "trashNow", root, paths: rels, forget: Boolean(this.forget), n: Date.now() });
     };
@@ -1879,6 +1878,7 @@ class FileTree extends View {
     if (op && op.n !== this.seenOp) {
       this.seenOp = op.n;
       if (op.root === this.root)
+        // oxlint-disable-next-line require-await -- spawn reports a rejection; without async, a synchronous throw from handOff would escape into the event handler
         cx.spawn(async (cx) => {
           this.handOff(op, cx);
           cx.notify();
@@ -1889,6 +1889,7 @@ class FileTree extends View {
       this.seenPreview = req.n;
       if (req.root === this.root) {
         if (this.slotNode())
+          // oxlint-disable-next-line require-await -- spawn reports a rejection; without async, a synchronous throw from previewSlot would escape into the event handler
           cx.spawn(async (cx) => {
             this.previewSlot(req.rel, cx, true);
             cx.notify();
@@ -1900,6 +1901,7 @@ class FileTree extends View {
     if (tab && tab.n !== this.seenOpen) {
       this.seenOpen = tab.n;
       if (tab.root === this.root)
+        // oxlint-disable-next-line require-await -- spawn reports a rejection; without async, a synchronous throw from openFile would escape into the event handler
         cx.spawn(async (cx) => {
           this.openFile(tab.rel, cx);
           cx.notify();
@@ -2064,7 +2066,6 @@ class FileTree extends View {
     }
 
     if (this.view === "search") return root.child(this.searchPane(t, R, SEARCH_KIT));
-    const q = this.query.trim();
     const note =
       this.error ||
       (!this.root

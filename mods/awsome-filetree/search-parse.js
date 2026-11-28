@@ -8,7 +8,7 @@
 export function byteToCharOffsets(text, byteOffsets) {
   const want = byteOffsets;
   const order = want.map((_, i) => i).sort((x, y) => want[x] - want[y]);
-  const out = new Array(want.length);
+  const out = Array.from({ length: want.length });
   let byte = 0;
   let char = 0;
   let k = 0;

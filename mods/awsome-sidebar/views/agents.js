@@ -313,7 +313,7 @@ export class Agents {
   }
 
   // A sub-agent: indented 12px a level with a 1px guide line under its parent's dot (as in the Files tree).
-  subRow(t, s, shown, compact) {
+  subRow(t, s, shown, _compact) {
     const k = s.t;
     const st = kidStatus(k, this.listed);
     const on = k.address === shown;

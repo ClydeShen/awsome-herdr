@@ -132,9 +132,9 @@ export const nextPoll = (durationMs) => Math.max(10000, durationMs < 500 ? 0 : M
 // extends an earlier one passes that earlier id list as `from`, which holds every match of the shorter query.
 export function searchIndex(all) {
   const n = all.length,
-    lower = new Array(n),
-    lowerBase = new Array(n),
-    dotted = new Array(n);
+    lower = Array.from({ length: n }),
+    lowerBase = Array.from({ length: n }),
+    dotted = Array.from({ length: n });
   for (let i = 0; i < n; i++) {
     const rel = all[i];
     lower[i] = rel.toLowerCase();

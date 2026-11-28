@@ -399,8 +399,8 @@ export const groupMethods = {
     if (target.header)
       ref =
         this.membersOf(target.header)
-          .filter((h) => !d.heads.includes(h))
-          .at(-1) ?? null;
+          .reverse()
+          .find((h) => !d.heads.includes(h)) ?? null;
     let next = order;
     if (ref) {
       const around = ids(ref).filter((id) => rest.includes(id));

@@ -259,7 +259,7 @@ class AwsomeConfig extends View {
   }
 
   // Herdr's cleanup hook, run once at teardown: only ends the watch loop.
-  async close(_cx) {
+  close(_cx) {
     this.closed = true;
   }
 
@@ -342,7 +342,7 @@ class AwsomeConfig extends View {
       );
   }
 
-  render(cx) {
+  render(_cx) {
     const t = theme();
     const mod = this.mods.find((m) => m.name === this.section);
     return (

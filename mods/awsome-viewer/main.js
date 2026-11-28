@@ -84,7 +84,7 @@ class AwsomeViewer extends View {
     this.menuFocus = cx.focus_handle();
     // Awsome Tabs draws this on a file's tab.
     setShared("mod-icons", {
-      ...(shared("mod-icons") ?? {}),
+      ...shared("mod-icons"),
       "awsome-viewer": "mods/awsome-viewer/icons/file.svg",
     });
     followFileIcons(this, cx);
@@ -139,7 +139,7 @@ class AwsomeViewer extends View {
     // Drafts untouched for 30 days go, once per Herdr start: the shared flag starts over with Herdr.
     if (!shared("awsome-viewer.pruned")) {
       setShared("awsome-viewer.pruned", true);
-      cx.spawn(async () => pruneDrafts());
+      cx.spawn(() => pruneDrafts());
     }
     cx.spawn(async (cx) => {
       const { settings, problems } = await loadSettings("awsome-viewer", DEFAULT_SETTINGS);

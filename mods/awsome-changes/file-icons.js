@@ -71,7 +71,7 @@ export function fileIcon(table, path, { dir = false, open = false, light = false
   let icon;
   for (let i = Math.max(0, parts.length - RULE_PARTS); i < parts.length - 1 && !icon; i++) icon = find(names, parts.slice(i).join("/"));
   icon ??= find(names, name);
-  for (let dot = name.indexOf("."); !dir && !icon && dot !== -1; dot = name.indexOf(".", dot + 1)) icon = find("fileExtensions", name.slice(dot + 1));
+  if (!dir) for (let dot = name.indexOf("."); !icon && dot !== -1; dot = name.indexOf(".", dot + 1)) icon = find("fileExtensions", name.slice(dot + 1));
   icon ??= dir ? table.folder : table.file;
   if (dir && open) icon = table.open?.[icon] ?? icon;
   return `${PACK}/icons/${icon}.svg`;

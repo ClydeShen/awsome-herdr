@@ -76,9 +76,9 @@ export const requestMethods = {
 
   // The color or icon of every chosen space. Picking the icon the spaces already share takes it away.
   applyLook(list, part, value) {
-    const looks = { ...(shared(LOOKS) ?? {}) };
+    const looks = { ...shared(LOOKS) };
     const sharedIcon = this.iconOf(list);
-    const colors = { ...(shared("space.colors") ?? {}) };
+    const colors = { ...shared("space.colors") };
     for (const s of list) {
       const k = lookKey(s),
         was = looks[k] ?? {};

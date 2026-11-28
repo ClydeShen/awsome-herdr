@@ -104,6 +104,7 @@ async function discoverTerminals(on, cwd) {
     if (gitBash) out.push({ id: "gitbash", label: "Git Bash", argv: [gitBash, "--login", "-i"] });
     const w = await exec("wsl.exe", ["-l", "-q"], opt).catch(() => null);
     const distros = String(w?.stdout ?? "")
+      // oxlint-disable-next-line no-control-regex -- wsl.exe's distro list can carry NUL bytes, which this strips
       .replace(/\u0000/g, "")
       .split(/\r?\n/)
       .map((l) => l.trim())
@@ -547,9 +548,9 @@ export default class AwsomeMenu extends View {
     const known = shared(`${NAME}.size`) ?? {};
     // The write waits until this render is over, so it does not set off another render.
     if (known[scope]?.width !== size.width || known[scope]?.height !== size.height) {
-      cx.spawn(async (cx) => {
+      cx.spawn(async (_cx) => {
         await null;
-        setShared(`${NAME}.size`, { ...(shared(`${NAME}.size`) ?? {}), [scope]: size });
+        setShared(`${NAME}.size`, { ...shared(`${NAME}.size`), [scope]: size });
       });
     }
     const go = (e, cx) => {

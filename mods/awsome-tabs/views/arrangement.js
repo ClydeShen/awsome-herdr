@@ -17,7 +17,7 @@ export const arrangementMethods = {
 
   savePreferences(value) {
     setShared(PREFERENCES_KEY, {
-      ...(shared(PREFERENCES_KEY) ?? {}),
+      ...shared(PREFERENCES_KEY),
       [this.toolbarScope()]: value,
     });
   },

@@ -16,7 +16,7 @@ export const viewerEntries = () => shared(VIEWERS) ?? {};
 export const openMethods = {
   setViewer(id, change) {
     if (this.slot) {
-      setShared("awsome-viewer.slot", { ...(shared("awsome-viewer.slot") ?? {}), ...change });
+      setShared("awsome-viewer.slot", { ...shared("awsome-viewer.slot"), ...change });
       return;
     }
     const entries = viewerEntries();

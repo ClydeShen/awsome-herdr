@@ -77,14 +77,14 @@ export function humanize(key) {
 
 // A schema leaf's type in Awsome Config's words.
 function typeOf(spec) {
-  const types = [spec.type].flat();
+  const types = new Set([spec.type].flat());
   if (Array.isArray(spec.enum)) return "choice";
   if (spec.format === "duration" || spec.format === "size") return spec.format;
   if (spec.format === "key" && typeof spec["x-action"] === "string") return "key";
-  if (types.includes("boolean")) return "boolean";
-  if (types.includes("integer") || types.includes("number")) return "number";
-  if (types.includes("array")) return "list";
-  if (types.includes("string")) return "text";
+  if (types.has("boolean")) return "boolean";
+  if (types.has("integer") || types.has("number")) return "number";
+  if (types.has("array")) return "list";
+  if (types.has("string")) return "text";
   return guessType(spec.default);
 }
 

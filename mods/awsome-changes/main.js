@@ -108,7 +108,7 @@ class AwsomeChanges extends View {
     this.restoreDiffSelection(p);
     // Awsome Tabs draws this on the diff tab.
     setShared("mod-icons", {
-      ...(shared("mod-icons") ?? {}),
+      ...shared("mod-icons"),
       "awsome-changes": "mods/awsome-changes/icons/file.svg",
     });
     followFileIcons(this, cx);

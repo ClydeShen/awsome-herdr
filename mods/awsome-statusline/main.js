@@ -134,7 +134,7 @@ export default class AwsomeStatusline extends View {
       if (req.kind === "click") fresh.push(req);
     }
     if (!fresh.length) return;
-    cx.spawn(async (cx) => {
+    cx.spawn(async (_cx) => {
       await null;
       let hidden = null;
       for (const r of fresh) {
@@ -150,7 +150,7 @@ export default class AwsomeStatusline extends View {
 
   // The palette key as actually bound, not a hardcoded one; without a binding the hint stays
   // useful ("commands") instead of lying.
-  hint(t) {
+  hint(_t) {
     const mac = window()?.platform === "macos";
     const mod = { cmd: mac ? "⌘" : "Ctrl+", ctrl: mac ? "⌃" : "Ctrl+", shift: mac ? "⇧" : "Shift+", alt: mac ? "⌥" : "Alt+", option: mac ? "⌥" : "Alt+" };
     const b = keys().find((k) => k.section === "global" && k.action === "app.palette");

@@ -57,6 +57,7 @@ async function undoNow(tree, cx) {
         }
       }
       const moved = [];
+      // oxlint-disable-next-line unicorn/no-useless-spread -- the loop adds new names to tree.folders; a live iterator would visit them
       for (const f of [...tree.folders]) {
         if (f === to || f.startsWith(to + "/")) {
           moved.push(from + f.slice(to.length));

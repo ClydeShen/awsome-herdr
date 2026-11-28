@@ -1,4 +1,4 @@
-import { setShared, shared, spaces } from "herdr";
+import { setShared, shared } from "herdr";
 import { flushStatus, planStatusWrite } from "../files/status.js";
 import { CURSOR_MS, STATUS, CLICK, ITEM_PREFIX, INDENT_ICON, WRAP_ICON, READ_ONLY_ICON } from "./viewer-shared.js";
 
@@ -135,7 +135,7 @@ export const viewerStatusMethods = {
   flushStatusWrite() {
     const items = flushStatus(this.statusState, Date.now());
     if (!items || this.closed || !this.isActive()) return;
-    setShared(STATUS, { ...(shared(STATUS) ?? {}), "awsome-viewer": items });
+    setShared(STATUS, { ...shared(STATUS), "awsome-viewer": items });
   },
 
   // A click on one of this viewer's items, taken here because the status bar's clicks would

@@ -69,9 +69,9 @@ const invalidSegment = (seg, platform) => {
 export function validateName(name, { platform, taken = [] } = {}) {
   const fail = (error) => ({ error, warning: null });
   if (name.trim() === "") return fail("Enter a name");
-  if (/^[\/\\]/.test(name)) return fail("No leading slash");
+  if (/^[/\\]/.test(name)) return fail("No leading slash");
 
-  const segments = name.split(/[\/\\]/).filter((s) => s !== "");
+  const segments = name.split(/[/\\]/).filter((s) => s !== "");
   const first = segments[0];
   if (taken.some((t) => sameName(platform, t, first))) {
     return fail(`“${first}” already exists`);

@@ -13,7 +13,6 @@ export const historyCommitsMethods = {
 
   // Commits and, when one is chosen, its details: groups that fold, in a resizable split.
   renderHistory() {
-    const t = theme();
     const commitsOpen = !this.collapsed.has("h-commits");
     const detailOpen = !this.collapsed.has("h-detail");
     const more = this.commitsDone ? "" : "+";

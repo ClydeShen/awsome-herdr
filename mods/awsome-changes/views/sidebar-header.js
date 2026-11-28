@@ -5,7 +5,7 @@ import { SPIN_MS, FrameHeader, PaneButton } from "./ui.js";
 export const sidebarHeaderMethods = {
   repoName() {
     const root = (this.root ?? "").split(String.fromCharCode(92)).join("/");
-    return root.split("/").filter(Boolean).pop() ?? "";
+    return root.split("/").reverse().find(Boolean) ?? "";
   },
 
   // Files' header (§4.3, §2.9): the repository, the two views, that view's tools.

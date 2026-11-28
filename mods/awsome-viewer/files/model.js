@@ -52,8 +52,9 @@ export function resolvePath(folder, link) {
   if (!rel) return null;
   const parts = rel.startsWith("/") ? [""] : folder.split("/");
   for (const part of rel.split("/")) {
-    if (part === "..") parts.length > 1 && parts.pop();
-    else if (part && part !== ".") parts.push(part);
+    if (part === "..") {
+      if (parts.length > 1) parts.pop();
+    } else if (part && part !== ".") parts.push(part);
   }
   return parts.join("/") || "/";
 }

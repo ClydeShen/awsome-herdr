@@ -7,7 +7,7 @@ import { Spaces } from "./spaces.js";
 import { Agents } from "./agents.js";
 import { TEXT, Badge, Rail } from "./ui.js";
 
-const TABS = ["spaces", "agents"];
+const TABS = new Set(["spaces", "agents"]);
 
 export class Lists {
   init(props, cx) {
@@ -21,7 +21,7 @@ export class Lists {
     } catch {
       /* Storage can be unavailable; fall back to Spaces. */
     }
-    this.tab = TABS.includes(saved) ? saved : "spaces";
+    this.tab = TABS.has(saved) ? saved : "spaces";
   }
 
   pick(tab, cx) {

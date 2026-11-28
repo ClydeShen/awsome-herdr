@@ -13,7 +13,7 @@
 // Returns entries: "-" (a separator) or { id, label, icon?, act, danger?, disabled?, reason?, ask? }.
 // ask is true when closing needs the confirmation (the agent is working or blocked).
 
-const BUSY = ["working", "blocked"];
+const BUSY = new Set(["working", "blocked"]);
 // Pin and Unpin use the sidebar's own pin pictures, so the menu and the row's pin button show one shape
 // for one meaning. The other icons are names in awsome-icons/ui (design/icons.json gives each its meaning).
 const PIN = "mods/awsome-sidebar/icons/pin.svg";
@@ -33,7 +33,7 @@ export function agentItems({ pane = null, parent = null, parentName = "", pinned
       hasPane && sub ? { id: "park", label: `Send back to ${parentName}`, icon: "arrow-u-up-left", act: "park" } : null,
     ],
     [cwd ? { id: "copy", label: "Copy working directory", icon: "copy", act: "copy" } : null],
-    [{ id: "close", label: "Close agent…", icon: "x", danger: true, act: "close", ask: BUSY.includes(status) }],
+    [{ id: "close", label: "Close agent…", icon: "x", danger: true, act: "close", ask: BUSY.has(status) }],
   ];
   const out = [];
   for (const group of groups) {

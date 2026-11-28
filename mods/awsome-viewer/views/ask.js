@@ -27,11 +27,11 @@ const QUESTIONS = {
 };
 
 export const askMethods = {
-  // In the viewer: ask, and run `then(choice, cx)` with "yes", "other" or "cancel".
-  ask(kind, name, then) {
+  // In the viewer: ask, and run `onAnswer(choice, cx)` with "yes", "other" or "cancel".
+  ask(kind, name, onAnswer) {
     if (this.asking) return;
     const at = Date.now();
-    this.asking = { at, then };
+    this.asking = { at, onAnswer };
     const question = QUESTIONS[kind](name);
     openOverlay({
       mod: "awsome-viewer",
@@ -57,7 +57,7 @@ export const askMethods = {
     if (!asking || !answer || answer.viewer !== this.viewerId || answer.at !== asking.at) return;
     this.asking = null;
     setShared(ANSWER, null);
-    asking.then(answer.choice, cx, answer);
+    asking.onAnswer(answer.choice, cx, answer);
   },
 
   // In the dialog's copy.

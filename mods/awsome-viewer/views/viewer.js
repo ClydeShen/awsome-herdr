@@ -108,7 +108,7 @@ export const viewerMethods = {
   // its entry. Only a request newer than that n is taken, so a restart doesn't replay one, and a copy
   // that starts because the request showed it still takes it. "preview" and "show" may carry a line
   // (1-based) and a range ([startChar, endChar] in that line): the caret goes there (viewer-goto.js).
-  takeRequests(cx) {
+  takeRequests(_cx) {
     const asks = Object.values(shared(REQUESTS) ?? {});
     const newest = (list, seen) => list.filter((r) => r.n > seen).sort((a, b) => b.n - a.n)[0];
     if (this.slot) {
@@ -116,7 +116,7 @@ export const viewerMethods = {
         asks.filter((r) => r.kind === "preview"),
         shared(SLOT)?.n ?? 0,
       );
-      if (ask) setShared(SLOT, { ...(shared(SLOT) ?? {}), space: ask.space, file: ask.file, n: ask.n, goto: gotoOf(ask) });
+      if (ask) setShared(SLOT, { ...shared(SLOT), space: ask.space, file: ask.file, n: ask.n, goto: gotoOf(ask) });
       return;
     }
     const mine = asks.filter((r) => (r.kind === "show" || r.kind === "keep") && r.viewer === this.viewerId);
