@@ -7,6 +7,7 @@ Clyde 的 Herdr 配置仓库：`mods/` 下 9 个 mod（`awsome-*`，改自 munza
 - `./install.sh`：把 mod、布局、键位、设置装进 `~/.config/herdr-app`（`HERDR_APP_HOME` 可改）。旧文件移进备份目录，不删除。Windows 上在 Git Bash 里运行。
 - `./sync.sh`：从 Herdr 目录把 mod 和布局同步回仓库。
 - `herdr-app check mods/<name>`：加载一个 mod 并检查。改完必跑。
+- `python scripts/check-checks.py`：故意造错，确认每个检查都拦得住（改检查后必跑）。
 - `herdr-app status`：看 `errors`。`herdr-app shot <file.png>`：截取当前窗口，之后读图。
 - 切面板：`herdr-app do layout.select '{"stack":"panel-body","child":"changes"}'`（或 `files`）。
 - 试装不想碰正在用的窗口：`HERDR_APP_HOME=<临时目录>`，并把 `herdr-app` 从 `PATH` 里去掉再跑 `install.sh`。

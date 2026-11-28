@@ -13,6 +13,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -764,7 +765,144 @@ def c18_one_writer():
                  "ask the owner through its <owner>.requests table (your own entry only), docs/REQUIREMENTS.md 4.0")
 
 
-CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer]
+# E1: a CR byte in a text file means the file was written with CRLF (Python text mode, a heredoc, or an
+# editor). Read as bytes, so the universal-newline translation of text mode cannot hide it.
+BINARY_EXT = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".pdf", ".zip", ".gz", ".icns", ".bin")
+
+
+def c19_line_endings():
+    """Every tracked text file is written with LF only (E1)."""
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    for rel in listed.split("\0"):
+        if not rel or rel.lower().endswith(BINARY_EXT) or not os.path.isfile(P(rel)):
+            continue
+        with open(P(rel), "rb") as f:
+            if b"\r" in f.read():
+                fail("C19", "E1", f"{rel} has CR bytes (CRLF line endings)",
+                     "write LF (Edit/Write tools; Python: open(..., 'wb') with .encode(), or newline='\\n')")
+
+
+# CLAUDE.md pitfall: a row rendered by a virtual list may not register a handler; Herdr throws there and the
+# whole list draws nothing, with no error in `herdr-app status`. The list's own on_item_click / on_item_secondary_click
+# (chained after the call) are the right way.
+VLIST_CALL = re.compile(r"(?<![\w$.])(?:v_virtual_list|uniform_list|list)\s*\(")
+ROW_HANDLER = re.compile(r"\.(on_click|on_mouse_down|on_mouse_up|on_mouse_move|on_hover|on_key_down|on_scroll_wheel|on_drag|on_drop)\s*\(")
+ROW_THIS_CALL = re.compile(r"(?<![\w$])this\.(\w+)\s*\(")
+
+
+def mask(src):
+    """Same length as src, with comments, string text and template text blanked (newlines kept), so that
+    brackets and calls can be matched by counting. Code inside a template's ${...} is kept."""
+    out = list(src)
+    n = len(src)
+    stack = []  # "{" for a code brace, "$" for a ${ inside a template
+
+    def blank(a, b):
+        for k in range(a, b):
+            if out[k] != "\n":
+                out[k] = " "
+
+    def template_text(j):  # j is just after a backtick or after the } that closes a ${
+        start = j
+        while j < n:
+            if src[j] == "\\":
+                j += 2
+            elif src[j] == "`":
+                blank(start, j)
+                return j + 1
+            elif src.startswith("${", j):
+                blank(start, j)
+                stack.append("$")
+                return j + 2
+            else:
+                j += 1
+        blank(start, n)
+        return n
+
+    i = 0
+    while i < n:
+        c = src[i]
+        if src.startswith("//", i):
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            blank(i, j)
+            i = j
+        elif src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            blank(i, j)
+            i = j
+        elif c in "\"'":
+            j = i + 1
+            while j < n and src[j] != c and src[j] != "\n":
+                j += 2 if src[j] == "\\" else 1
+            blank(i + 1, j)
+            i = j + 1
+        elif c == "`":
+            i = template_text(i + 1)
+        elif c == "{":
+            stack.append("{")
+            i += 1
+        elif c == "}":
+            i = template_text(i + 1) if stack and stack.pop() == "$" else i + 1
+        else:
+            i += 1
+    return "".join(out)
+
+
+def match_close(code, i, open_c, close_c):
+    """Index of the bracket that closes the one at code[i] (code is masked, so only real brackets count)."""
+    depth = 0
+    for j in range(i, len(code)):
+        if code[j] == open_c:
+            depth += 1
+        elif code[j] == close_c:
+            depth -= 1
+            if depth == 0:
+                return j
+    return len(code)
+
+
+def method_spans(code, name):
+    """(start, end) of each `name(...) { ... }` definition at the start of a line (a method, not a call)."""
+    for m in re.finditer(r"(?m)^[ \t]*(?:(?:async|static)\s+)*%s\s*\(" % re.escape(name), code):
+        close = match_close(code, m.end() - 1, "(", ")")
+        brace = re.compile(r"\s*\{").match(code, close + 1)
+        if brace:
+            yield m.start(), match_close(code, brace.end() - 1, "{", "}")
+
+
+def row_handler_hits(code, a, b):
+    """Handler registrations in code[a:b] as (line, handler)."""
+    for h in ROW_HANDLER.finditer(code, a, b):
+        yield code[: h.start()].count("\n") + 1, h[1]
+
+
+def c20_row_handlers():
+    """No event handler is registered inside a row rendered by v_virtual_list / uniform_list / list, directly or in
+    a method of the same file that the row renderer calls one level down (CLAUDE.md pitfall: v_virtual_list rows)."""
+    for path, src in mod_js():
+        code = mask(src)
+        for m in VLIST_CALL.finditer(code):
+            open_ = m.end() - 1
+            close = match_close(code, open_, "(", ")")
+            seen = set()
+            for line, handler in row_handler_hits(code, open_, close):
+                seen.add(line)
+                fail("C20", "pitfall: v_virtual_list rows", f"{path}:{line} registers {handler} in a virtual list row; Herdr throws there and the list draws nothing",
+                     "use the list's on_item_click(key, cx) / on_item_secondary_click, hover styles and tooltips, not handlers on the row")
+            for call in ROW_THIS_CALL.finditer(code, open_, close):
+                for start, end in method_spans(code, call[1]):
+                    for line, handler in row_handler_hits(code, start, end):
+                        if line in seen:
+                            continue
+                        seen.add(line)
+                        fail("C20", "pitfall: v_virtual_list rows",
+                             f"{path}:{line} registers {handler} in this.{call[1]}(), which a virtual list row calls; Herdr throws and the list draws nothing",
+                             "use the list's on_item_click(key, cx) / on_item_secondary_click, hover styles and tooltips, not handlers on the row")
+
+
+CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers]
 
 
 def main():

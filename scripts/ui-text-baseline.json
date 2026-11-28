@@ -1,7 +1,5 @@
 {
-  "mods/awsome-changes/git/repository.js": [
-    "The latest commit changed. Choose Amend again before retrying."
-  ],
+  "mods/awsome-changes/git/repository.js": ["The latest commit changed. Choose Amend again before retrying."],
   "mods/awsome-changes/views/diff.js": [
     "No text diff: GitHub leaves out binary and very large files.",
     "Conflict: deleted on your side, changed on the incoming side.",
@@ -20,9 +18,7 @@
     "Herdr's own mods, which it replaces on every start. Where each is used is for the layout on screen now.",
     "Every mod you added to mods/. Where each is used is for the layout on screen now."
   ],
-  "mods/awsome-config/views/recorder.js": [
-    "Herdr keeps this key for its emergency reset. Pick another."
-  ],
+  "mods/awsome-config/views/recorder.js": ["Herdr keeps this key for its emergency reset. Pick another."],
   "mods/awsome-config/model.js": [
     "Should be a time such as \"450ms\", \"10s\" or \"5m\".",
     "Should be a size such as \"60KB\" or \"2MB\".",
@@ -37,22 +33,10 @@
     "This machine was rebuilt or replaced. Click to connect to the new one.",
     "Agents stop when you disconnect. Click for the fix."
   ],
-  "mods/awsome-tabs/actions/engine.js": [
-    "Panel action references a missing container, stack, or child"
-  ],
-  "mods/awsome-tabs/views/menu.js": [
-    "Drag a toolbar action onto ⋮ to hide it here."
-  ],
-  "mods/awsome-tabs/views/tab-bar.js": [
-    "More actions · drop a toolbar action here to hide it"
-  ],
-  "mods/awsome-viewer/files/model.js": [
-    "This is a binary file, so there's no text to show."
-  ],
-  "mods/awsome-viewer/views/viewer-file.js": [
-    "This file can't be shown: it's too large, or can't be read."
-  ],
-  "mods/awsome-viewer/views/viewer-preview.js": [
-    "Images on another machine can't be shown here."
-  ]
+  "mods/awsome-tabs/actions/engine.js": ["Panel action references a missing container, stack, or child"],
+  "mods/awsome-tabs/views/menu.js": ["Drag a toolbar action onto ⋮ to hide it here."],
+  "mods/awsome-tabs/views/tab-bar.js": ["More actions · drop a toolbar action here to hide it"],
+  "mods/awsome-viewer/files/model.js": ["This is a binary file, so there's no text to show."],
+  "mods/awsome-viewer/views/viewer-file.js": ["This file can't be shown: it's too large, or can't be read."],
+  "mods/awsome-viewer/views/viewer-preview.js": ["Images on another machine can't be shown here."]
 }
