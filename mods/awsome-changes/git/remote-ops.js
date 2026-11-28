@@ -1,7 +1,7 @@
 // Pull, push, fetch, sync and publish (docs/REQUIREMENTS.md §4.11 sections 0, 5, 9), run so Git
 // never waits for input, one Git operation at a time; and the automatic fetch.
-import { exec, window, notify, run, setShared, readTextFile, writeTextFile, appHome } from "herdr";
-import { noPrompt, classifyGitError, publishArgs, resultToast } from "./ops.js";
+import { exec, window, notify, run, shared, setShared, readTextFile, writeTextFile, appHome } from "herdr";
+import { noPrompt, classifyGitError, publishArgs, resultToast, syncLabel, syncTooltip } from "./ops.js";
 import { editSettings } from "../settings-edit.js";
 import { duration } from "../settings.js";
 
@@ -20,6 +20,9 @@ const RUNNING = {
   stash: "Stashing…",
   undo: "Undoing…",
 };
+// The status bar's registry (§4.9): each mod writes only its own entry.
+const STATUS_ITEMS = "awsome-statusline.items";
+const STATUS_CLICK = "awsome-statusline.click";
 const OP_NAME = { fetch: "Fetch", pull: "Pull", push: "Push", sync: "Sync", publish: "Publish" };
 
 export const remoteOpsMethods = {
@@ -289,5 +292,41 @@ export const remoteOpsMethods = {
         cx.notify();
       }
     });
+  },
+
+  // ── The status bar (section 3) ─────────────────────────────────────────────
+
+  // This copy's items on the bar: the sync item, or nothing outside a repository.
+  statusItems() {
+    const b = this.branchInfo;
+    if (!this.root || !b?.branch) return [];
+    const icon = (name) => `mods/awsome-icons/ui/${name}.svg`;
+    if (this.operation === "sync" || this.operation === "push" || this.operation === "pull" || this.operation === "fetch" || this.operation === "publish")
+      return [{ id: "sync", name: "Sync", order: 25, icon: icon("arrows-clockwise"), text: "", tip: "Synchronizing changes…" }];
+    if (!b.upstream)
+      return (this.remotes ?? []).length ? [{ id: "sync", name: "Sync", order: 25, icon: icon("cloud-arrow-up"), text: "", tip: "Publish branch" }] : [];
+    const paused = this.fetchPaused ? " !" : "";
+    const tip = syncTooltip(b) + (this.fetchPaused ? ". Automatic fetch paused: sign-in needed" : "");
+    return [{ id: "sync", name: "Sync", order: 25, icon: icon("arrows-down-up"), text: `${syncLabel(b.behind, b.ahead)}${paused}`.trim(), tip }];
+  },
+
+  // Runs in render (sidebar copy): only compares; writing and acting wait for after the frame.
+  followStatusBar(cx) {
+    if (this.mode !== "sidebar") return;
+    const items = JSON.stringify(this.statusItems());
+    if (items !== this.statusWritten) {
+      this.statusWritten = items;
+      this.later(cx, () => setShared(STATUS_ITEMS, { ...shared(STATUS_ITEMS), "awsome-changes": JSON.parse(items) }), "statusPending");
+    }
+    const clicked = shared(STATUS_CLICK);
+    if (clicked?.item === "awsome-changes.sync" && clicked.at > (this.statusClickAt ?? this.startedAt ?? 0)) {
+      this.statusClickAt = clicked.at;
+      this.later(cx, (cx) => (this.branchInfo?.upstream ? this.askSync(cx) : this.askPublish(cx)), "statusClickPending");
+    }
+    const asked = shared("awsome-changes.requests")?.["awsome-statusline"];
+    if (asked?.kind === "checkout" && asked.n > (this.checkoutAskedAt ?? this.startedAt ?? 0)) {
+      this.checkoutAskedAt = asked.n;
+      this.later(cx, (cx) => this.openCheckoutPicker(cx), "checkoutAskPending");
+    }
   },
 };

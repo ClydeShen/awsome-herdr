@@ -9,7 +9,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, keys, shared, setShared, openOverlay, settings } from "herdr";
+import { spaces, agents, theme, run, window, keys, shared, setShared, openOverlay, settings, readTextFile, appHome, checking } from "herdr";
 import { menuFrame } from "./menu.js";
 import { hiddenOf, toggleHidden, visibilityChoices } from "./visibility.js";
 
@@ -18,6 +18,8 @@ const CLICK = "awsome-statusline.click";
 const HIDDEN = "awsome-statusline.hidden";
 // The reserved item key of the status bar's own menu; its requests toggle HIDDEN, not CLICK.
 const SHOW_ITEM = "awsome-statusline.show";
+// Awsome Changes' request table (§4.0): a click on the branch asks it for its checkout picker (§4.11).
+const CHANGES_REQUESTS = "awsome-changes.requests";
 // awsome-menu's status choices come here as requests (docs/REQUIREMENTS.md §4.0); see follow().
 const REQUESTS = "awsome-statusline.requests";
 const REQUEST_GRACE_MS = 5000;
@@ -119,13 +121,39 @@ function openChoices(item, title, choices) {
 }
 
 export default class AwsomeStatusline extends View {
-  init() {
+  init(_props, cx) {
     this.startedAt = Date.now();
     this.handled = {};
+    // The branch is clickable only when Awsome Changes is there to switch it (§4.0 rule 1).
+    this.hasChanges = false;
+    if (!checking())
+      cx.spawn(async (cx) => {
+        this.hasChanges = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
+        cx.notify();
+      });
     // Before the first size report, the last one: the bar starts at the width it had, instead of
     // drawing every item and then shrinking. Only the very first run has none (all items, once).
     const last = Number(localStorage.getItem(LAST_WIDTH));
     this.width = last > 0 ? last : null;
+  }
+
+  // The branch as a button: a click asks Awsome Changes for its checkout picker (VS Code's status bar
+  // branch). Negative margins keep the text where the plain label sits.
+  branchChip(branch, t) {
+    return h_flex()
+      .id("statusline-branch")
+      .mx(-6)
+      .px(6)
+      .py(2)
+      .gap(6)
+      .items_center()
+      .rounded(5)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(`${branch}, Checkout branch…`)
+      .on_click(() => setShared(CHANGES_REQUESTS, { ...shared(CHANGES_REQUESTS), "awsome-statusline": { kind: "checkout", n: Date.now() } }))
+      .child(svg(ICON("branch")).size(13))
+      .child(branch);
   }
 
   // Runs first in render. A requester (awsome-menu) writes its own entry in REQUESTS; a new entry is
@@ -195,7 +223,7 @@ export default class AwsomeStatusline extends View {
               order: 20,
               icon: ICON("branch"),
               text: branch,
-              draw: () => iconLabel(ICON("branch"), branch, "full"),
+              draw: () => (this.hasChanges ? this.branchChip(branch, t) : iconLabel(ICON("branch"), branch, "full")),
             },
           ]
         : []),

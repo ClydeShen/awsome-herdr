@@ -105,6 +105,8 @@ class AwsomeChanges extends View {
       return;
     }
     this.mode = p.mode ?? "sidebar";
+    // Clicks and requests older than this copy are not acted on (§4.11 section 3).
+    this.startedAt = Date.now();
     this.diffSpace = p.space;
     this.source = p.source;
     this.settings = DEFAULT_SETTINGS;
@@ -286,6 +288,7 @@ class AwsomeChanges extends View {
   // Herdr's live data. It only compares and sets fields; any work it finds is queued with later().
   // Each queued kind has a flag, so two renders before it runs queue it once.
   follow(cx) {
+    this.followStatusBar(cx);
     const style = shared("awsome-changes.diff-layout");
     if (style && style !== this.diffLayout) {
       this.diffLayout = style;
