@@ -83,7 +83,6 @@ export const rowActionMethods = {
           entries,
           at: this.at,
           run: runEntry,
-          mono: codeFont(),
           // scripts/ui-open-check.py reads the size it was really laid out at (L7).
           onSize: (size) =>
             setShared("awsome-changes.rendered", {

@@ -146,13 +146,18 @@ export const tabBarMethods = {
   },
 
   dragPreview(t) {
-    const drag = this.tabDrag?.active ? this.tabDrag : this.actionDrag();
+    const own = this.tabDrag?.active ? this.tabDrag : null;
+    const drag = own ?? this.actionDrag();
     if (!drag?.active) return null;
+    // An action drag started in the ⋮ popup has no point here until the pointer enters the bar: its
+    // moves go to the popup's copy, and leaveMenu closes the popup. So no ghost is drawn before then.
+    const point = own ? own.point : this.actionPointOf(drag);
+    if (!point) return null;
     const width = Math.min(
       200,
       Math.max(90, String(drag.label).length * CHAR_WIDTH + (drag.icon ? 52 : 32)),
     );
-    const x = drag.point.x - (this.barBounds?.x ?? 0);
+    const x = point.x - (this.barBounds?.x ?? 0);
     // Offset the preview from the pointer so it cannot cover the drop hitbox.
     const left = x + width + 12 < (this.width ?? 1200) ? x + 12 : Math.max(0, x - width - 12);
     return h_flex()
@@ -284,7 +289,7 @@ export const tabBarMethods = {
       .flex_none()
       .on_mouse_move((event, cx) => {
         const drag = this.actionDrag();
-        if (!drag || contains(drag.target?.bounds, event.position ?? drag.point)) return;
+        if (!drag || contains(drag.target?.bounds, event.position ?? this.actionPointOf(drag) ?? drag.start)) return;
         this.moveActionDrag(event, cx, {
           kind: "toolbar",
           id: visible.at(-1)?.id ?? null,

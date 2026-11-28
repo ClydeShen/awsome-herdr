@@ -1051,7 +1051,7 @@ class FileTree extends View {
         if (next === null) return;
         this.at = next; cx.stop_propagation(); cx.notify();
       })
-      .child(menuView({ id: "ft-menu", entries, at: this.at, run, mono: codeFont() }));
+      .child(menuView({ id: "ft-menu", entries, at: this.at, run }));
   }
 
   // The confirmation for Move to Trash. Confirm hands the work back to the tree (handOff).

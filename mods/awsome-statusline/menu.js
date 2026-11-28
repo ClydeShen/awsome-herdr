@@ -17,12 +17,13 @@ import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { keyFor } from "./key-caption.js";
 
-// Spacing after shadcn/ui's ContextMenu (new-york-v4): content p-1, rounded-md, border,
-// shadow-md; item px-2 py-1.5 gap-2 rounded-sm, 16px muted icons; separator -mx-1 my-1.
-// Text stays at the app's 13px. `margin` leaves room for the shadow inside the popup.
-// Compact on a 4px scale like the sidebar: rows 28 (SidebarMenuButton sm), group titles 24 in the
-// SidebarGroupLabel style (11, medium, muted).
-export const MENU = { margin: 6, pad: 4, radius: 8, row: 28, title: 24, px: 8, gap: 8, itemRadius: 6, text: 13, icon: 16, keys: 11.5, sep: 9 };
+// Herdr's own menu (herdr-app defaults/mods/menu/main.js render): body p(5), text 12.8, rows
+// h(31) px(8) gap(9) rounded(7), 14px muted icons, keys text 11 dim, separators mx(7) my(4) h(1).
+// What Herdr's menu does not have comes from shadcn/ui's ContextMenu (new-york-v4): the box's
+// border, rounded-md (8) and shadow-md (Herdr draws a popup's frame itself; ours is frameless),
+// and group titles 24 high in the SidebarGroupLabel style (11, medium, muted). `margin` leaves
+// room for the shadow inside the popup. design/tokens.json "menu" holds the same values (C9).
+export const MENU = { margin: 6, pad: 5, radius: 8, row: 31, title: 24, px: 8, gap: 9, itemRadius: 7, text: 12.8, icon: 14, keys: 11, sep: 9, sepInset: 7 };
 
 // The popup's size for these entries, so openOverlay can size it exactly ({ frame: "none" }).
 export function menuHeight(entries) {
@@ -119,7 +120,7 @@ export function menuNav(state, entries, key, run, close) {
 
 // The popup body. `at` is the keyboard cursor (-1: none); `run(entry, cx)` is called on click.
 // Open it with openOverlay({ kind: "popup", frame: "none", width: menuWidth(e), height: menuHeight(e) }).
-export function menuView({ id, entries, at, run, mono, t: given, open = null, subAt = -1, onOpen, onDismiss, onSize }) {
+export function menuView({ id, entries, at, run, t: given, open = null, subAt = -1, onOpen, onDismiss, onSize }) {
   const t = given ?? theme();
   const dangerBg = alpha(t.blocked, darkTheme(t) ? 0.2 : 0.1);
   const box = (bid, list, cursor, inner) => div().id(bid).w(menuWidth(list)).h(menuHeight(list)).p(MENU.margin)
@@ -127,7 +128,7 @@ export function menuView({ id, entries, at, run, mono, t: given, open = null, su
     .child(v_flex().size_full().p(MENU.pad).rounded(MENU.radius).border_1().border_color(t.border).bg(t.popover).shadow_md()
       .text_color(t.foreground).text_size(MENU.text)
       .children(list.map((e, i) => {
-        if (e === "-") return div().flex_none().mx(-MENU.pad).my(4).h(1).bg(t.border);
+        if (e === "-") return div().flex_none().mx(MENU.sepInset).my(4).h(1).bg(t.border);
         if (e.title) return div().h(MENU.title).flex_none().flex().items_center().px(MENU.px).text_size(11).font_medium().text_color(t.muted).child(e.title);
         const hot = e.danger ? dangerBg : t.hover;
         const lit = (i === cursor && !e.disabled) || (inner && e.submenu && e.id === open);
@@ -143,7 +144,7 @@ export function menuView({ id, entries, at, run, mono, t: given, open = null, su
             : e.icon ? svg(e.icon).size(MENU.icon).flex_none().text_color(e.danger ? t.blocked : t.muted) : div().w(MENU.icon).flex_none())
           .child(div().flex_1().min_w(0).truncate().child(e.label))
           .when(Boolean(e.submenu), (el) => el.child(svg("mods/awsome-icons/ui/caret-right.svg").size(14).flex_none().text_color(t.muted)))
-          .when(Boolean(e.keys && !e.submenu), (el) => el.child(div().flex_none().ml(16).text_size(MENU.keys).font_family(mono ?? "JetBrains Mono").text_color(t.muted).child(e.keys)));
+          .when(Boolean(e.keys && !e.submenu), (el) => el.child(div().flex_none().ml(16).text_size(MENU.keys).text_color(t.dim).child(e.keys)));
       })));
   const k = open ? entries.findIndex((e) => e && e.id === open) : -1;
   const sub = k >= 0 ? entries[k].submenu : null;

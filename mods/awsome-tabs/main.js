@@ -58,6 +58,8 @@ class Tabs extends View {
   init(_props, cx) {
     this.settings = DEFAULT_SETTINGS;
     this.tabDrag = null;
+    this.actionPoint = null; // { token: the drag's pressedAt, point }: this copy's pointer in an action drag
+    this.actionSeen = 0; // last pointer move this copy handled during an active action drag
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.panels = {};
     try {
@@ -123,14 +125,14 @@ class Tabs extends View {
     const drag = shared(DRAG_KEY);
     if (!drag || this.dragWatch) return;
     this.dragWatch = true;
-    cx.timer.after(Math.max(0, DRAG_TIMEOUT_MS - (Date.now() - drag.at)), (cx) => this.checkDrag(cx));
+    cx.timer.after(Math.max(0, DRAG_TIMEOUT_MS - this.actionAge(drag)), (cx) => this.checkDrag(cx));
   }
 
   checkDrag(cx) {
     this.dragWatch = false;
     const drag = shared(DRAG_KEY);
     if (!drag) return;
-    if (Date.now() - drag.at <= DRAG_TIMEOUT_MS) {
+    if (this.actionAge(drag) <= DRAG_TIMEOUT_MS) {
       this.watchDrag(cx);
       return;
     }

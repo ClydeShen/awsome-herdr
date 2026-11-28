@@ -4,6 +4,7 @@
 import { spaces, run, shared, setShared, closeOverlay, props } from "herdr";
 import { duration } from "../settings.js";
 import { hideToolbarAction, tabMoveIndex } from "../actions/toolbar.js";
+import { sameTarget, dragAgeMs } from "./drag-rules.js";
 
 export const DRAG_KEY = "awsome-tabs.action-drag";
 export const DRAG_TIMEOUT_MS = 15000;
@@ -78,43 +79,59 @@ export const dragMethods = {
 
   // Toolbar and popup instances exchange drag state through shared storage;
   // tab drags remain local because they never cross between those views.
+  // The shared record holds only what another copy needs and what changes rarely. The pointer
+  // stays in each copy (this.actionPoint), so a move redraws this copy alone.
   actionDrag() {
     const drag = shared(DRAG_KEY);
-    return drag?.scope === this.toolbarScope() && Date.now() - drag.at < DRAG_TIMEOUT_MS
+    return drag?.scope === this.toolbarScope() && this.actionAge(drag) < DRAG_TIMEOUT_MS
       ? drag
       : null;
+  },
+
+  actionAge(drag) {
+    return dragAgeMs(drag.at, this.actionSeen, Date.now());
+  },
+
+  // The pointer as this copy last saw it for the drag `drag`; null if this copy has not seen it.
+  actionPointOf(drag) {
+    return this.actionPoint?.token === drag.pressedAt ? this.actionPoint.point : null;
   },
 
   beginActionDrag(entry, event, cx, fromMenu) {
     cx.stop_propagation();
     this.tabDrag = null;
     const point = event.position ?? { x: 0, y: 0 };
+    const pressedAt = Date.now();
+    this.actionPoint = { token: pressedAt, point };
+    this.actionSeen = pressedAt;
     setShared(DRAG_KEY, {
       scope: this.toolbarScope(),
       id: entry.id,
       label: entry.label ?? entry.id,
       icon: entry.icon,
       start: point,
-      point,
       active: false,
       fromMenu,
-      pressedAt: Date.now(),
-      at: Date.now(),
+      pressedAt,
+      at: pressedAt,
       target: null,
     });
   },
 
+  // Called on every pointer move over an action drag. Writes the shared record only when `active`
+  // or the target changes, and redraws only this copy.
   moveActionDrag(event, cx, target = undefined) {
     const drag = this.actionDrag();
     if (!drag) return;
-    const point = event.position ?? drag.point;
+    if (event.position) this.actionPoint = { token: drag.pressedAt, point: event.position };
+    const point = this.actionPointOf(drag) ?? drag.start;
     const active = drag.active || this.dragReady(drag, point);
-    const next = { ...drag, point, active, at: Date.now() };
-    if (target !== undefined) next.target = target;
-    if (active) {
-      setShared(DRAG_KEY, next);
-      cx.notify();
+    const next = target === undefined ? drag.target : target;
+    if (active) this.actionSeen = Date.now();
+    if (active !== drag.active || !sameTarget(next, drag.target)) {
+      setShared(DRAG_KEY, { ...drag, active, target: next, at: Date.now() });
     }
+    if (active) cx.notify();
   },
 
   hoverAction(entry, event, cx) {

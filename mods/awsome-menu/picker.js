@@ -13,7 +13,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { MENU } from "./menu.js";
 
-export const PICKER = { pad: 4, radius: 8, cell: 28, cellRadius: 6, cellGap: 0, columns: 7, swatch: 16, icon: 16, sep: 9, iconRows: 4, ring: 2, ringGap: 2 };
+export const PICKER = { pad: 5, radius: 8, cell: 31, cellRadius: 7, cellGap: 0, columns: 7, swatch: 14, icon: 14, sep: 9, iconRows: 4, ring: 2, ringGap: 2 };
 
 export const ICONS = ["folder-simple", "code", "terminal-window", "globe", "database", "hard-drives", "cloud",
   "rocket-launch", "flask", "bug", "book-open", "shield-check", "cpu", "robot",
@@ -71,7 +71,7 @@ export function pickerView({ id, hues, colors, icons, color, icon, at = -1, onPi
   const body = v_flex().p(PICKER.pad).rounded(PICKER.radius).border_1().border_color(t.border).bg(t.popover).shadow_md()
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation());
   rows.forEach((r, k) => {
-    if (colors && icons && k === 1) body.child(div().flex_none().mx(-PICKER.pad).my(4).h(1).bg(t.border));
+    if (colors && icons && k === 1) body.child(div().flex_none().mx(MENU.sepInset).my(4).h(1).bg(t.border));
     body.child(r);
   });
   const frame = pickerFrame({ colors, icons });

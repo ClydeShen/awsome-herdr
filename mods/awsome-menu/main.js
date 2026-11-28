@@ -360,7 +360,7 @@ export default class AwsomeMenu extends View {
         if (!menuNav(nav, entries, ev.key, (e) => go(e, cx), () => this.dismiss())) return;
         cx.stop_propagation(); cx.notify();
       })
-      .child(menuView({ id: NAME, entries, at: nav.at, run: go, mono: MONO, open: nav.open, subAt: nav.subAt,
+      .child(menuView({ id: NAME, entries, at: nav.at, run: go, open: nav.open, subAt: nav.subAt,
         onOpen: (id, cx) => { if (nav.open !== id) { nav.open = id; nav.subAt = -1; cx.notify(); } },
         onDismiss: () => this.dismiss(),
         onSize: (s) => reportRendered(this, { scope, width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }) }));
