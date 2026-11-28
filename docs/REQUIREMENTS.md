@@ -866,8 +866,8 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 - **来源**：Herdr 自带 `pane` mod（`~/.config/herdr-app/mods/pane/main.js`）：头部行高 30、左右 10、间距 8、字号 12；按钮是 14px 图标、`p(3)`、圆角 4，平时 `dim`，悬停变 `foreground` 加 `hover` 底；按钮**只在鼠标移到头部时显示**。外框取布局里 `main` 的 pane 外框：`background` 底、1px `border`、圆角 10、聚焦时 1px `accent` 边框（布局的 `focus` 对 mod 块不生效，改由 viewer 自己画，见 §4.4b）。
 - **头部**：文件图标、文件名（中等粗细）、文件夹（`dim`）；右边两组图标按钮，组间一条 1px × 12px 的 `border` 线（同文件树标题栏）。
   - **文件视图组**（只有 Markdown 文件，**始终显示**，是状态）：`eye` = `Rendered view`、`code` = `Source`，当前的用 `selected` 底。它是文件的显示方式，和预览列无关，所以与下一组分开；在普通 tab 里的 viewer 也是这一组。
-  - **预览列操作组**（只在预览列，**鼠标在头部时显示**）：`arrow-square-out` = `Open in tab`、`x` = `Close preview`；按钮间距 2。
-- 图标全部取 Awsome Icons 里的 Phosphor 图标（`eye`、`code`、`arrow-square-out`、`x`）。其他文字按钮（`Expand all`、`Open in`、`Keep tab`）不是预览列的操作，这次不动。
+  - **预览列操作组**（只在预览列，**鼠标在头部时显示**）：`tabs` = `Open in tab`、放大（§4.4b）、`x` = `Close preview`；按钮间距 2。
+- 图标全部取 Awsome Icons 里的 Phosphor 图标。文字按钮 `Expand all`、`Keep tab` 不是预览列的操作；打开到编辑器见 §4.4c。
 - 数值登记在 `design/tokens.json` 的 `paneHeader`。
 
 **往返**（登记在 `design/flows.json`）：预览位（去：单击 / Space；回：× / Esc / 再单击别的文件换内容）；独立 tab（去：双击 / Enter / `Open in tab`；回：关 tab）；单选 ⇄ 多选（去：Ctrl / Shift + 单击，或 Shift + ↑↓、Ctrl+Space；回：Esc、点空白、选择条 ×，或普通单击）。
@@ -904,6 +904,20 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 **ui-ux-pro-max 过的结果**：聚焦必须看得见（Focus States，High）→ 第 1 条；悬停才显示的按钮要有别的方式 → 放大没有键，按用户决定接受（快捷键不改），和 Herdr pane 头部的按钮一样只靠悬停；键盘不能困住（Keyboard Navigation）→ 第 2 条实测出去、第 3 条自动还原。同屏交叉：`main` 里 pane 头部也有放大和关闭，图标形状、意思都一样，不冲突。
 **不做**：分屏、拖动、换位置、重命名、`pane.resize`（Herdr 没有默认键，预览列用分隔线拖宽）；文件面板的聚焦边框（用户 2026-11-27：不要）。
 **验证清单**：`herdr-app check`；`ui-check.py`；截图量边框像素（平时 `border`、聚焦 `accent`，深浅两套）；请你试：点预览列和 `Alt+H/J/K/L` 进出时的蓝边、悬停头部的三个按钮、放大和自动还原。
+
+### 4.4c 打开到编辑器：移到文件名旁（2026-11-29，预览用户确认，已实现，交互待你试）
+
+**用户的意图**："关闭这个按钮应该始终放在最右上角右对齐的地方"。现在预览列头部的顺序是 `…放大、× 、Open in ▾`，关闭右边还有一个菜单。
+
+**来源**：Herdr 的 `pane` 头部（关闭在最右）；按钮外观沿用本头部的 `paneHeader` 令牌。
+
+- **按钮**：只有图标 `arrow-square-out`（"离开 Herdr，进系统里的应用"，和 `Open in default app` 同一个意思），14px、内距 3、圆角 4，平时 `dim`，悬停 `foreground` + `hover` 底，菜单打开时 `foreground` + `selected` 底。tooltip 和无障碍名称：`Open in editor`。
+- **位置**：文件名右边（有只读标记时在它右边），和左右间距沿用头部的 8；文件夹文字排在按钮后面。**始终显示**（和现在一样），不随悬停出现。
+- **菜单**：内容、宽度 200、方向键 / Enter / Esc 都不变；改为左边缘对齐按钮（`top_left`）。
+- **关闭**：预览列头部最右边永远是 `Close preview`（悬停时显示，和现在一样）。
+- **窄列**：按钮和右侧操作组不收缩；先收缩文件夹文字，再把文件名截成 `…`。关闭按钮在最小宽度 280 下也完整可见。
+- **没找到编辑器、远程机器上的文件**：不显示按钮（和现在一样）。
+- **独立 tab**（标题画在 pane 头部时）：浮在文件右上角的操作组位置和顺序不变，里面的 `Open in ▾` 换成同一个图标按钮，菜单仍右对齐。pane 头部归 `awsome-changes`，它的关闭按钮本来就在最右。
 
 ### 4.5 awsome-changes：VS Code 化 + commit message + discard ✅（设计已确认）
 
@@ -1481,7 +1495,7 @@ Comment: <body>
 - 只在 Herdr 明确报 `idle` 或 `done` 时直接发。`working`：能发，按钮变成 `Submit anyway` / `Send anyway`，旁边一行 `<name> is working. It arrives as its next message.`。`blocked`：不能发，`<name> is waiting for you.`。状态未知（`null`，比如停在它自己的启动对话框上）：不能发，`<name> is not ready.`。没有 agent：`No agent in this space`，不能发（不替用户启动 agent）。
 - 用 `hc send --json <终端> <文字>`；回 `started: true` 且 1.5 秒内进入 `working` 算送达；没进入就补一次 `hc keys <终端> enter`（实测：多按的回车对空输入无害）。送达后 toast `Sent 5 comments to Claude Code`（单条 `Sent a comment to Claude Code`），评论删掉；失败时错误留在原处（弹层的状态行，或评论框下面一行，`blocked` 色），评论保留。
 
-**4 diff 里的操作**（统一的 diff 视图和左右分栏都一样；分栏时左边是 `LEFT`、右边是 `RIGHT`）
+**4 diff 里的操作**（统一的 diff 视图和左右分栏都一样）。哪一边：统一视图里删掉的行是 `LEFT`，加上的行和上下文行是 `RIGHT`；左右分栏时两边都能评论，左半边是 `LEFT`、右半边是 `RIGHT`，`+` 出现在指针所在那一半的行号旁（外层 `on_mouse_down` 的 x 和分栏中线比较），上下文行两边都有、两边都能评论（GitHub 一样）。
 - **`+`**：指针在一行代码上时（`@@` 行、评论框行、评论块行除外），这一行最左边的槽里出现 `+`：16×16、圆角 4、`accent` 底、`plus` 图标 12、`accent_foreground`；tooltip `Comment on this line`。槽宽 20，始终留着（出现 `+` 时文字不移动）。行本身不加悬停底色（GitHub 也不加）。
 - **开始评论**：点 `+` 或点行号 = 这一行；按住 `+` 往上或往下拖 = 一段（拖动中这几行显示选中色），松开时打开评论框；评论框开着时 Shift+点另一行的行号 = 把范围扩到那一行。范围只在同一边（`LEFT` 或 `RIGHT`）里连续，跨到另一边的行时停在边界。被选的行用 `selection` 底（叠在增删色上仍看得出；GitHub 选行也用单独的高亮色）。
 - **评论框**（插在范围最后一行下面的一行，高度固定）：左边缩进到代码列（和代码第一个字对齐），右边 `12`，`py 8`，`gap 6`。
@@ -1573,6 +1587,8 @@ Comment: <body>
 | P6a | 预览变成编辑器：直接编辑、保存、冲突、外部改动、未保存提示和草稿、跳行、注释、移动和复制行、Markdown 默认源码（§4.8） | P2 | 中高（写用户的文件；行尾写错会让整个文件出现在 diff 里） |
 | ~~P6b~~ | ~~和 agent 打通~~：2026-11-29 用户决定不做（Herdr 的编辑器没有行号槽和行内插入的接口），review 只在 diff 里做（P5，§4.10） | — | — |
 | P6c | AI 改代码：让运行中的 agent 改选区，逐块审查它的改动 | P6a | 中高 |
+| P7 | 冲突解决（待规划，用户 2026-11-29 提出）：看得出正在 merge / rebase / cherry-pick，`Continue` / `Abort`；每个冲突块"采用当前 / 采用传入 / 两边都要"，整文件取一边；照 VS Code 的源代码管理和合并编辑器设计 | P5 | 高（改用户的文件和 Git 状态） |
+| P8 | 补齐 VS Code 源代码管理的 Git 操作（待规划，用户 2026-11-29 提出）：commit 按钮和 `…` 菜单对齐 VS Code（Commit / Commit Staged / Commit All / Amend / Undo Last Commit）；Pull、Push、Sync、Fetch；分支（新建、切换、改名、删除、merge、rebase）；Stash（存、取、应用、删除）；逐个规划 | P5 | 高 |
 
 ### 5.2 每个阶段怎么做
 
@@ -1712,6 +1728,8 @@ Comment: <body>
 - **§4.10（P5）** 规格 2026-11-29 按 GitHub 重写，预览未确认，四步都没做：① `review.js`（数据、格式、发送规则，纯函数 + 测试）；② diff 的 `+`、选行、评论框和评论块；③ Finish review 弹层和发送；④ Changes 文件行的评论数。发送规则还要真机确认：兜底回车在各 CLI 上都生效（Claude Code、Antigravity 已测，Codex 被启动对话框挡住没测成、oh-my-pi 没装；Cursor、Gemini、OpenCode、Copilot 未测）；`hc send` 走 `send_paste` 还是 `agent prompt` 的路径（有没有 300 ms 延迟），若没有可向 Herdr 提 issue；从 mod 发送时有没有 `<hc from>` 外层。
 - §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
 - `Show diff` 从未实现（§4.4 注明了归属）。
+- **冲突解决（P7，待规划）**：现在冲突只能看（`Conflicts` 分组、diff 的 Yours / Incoming、`Stage changes` 标为已解决）；没有"进行中的 merge / rebase"提示、`Continue` / `Abort`、按块采用一边。开工前先调研 VS Code（源代码管理的合并状态、行内 `Accept Current / Incoming / Both`、三方合并编辑器）和 Herdr 能做到的，写全规格。
+- **Git 操作对齐 VS Code（P8，待规划）**：现在只有暂存、提交、amend、discard；commit 按钮只有 Commit / Amend，和 VS Code 的按钮、`…` 菜单不一样；没有 Pull / Push / Sync / Fetch、分支、merge、rebase、stash、撤销上一次提交。逐个规划，每个先写边界和规格。
 - §4.3a 标着 ✅，但设置项只做了 `row.statusLetter` 和 `row.column`（`time` / `size`）：`row.column` 的 `none`、`row.detail`、`row.lineDelta`、`row.recentMinutes`、`row.detailMinWidth` 代码里没有。
 - 还没拆的大文件：`awsome-changes` 的 `views/ui.js`（734 行）；以后改到它时顺手按职责拆。`awsome-changes` 的 `views/ui.js` 里没用的导出（`BranchLine`、`GroupHeader`、`HeaderTab`、`IconButton`、`MenuDivider`、`MenuLabel`、`PanelHeader`、`Row`）删掉。
 - `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）；颜色明暗改读 `settings().dark`；`sidebar.js` 里 `cutOff()` 的窗口像素和设计像素要除以 `settings().zoom`；`awsome-changes.rendered` 这类给 `ui-open-check` 用的探针每次尺寸变化都写共享状态，改成先比较再写。
