@@ -1,6 +1,7 @@
 // The mod's Git state: following the repository, changing the index, history,
 // commit and amend. The reads themselves are in git-reads.js.
-import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, window } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking } from "herdr";
+import { batchMatters } from "./watch-filter.js";
 import { readStatus, readFileStatus, readBranchAndRepo, readCommitted, readRemoteHead, readBehind, readLog, readCommitFiles } from "./reads.js";
 import { layoutLanes } from "./model.js";
 
@@ -201,17 +202,16 @@ export const gitMethods = {
     const state = { root, request: watchFolder(root) };
     this.watchState = state;
     this.watched = root;
-    cx.spawn(async (cx) => {
+    cx.spawn(async () => {
       try {
         while (this.watchState === state) {
-          await state.request;
-          if (this.watchState !== state) return;
-          // While the window is not active nothing is read (as Herdr's own Changes does): the change is
-          // remembered and read once when it is active again (main.js pollIfDue).
-          if (window()?.active === false) this.changedAway = true;
-          else this.refresh(cx);
+          const paths = await state.request;
           if (this.watchState !== state) return;
           state.request = watchFolder(root);
+          // A change is only marked: the poll's tick reads once for a whole burst, and not while
+          // the window is inactive (as Herdr's own Changes does; main.js pollIfDue).
+          const git = (args) => exec("git", args, { cwd: root });
+          if (await batchMatters(git, paths, root)) this.changed = true;
         }
       } catch {
         if (this.watchState === state) this.stopWatching();

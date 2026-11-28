@@ -1,11 +1,9 @@
 // Discard (docs/REQUIREMENTS.md §4.5, §4.5b B2): files in Unstaged go back to how the index has
-// them; new (untracked) files go to the system's Recycle Bin / Trash. Before anything changes, a
-// snapshot of every tracked change is kept under a hidden ref, so a mistake can be undone with
-// Git (`git stash apply <ref>`), without crowding the stash list.
+// them; new (untracked) files go to the system's Recycle Bin / Trash. A snapshot is kept first
+// (snapshots.js).
 import { exec, window } from "herdr";
 import { trashPlan } from "../trash.js";
-
-const SNAPSHOTS = "refs/awsome-changes/discard";
+import { keepSnapshot } from "./snapshots.js";
 
 // The same plan awsome-filetree uses (trash.js), returned as [command, args].
 export function trashCommand(platform, path) {
@@ -55,12 +53,7 @@ export const discardMethods = {
     // A remote machine's system isn't known here; gio is the common one there.
     const platform = on ? "linux" : window()?.platform;
     const git = (args) => exec("git", args, { cwd: root, on });
-    if (restore.length && this.settings.discard?.snapshot !== false) {
-      const snap = await git(["stash", "create", "awsome-changes discard"]);
-      const hash = snap.stdout.trim();
-      if (snap.code !== 0) throw Error((snap.stderr || "Could not keep a snapshot").trim());
-      if (hash) await git(["update-ref", `${SNAPSHOTS}/${Date.now()}`, hash]);
-    }
+    if (restore.length && this.settings.discard?.snapshot !== false) await keepSnapshot(git);
     for (let i = 0; i < restore.length; i += 200) {
       const result = await git(["--literal-pathspecs", "restore", "--worktree", "--", ...restore.slice(i, i + 200)]);
       if (result.code !== 0) throw Error((result.stderr || result.stdout).trim());

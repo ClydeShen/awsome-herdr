@@ -29,7 +29,7 @@ const STATUS_POLL_MS = 10000;
 // Preferences a person may change in the installed mod.json under `settings`.
 const DEFAULT_SETTINGS = {
   refresh: { status: "10s" },
-  limits: { files: 1000, diff_lines: 1500, line_length: 4000, commits_per_page: 50 },
+  limits: { files: 200, diff_lines: 1500, line_length: 4000, commits_per_page: 50 },
   default: { view: "tree", diff: "inline", history: "list" },
   panel: { toggle: false },
   confirm: { discard: true },
@@ -241,8 +241,8 @@ class AwsomeChanges extends View {
     this.windowActive = active;
     if (!active) return;
     const now = Date.now();
-    if (!refocused && !this.changedAway && now < this.pollAt) return;
-    this.changedAway = false;
+    if (!refocused && !this.changed && now < this.pollAt) return;
+    this.changed = false;
     this.pollAt = now + this.pollEvery;
     this.refresh(cx);
   }

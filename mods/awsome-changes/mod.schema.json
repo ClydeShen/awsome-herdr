@@ -78,7 +78,7 @@
               "type": "integer",
               "minimum": 1,
               "x-step": 100,
-              "default": 1000
+              "default": 200
             },
             "diff_lines": {
               "title": "Max diff lines",

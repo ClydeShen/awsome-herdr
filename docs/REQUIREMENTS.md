@@ -919,7 +919,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
   - 借鉴 `git-grapher` 的 `generate.js`（只借思路）：`exec` 没有标准输入，所以 diff 拼进提示词；长 diff 后台运行再轮询。**Windows**：上游用 `sh -lic` 找命令，要按平台分支（Windows 用 `where`）。
   - 设置项：agent、命令、instruction（文本或路径）、截断字节数、超时。
 - **Discard 按状态**：
-  - Modified / Deleted / Renamed → 从 HEAD 还原（`git restore`），确认后执行；**执行前自动留一个 git 快照**（`git stash create`，存成隐藏引用，不污染 stash 列表），出错能找回。设置项 `discard.snapshot`（默认开）。
+  - Modified / Deleted / Renamed → 从 HEAD 还原（`git restore`），确认后执行；**执行前自动留一个 git 快照**（`git stash create`，存成隐藏引用，不污染 stash 列表），出错能找回；只留最近 20 个，更早的自动删掉。设置项 `discard.snapshot`（默认开）。
   - New（未跟踪）→ 移到系统回收站。
   - `Staged changes` 组里的文件**没有 Discard**（先 Unstage）。
   - Conflict → 变灰，tooltip `Resolve the conflict first`。
@@ -1727,10 +1727,11 @@ Comment: <body>
 - §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
 - `Show diff` 从未实现（§4.4 注明了归属）。
 - 还没拆的大文件：`awsome-filetree` 的 `main.js`（1192 行）、`awsome-changes` 的 `views/ui.js`（734 行）；以后改到它们时顺手按职责拆。`awsome-changes` 的 `views/ui.js` 里没用的导出（`BranchLine`、`GroupHeader`、`HeaderTab`、`IconButton`、`MenuDivider`、`MenuLabel`、`PanelHeader`、`Row`）删掉。
-- `awsome-changes`：`limits.files` 的代码默认值、`mod.schema.json`、`mod.json`（200）三处对齐成一个；`discard` 留下的 `refs/awsome-changes/discard/*` 快照从不清理，加上限或清理；watch 事件对 `.git/` 和被忽略的目录也触发完整刷新，要过滤并合并突发事件；每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）；颜色明暗改读 `settings().dark`；`sidebar.js` 里 `cutOff()` 的窗口像素和设计像素要除以 `settings().zoom`；`awsome-changes.rendered` 这类给 `ui-open-check` 用的探针每次尺寸变化都写共享状态，改成先比较再写。
-- `awsome-statusline`：布局里的图标仍从 `mods/workspace-chrome/` 读（官方 mod，不在时失效），拷进本 mod；第一帧尺寸未知时画出全部项再收缩（`avail = Infinity`），改用上次宽度或缩放 1 的估算；agent 项的图标宽度与 6 px 圆点不符；三个 mod 各有一份 `keyFor` / `keyCaps`，合并成一份。
-- `awsome-icons`：消费者（changes、filetree、viewer）各自对同一个文件夹跑一个监视循环，量过再决定是否合并；`init` 在 `herdr-app check` 时启动加载，补 `checking()`。
-- `awsome-viewer`：`mod-icons`、`pane-heads` 未加前缀的键（见上）；`close` 里不要 await 文件写和起进程；确认后再核对"viewer 写 `awsome-changes.selection` / `diff-tabs`"是否已改为请求。
+- `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）；颜色明暗改读 `settings().dark`；`sidebar.js` 里 `cutOff()` 的窗口像素和设计像素要除以 `settings().zoom`；`awsome-changes.rendered` 这类给 `ui-open-check` 用的探针每次尺寸变化都写共享状态，改成先比较再写。
+- `awsome-statusline`：agent 项的图标宽度与 6 px 圆点不符；三个 mod 各有一份 `keyFor` / `keyCaps`，合并成一份。
+- `awsome-icons`：消费者（changes、filetree、viewer）各自对同一个文件夹跑一个监视循环，量过再决定是否合并。
+- `awsome-filetree`：`herdr-app check` 报 "a reload stranded script tasks that will never settle"（拆 `main.js` 前就有）。
+- `awsome-viewer`：`mod-icons`、`pane-heads` 未加前缀的键（见上）；确认后再核对"viewer 写 `awsome-changes.selection` / `diff-tabs`"是否已改为请求。
 
 ### 11.3 等用户试的
 
