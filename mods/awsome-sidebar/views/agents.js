@@ -17,6 +17,7 @@ import {
   window,
   layout,
   checking,
+  openOverlay,
 } from "herdr";
 import { findNode } from "./find-node.js";
 import { later } from "./later.js";
@@ -367,6 +368,10 @@ export class Agents {
           ? run("pane.focus", { terminal: k.address })
           : this.peek(k.address),
       )
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        this.agentMenu(k.address);
+      })
       .children(Array.from({ length: depth }, (_, d) => div().absolute().left(8 + d * 12 + 4).top(0).bottom(0).w(1).bg(t.border)))
       .child(this.statusDot(t, st))
       .child(
@@ -598,6 +603,10 @@ export class Agents {
       .gap(4)
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("pane.focus", { pane: a.pane }))
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        this.agentMenu(a.address);
+      })
       .child(
         div()
           .flex_1()
@@ -641,6 +650,10 @@ export class Agents {
         cx.notify();
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        this.agentMenu(a.address);
+      })
       .child(this.statusDot(t, a.status))
       .when(Boolean(pic), (el) => el.child(this.agentIcon(a, pic, subs)))
       .child(this.agentName(a, view, t))
@@ -775,6 +788,13 @@ export class Agents {
       })
       .child(Icon(`chevron-${open ? "down" : "right"}`, 11))
       .when(!open, (el) => el.child(String(subs.length)));
+  }
+
+  // The agent's menu, shared with awsome-menu (docs/REQUIREMENTS.md §4.2.7). Right-click selects and
+  // focuses nothing: the menu's own Focus does that.
+  agentMenu(terminal) {
+    const size = (shared("awsome-menu.size") ?? {}).agent ?? { width: 260, height: 300 };
+    openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", ...size, props: { scope: "agent", terminal } });
   }
 
   pinButton(a, t) {

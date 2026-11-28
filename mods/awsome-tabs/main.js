@@ -9,7 +9,7 @@
 //   actions/names.js       tabs named after what runs in them
 // actions/ holds the logic with no drawing, views/ui.js the shared look.
 import { View } from "gpui-kit";
-import { shared, setShared, nextCommand, props, notify, openOverlay, spaces, checking } from "herdr";
+import { shared, setShared, nextCommand, props, notify, openOverlay, spaces, agents, checking } from "herdr";
 import { loadSettings } from "./settings.js";
 import { buttons, execute } from "./actions/engine.js";
 import { panelMemoryMethods } from "./views/panel-memory.js";
@@ -154,7 +154,7 @@ class Tabs extends View {
       // "grouplooks" is the Appearance picker of the first group; "group" is that group's menu.
       const group = (shared("awsome-sidebar.groups")?.list ?? [])[0]?.id;
       const scope = named === "grouplooks" ? "looks" : named;
-      return openOverlay({ mod: "awsome-menu", kind: scope === "close" ? "dialog" : "popup", frame: "none", width: 600, height: 700, props: { scope, space: shown?.id, spaces: ids, group, groups: named === "grouplooks" && group ? [group] : undefined } });
+      return openOverlay({ mod: "awsome-menu", kind: scope === "close" ? "dialog" : "popup", frame: "none", width: 600, height: 700, props: { scope, space: shown?.id, spaces: ids, group, groups: named === "grouplooks" && group ? [group] : undefined, terminal: scope === "agent" ? agents()[0]?.address : undefined } });
     }
     if (command === "space-menu") {
       const size = (shared("awsome-menu.size") ?? {}).space ?? { width: 300, height: 620 };

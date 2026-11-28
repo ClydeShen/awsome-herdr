@@ -5,17 +5,20 @@
 //   props { scope: "spaces", spaces }  several selected spaces: Appearance, Group, Copy path, Close
 //   props { scope: "group", group }    a group's header: Rename, Appearance, Collapse, Ungroup
 //   props { scope: "statusline", item, title, choices }   a status-bar item's choices (awsome-statusline)
+//   props { scope: "agent", terminal }   a running agent's menu, right-click in awsome-sidebar (§4.2.7)
 // and what their items open (not menus, so Esc or a click outside is the way back):
 //   props { scope: "looks", spaces | groups }   the Appearance picker (picker.js)
 //   props { scope: "close", spaces }   the confirmation for closing several spaces (confirm.js)
+//   props { scope: "killagent", terminal }   the confirmation for closing a working agent (confirm.js)
 // Opened by awsome-sidebar and awsome-tabs as a frameless popup; the last size it measured is
 // kept in shared("awsome-menu.size") so the next popup opens at the right size.
 
 import { View, div } from "gpui-kit";
-import { spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, exec, notify, shared, setShared, checking } from "herdr";
+import { spaces, panes, agents, terminals, knownAgents, run, openOverlay, closeOverlay, props, window, exec, notify, shared, setShared, checking } from "herdr";
 import { menuView, menuFrame, menuNav, keyFor, tidy } from "./menu.js";
 import { pickerView, pickerFrame, pickerCells, pickerNav } from "./picker.js";
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "./confirm.js";
+import { agentItems } from "./agent-entries.js";
 import { loadSettings } from "./settings.js";
 
 const NAME = "awsome-menu";
@@ -25,7 +28,7 @@ const MONO = "JetBrains Mono";
 const BACKSLASH = String.fromCharCode(92);
 const DEFAULT_SETTINGS = { terminals: { hide: [], extra: [] } };
 // The scopes that are menus; the others are what a menu item opens (scripts/ui-check.py C10).
-const MENUS = ["space", "plus", "spaces", "group", "statusline"];
+const MENUS = ["space", "plus", "spaces", "group", "statusline", "agent"];
 // A space's look (color and icon), kept by folder and machine so it outlives the space
 // (awsome-sidebar draws it). The colors are the names Herdr's space.colors uses.
 const LOOKS = "awsome-sidebar.looks";
@@ -119,6 +122,32 @@ async function discoverTerminals(on, cwd) {
   return out;
 }
 
+// One agent as the agent menu needs it, from one read of agents(), terminals() and panes(). A
+// sub-agent without a pane is in terminals() only. Null when no such agent is running.
+function readAgent(address) {
+  const agent = agents().find((a) => a.address === address) ?? null;
+  const terms = terminals();
+  const term = terms.find((t) => t.address === address) ?? null;
+  if (!agent && !term) return null;
+  const all = panes();
+  const parent = term?.parent || null;
+  const pane = agent?.pane || all.find((p) => p.terminal === address)?.pane || null;
+  return {
+    name: agent?.title || term?.name || agent?.program?.name || address,
+    status: agent?.status ?? term?.status ?? null,
+    facts: {
+      pane,
+      parent,
+      parentName: terms.find((t) => t.address === parent)?.name || parent || "",
+      pinned: agent ? agent.pinned : Boolean(term?.labels?.["herdr.pinned"]),
+      cwd: all.find((p) => p.pane === pane)?.cwd ?? null,
+    },
+  };
+}
+
+// The confirmation for closing a working or blocked agent: what closing does to it.
+const killText = (status) => ({ names: [], note: status === "blocked" ? "It needs you. Closing stops it." : "It is working. Closing stops it." });
+
 export default class AwsomeMenu extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
@@ -138,8 +167,9 @@ export default class AwsomeMenu extends View {
     this.agents = entry?.agents ?? null;
     this.git = repos.has(repoKey) ? true : null;
     this.settings = DEFAULT_SETTINGS;
-    // herdr-app check runs init too: start no discovery while checking.
-    if (checking()) return;
+    // herdr-app check runs init too: start no discovery while checking. The agent menu reads what it
+    // needs when it renders, so it starts none either.
+    if (checking() || this.scope() === "agent") return;
     cx.spawn(async (cx) => {
       try { this.settings = (await loadSettings(NAME, DEFAULT_SETTINGS)).settings; } catch {}
       cx.notify();
@@ -176,7 +206,7 @@ export default class AwsomeMenu extends View {
   // Closes the popup. (Not close(): that name is Herdr's cleanup hook.)
   dismiss() { closeOverlay(props().overlay); }
 
-  scope() { const s = props()?.scope; return [...MENUS, "looks", "close"].includes(s) ? s : "plus"; }
+  scope() { const s = props()?.scope; return [...MENUS, "looks", "close", "killagent"].includes(s) ? s : "plus"; }
 
   // The spaces a "spaces", "looks" or "close" popup is about, in Herdr's order.
   chosen() {
@@ -271,6 +301,34 @@ export default class AwsomeMenu extends View {
     return { names: list.map((s) => s.name), note: busy ? `${busy} ${busy === 1 ? "agent is" : "agents are"} still working.` : null };
   }
 
+  // A running agent's menu (§4.2.7): the items come from agent-entries.js, the facts from one read.
+  agentEntries() {
+    const terminal = props()?.terminal;
+    const r = readAgent(terminal);
+    if (!r) return [];
+    const mac = window()?.platform === "macos";
+    return agentItems({ ...r.facts, status: r.status }).map((e) => {
+      if (e === "-") return e;
+      const keys = e.act === "rename" ? keyFor("pane.rename", mac) : null;
+      return { ...e, icon: e.icon && (e.icon.includes("/") ? e.icon : UI(e.icon)), keys, run: (cx) => this.agentAct(e, terminal, r, cx) };
+    });
+  }
+
+  // What an agent menu item does. Close asks first when the agent is working or blocked.
+  agentAct(e, terminal, r, cx) {
+    const { pane, pinned, cwd } = r.facts;
+    if (e.act === "focus") run("agent.focus", { terminal });
+    else if (e.act === "keep") run("terminal.keep", { terminal, place: "tab" });
+    else if (e.act === "rename") run("pane.rename", { pane });
+    else if (e.act === "pin") run("terminal.pin", { terminal, pinned: !pinned });
+    else if (e.act === "park") run("terminal.park", { terminal });
+    else if (e.act === "copy") { cx.write_to_clipboard(cwd); notify({ title: "Copied", body: cwd, level: "info", timeout: 2000 }); }
+    else if (e.act === "close") {
+      if (e.ask) openOverlay({ mod: NAME, kind: "dialog", frame: "none", width: CONFIRM.width, height: confirmHeight(killText(r.status)), props: { scope: "killagent", terminal } });
+      else run("terminal.kill", { terminal });
+    }
+  }
+
   // A status-bar item's choices (awsome-statusline opens this). A choice's check mark says what is
   // on now; picking one writes it back to the bar's click.
   statusEntries() {
@@ -340,8 +398,9 @@ export default class AwsomeMenu extends View {
     const scope = this.scope();
     if (scope === "looks") return this.renderLooks();
     if (scope === "close") return this.renderClose();
+    if (scope === "killagent") return this.renderKillAgent();
     const entries = scope === "spaces" ? this.manyEntries() : scope === "group" ? this.groupEntries()
-      : scope === "statusline" ? this.statusEntries() : this.entries();
+      : scope === "statusline" ? this.statusEntries() : scope === "agent" ? this.agentEntries() : this.entries();
     const size = menuFrame(entries);
     const known = shared(`${NAME}.size`) ?? {};
     // The write waits until this render is over, so it does not set off another render.
@@ -395,6 +454,20 @@ Object.assign(AwsomeMenu.prototype, {
       .on_size_change((s) => reportRendered(this, { scope: "close", width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }))
       .on_key_down((ev, cx) => { if (confirmKey(ev.key, yes, () => this.dismiss())) cx.stop_propagation(); })
       .child(confirmView({ id: `${NAME}-close`, title: `Close ${list.length} spaces?`, ...text, action: "Close spaces", danger: true,
+        onConfirm: yes, onCancel: () => this.dismiss(), mono: MONO }));
+  },
+
+  // The confirmation for closing a working or blocked agent (§4.2.7). Enter closes it, Esc keeps it.
+  renderKillAgent() {
+    const terminal = props()?.terminal;
+    const r = readAgent(terminal);
+    const text = killText(r?.status);
+    const size = { width: CONFIRM.width, height: confirmHeight(text) };
+    const yes = () => { this.dismiss(); run("terminal.kill", { terminal }); };
+    return div().w(size.width).h(size.height).track_focus(this.handle)
+      .on_size_change((s) => reportRendered(this, { scope: "killagent", width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }))
+      .on_key_down((ev, cx) => { if (confirmKey(ev.key, yes, () => this.dismiss())) cx.stop_propagation(); })
+      .child(confirmView({ id: `${NAME}-killagent`, title: `Close ${r?.name ?? "agent"}?`, ...text, action: "Close agent", danger: true,
         onConfirm: yes, onCancel: () => this.dismiss(), mono: MONO }));
   },
 });
