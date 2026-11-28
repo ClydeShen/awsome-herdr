@@ -202,6 +202,7 @@ export const commitGenerateMethods = {
     });
     this.instrFile = InputState.new({ placeholder: "No file", value: files[0] ?? "" });
     this.instrAgent = this.settings.commit?.agent ?? "auto";
+    this.instrCommand = InputState.new({ placeholder: "e.g. my-agent --print", value: this.settings.commit?.command ?? "" });
     this.instrMore = Math.max(0, files.length - 1);
     this.instrOpen = true;
     cx.spawn(async (cx) => {
@@ -224,6 +225,7 @@ export const commitGenerateMethods = {
           ["commit.instructionText", this.instrText.value().trim(), ""],
           ["commit.instructionFiles", files, []],
           ["commit.agent", this.instrAgent, "auto"],
+          ["commit.command", this.instrCommand.value().trim(), ""],
         ]),
       cx,
     );
@@ -357,6 +359,25 @@ export const commitGenerateMethods = {
                 ),
               ),
           ),
+      )
+      // A custom command line: the prompt and diff are added as its last argument (section 7).
+      .when(this.instrAgent === "custom", (el) =>
+        el.child(
+          v_flex()
+            .gap(4)
+            .child(label("Custom command"))
+            .child(
+              Input.new(this.instrCommand)
+                .h(30)
+                .px(10)
+                .rounded(8)
+                .border_1()
+                .border_color(t.border)
+                .font_family(codeFont())
+                .text_size(12)
+                .text_color(t.foreground),
+            ),
+        ),
       )
       .when(this.instrMore > 0, (el) => el.child(div().text_size(11.5).text_color(t.muted).child(`+${this.instrMore} more in settings`)))
       .child(div().text_size(11.5).text_color(t.muted).whitespace_normal().child("Both are used, the file first."))

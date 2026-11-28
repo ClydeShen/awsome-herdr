@@ -1649,7 +1649,7 @@ Comment: <body>
   - 标题 `Commit instruction`（13 semibold）+ 右上角 ×。
   - `Instruction text`：多行输入框（提交框的样子，高 64），占位 `e.g. Conventional Commits, imperative mood, under 72 characters`。
   - `Instruction file`：单行输入框（等宽 12）+ 右边文字按钮 `Browse…`（`pickFiles()`，只在本机可用；选到仓库里的文件时存成相对路径）。
-  - `Agent`：下拉（awsome-menu 菜单）：`Auto (Claude Code)`、对照表里装了的每一个、`Custom command…`。
+  - `Agent`：下拉（awsome-menu 菜单）：`Auto (Claude Code)`、对照表里装了的每一个、`Custom command…`。选 `Custom command…` 时下面多一个单行输入框 `Custom command`（等宽 12，占位 `e.g. my-agent --print`），提示词和 diff 作为它的最后一个参数；awsome-config 里的 `Agent` 下拉列出对照表的全部（schema 是固定的，装没装看不出来），选了没装的会在生成时退回文件名并写明原因。
   - 一行说明（11.5、`muted`）：`Both are used, the file first.`（"只在点生成时发送"写在 README，弹层里不重复）
   - 底部：左边链接样式的 `Open settings`（打开 awsome-config 的 Changes 页），右边主按钮 `Done`。
   - 点 `Done` 时把改过的值写回 awsome-changes 自己的 `mod.json`（边界一段的写法）；弹层只是快捷入口；多个说明文件在 awsome-config 里编辑。弹层编辑那段文字和第一个文件；文件不止一个时多一行 `+2 more in settings`。
