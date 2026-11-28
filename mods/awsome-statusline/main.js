@@ -2,15 +2,22 @@
 // items (machine, branch, agent count, command hint) and the items other mods register in
 // shared("awsome-statusline.items") as { "<mod>": [ item ] }. A click on an item is written to
 // shared("awsome-statusline.click") for its owner; an item with choices opens awsome-menu's
-// statusline scope instead, and the chosen row is written there.
+// statusline scope instead, and the chosen row is written there. Right-click anywhere on the bar
+// opens the same menu, titled "Status bar", with every item on the bar as a choice: a check on
+// the shown ones, and picking one toggles it. The hidden keys live in shared("awsome-statusline.hidden")
+// (visibility.js); only this mod writes that key. docs/REQUIREMENTS.md §4.9.
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, agents, theme, run, window, keys, shared, setShared, openOverlay, settings } from "herdr";
 import { menuFrame } from "./menu.js";
+import { hiddenOf, toggleHidden, visibilityChoices } from "./visibility.js";
 
 const ITEMS = "awsome-statusline.items";
 const CLICK = "awsome-statusline.click";
+const HIDDEN = "awsome-statusline.hidden";
+// The reserved item key of the status bar's own menu; its requests toggle HIDDEN, not CLICK.
+const SHOW_ITEM = "awsome-statusline.show";
 // awsome-menu's status choices come here as requests (docs/REQUIREMENTS.md §4.0); see follow().
 const REQUESTS = "awsome-statusline.requests";
 const REQUEST_GRACE_MS = 5000;
@@ -80,10 +87,14 @@ function click(c) {
     setShared(CLICK, { item: c.key, at: Date.now() });
     return;
   }
-  const title = c.tip ?? c.text ?? "";
-  const entries = [{ title }, ...c.choices.map((ch) => (ch === "-" ? "-" : { id: ch.id, label: ch.label }))];
+  openChoices(c.key, c.tip ?? c.text ?? "", c.choices);
+}
+
+// awsome-menu's statusline scope, beside the pointer; the chosen row comes back as a request.
+function openChoices(item, title, choices) {
+  const entries = [{ title }, ...choices.map((ch) => (ch === "-" ? "-" : { id: ch.id, label: ch.label }))];
   openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", at: "pointer", ...menuFrame(entries),
-    props: { scope: "statusline", item: c.key, title, choices: c.choices } });
+    props: { scope: "statusline", item, title, choices } });
 }
 
 export default class AwsomeStatusline extends View {
@@ -105,7 +116,12 @@ export default class AwsomeStatusline extends View {
     if (!fresh.length) return;
     cx.spawn(async (cx) => {
       await null;
-      for (const r of fresh) setShared(CLICK, { item: r.item, choice: r.choice, at: Date.now() });
+      let hidden = null;
+      for (const r of fresh) {
+        if (r.item !== SHOW_ITEM) { setShared(CLICK, { item: r.item, choice: r.choice, at: Date.now() }); continue; }
+        hidden = toggleHidden(hidden ?? hiddenOf(shared(HIDDEN)), r.choice);
+      }
+      if (hidden) setShared(HIDDEN, hidden);
     });
   }
 
@@ -133,27 +149,34 @@ export default class AwsomeStatusline extends View {
     const hint = this.hint(t);
 
     const natives = [
-      { key: "machine", native: true, order: 10, icon: ICON(machine ? "server" : "monitor"), text: machine ?? "This computer",
+      { key: "machine", name: "Machine", native: true, order: 10, icon: ICON(machine ? "server" : "monitor"), text: machine ?? "This computer",
         draw: (mode) => iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode) },
-      ...(branch ? [{ key: "branch", native: true, order: 20, icon: ICON("branch"), text: branch,
+      ...(branch ? [{ key: "branch", name: "Branch", native: true, order: 20, icon: ICON("branch"), text: branch,
         draw: () => iconLabel(ICON("branch"), branch, "full") }] : []),
-      { key: "agents", native: true, order: 100, dot: true, text: needs ? `${count} ${needText}` : count,
+      { key: "agents", name: "Agents", native: true, order: 100, dot: true, text: needs ? `${count} ${needText}` : count,
         draw: () => h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(count)
           .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child(needText))) },
     ];
-    const palette = { key: "palette", native: true, text: hint,
+    const palette = { key: "palette", name: "Command hint", native: true, text: hint,
       draw: () => div().id("palette").text_color(t.dim).on_click(() => run("app.palette")).child(hint) };
 
     const map = shared(ITEMS) ?? {};
     const chips = Object.entries(map).flatMap(([mod, items]) => (Array.isArray(items) ? items : []).map((it) => ({
-      ...it, key: `${mod}.${it.id}`, keep: it.keep ?? 50, native: false, draw: (mode) => chip({ ...it, key: `${mod}.${it.id}` }, mode, t, click),
+      ...it, key: `${mod}.${it.id}`, name: it.name ?? it.id, keep: it.keep ?? 50, native: false, draw: (mode) => chip({ ...it, key: `${mod}.${it.id}` }, mode, t, click),
     })));
     const byOrder = (a, b) => a.order - b.order;
     const left = [...natives, ...chips.filter((c) => c.side !== "right")].sort(byOrder);
     const right = [...chips.filter((c) => c.side === "right").sort(byOrder), palette];
 
+    // Every item on the bar, hidden or not, in bar order: the menu lists all of them.
+    const everything = [...left, ...right];
+    const hidden = hiddenOf(shared(HIDDEN));
+    const showMenu = () => openChoices(SHOW_ITEM, "Status bar", visibilityChoices(everything, hidden));
+    const shownLeft = left.filter((e) => !hidden.includes(e.key));
+    const shownRight = right.filter((e) => !hidden.includes(e.key));
+
     const avail = this.width == null ? Infinity : this.width - BAR_PAD * 2;
-    const modeOf = shrink(left, right, avail);
+    const modeOf = shrink(shownLeft, shownRight, avail);
     const shown = (list) => list.filter((e) => modeOf(e) !== "hidden");
     const row = (list) => shown(list).map((e, i, a) => {
       const el = e.draw(modeOf(e));
@@ -161,13 +184,14 @@ export default class AwsomeStatusline extends View {
     });
 
     return h_flex().size_full().px(BAR_PAD).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8).text_color(t.muted)
+      .on_mouse_down("right", () => showMenu())
       .on_size_change((s, cx) => {
         // on_size_change reports window px (AGENTS.md "Event positions and on_size_change sizes are window px"); this.width is kept in design px.
         const width = s.width / (settings().zoom || 1);
         if (width !== this.width) { this.width = width; cx.notify(); }
       })
-      .child(h_flex().items_center().children(row(left)))
+      .child(h_flex().items_center().children(row(shownLeft)))
       .child(div().flex_1())
-      .child(h_flex().items_center().children(row(right)));
+      .child(h_flex().items_center().children(row(shownRight)));
   }
 }

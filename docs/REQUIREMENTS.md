@@ -1397,7 +1397,11 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 **去 / 回**（登记进 `design/flows.json`）：状态项的菜单（去：点那一项；回：Esc、点别处，和所有菜单一样）；光标项打开操作条（回：Esc、×）。
 
 **要先验证的**（各做一个小测试）：1. 状态栏的 mod 能不能读到别的 mod 刚写的共享状态并马上重画（`workspace-status` 读 `spaces()`、`agents()` 是 Herdr 的，没用过 `shared`）；2. 向上弹出的菜单贴着被点的项（`at: "pointer"` 在底栏点击时的位置）；3. 把布局的 `status` 块换成新 mod，`install.sh` 在临时 `HERDR_APP_HOME` 里装得上、切回旧布局不坏；4. 12 个项放满时的收缩规则。
-**设置**（`awsome-config`）：状态项各自开 / 关（默认全开）。
+**显示哪些项**（2026-11-28 定，照 VS Code；登记在 `design/conventions.json` 的 `statusbar-item-visibility`、`design/flows.json` 的 `statusline-visibility-menu`）
+- 在状态栏任意处右键：弹出共用菜单（`awsome-menu` 的 `statusline` 菜单，向上弹、贴着指针），标题 `Status bar`，列出栏上现在有的每一项（Herdr 的 `Machine`、`Branch`、`Agents`、`Command hint`，然后是各 mod 登记的项），名字前面的勾表示正在显示；点一项就切换显示 / 隐藏，菜单关掉。默认全部显示。
+- 名字取登记项的 `name`（新字段，如 viewer 的 `Cursor position`、`Indentation`、`Encoding`、`Line endings`、`Wrap lines`、`Read-only`）；没有 `name` 用 `id`。
+- 隐藏的项记在 `shared("awsome-statusline.hidden")`（键 `"<mod>.<id>"` 的列表，只有 awsome-statusline 写），和标签栏工具栏的排列一样是界面状态，**不放进 awsome-config**（原先写的是 config 设置；VS Code 也只在状态栏上右键改，记在界面状态里）。
+- 现在不在栏上的项（比如没有打开编辑器时 viewer 的那几项）不出现在菜单里，和 VS Code 一样；它们隐藏的状态保留，下次出现时仍然隐藏。
 
 ---
 

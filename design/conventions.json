@@ -1267,6 +1267,29 @@
           "Not empty; left in place"
         ]
       }
+    },
+    {
+      "id": "statusbar-item-visibility",
+      "what": "Choosing which status bar items show",
+      "references": [
+        {
+          "app": "VS Code",
+          "behavior": "Right-click anywhere on the status bar: a menu lists every entry by name with a check mark on the shown ones; picking one hides or shows it. The choice is kept as UI state (storage), not in settings.json."
+        },
+        {
+          "app": "Windows taskbar / macOS menu bar",
+          "behavior": "Which system items show is chosen from the bar itself (taskbar right-click > Taskbar settings; Cmd-drag off the menu bar), not only from a settings app."
+        }
+      ],
+      "ours": "Right-click anywhere on the awsome-statusline bar: awsome-menu's statusline menu titled 'Status bar' lists every item now on the bar (Herdr's machine, branch, agents and command hint, then the registered ones) by name, a check icon on the shown ones; picking one toggles it. Kept in shared('awsome-statusline.hidden') as UI state, like the tab toolbar's arrangement.",
+      "herdr": "awsome-menu's statusline scope (Herdr's menu look, check icon for the current choice); Herdr's workspace-status has no right-click menu, so the gesture is VS Code's.",
+      "deviation": "Not in awsome-config: this is UI state chosen on the bar, as in VS Code (spec §4.9 first said a config setting).",
+      "code": {
+        "awsome-statusline": [
+          "Status bar",
+          "awsome-statusline.hidden"
+        ]
+      }
     }
   ]
 }

@@ -750,6 +750,19 @@
         "keys": "Esc in the dialog; after the move: restore it from the system Trash (outside the app)",
         "code": []
       }
+    },
+    {
+      "id": "statusline-visibility-menu",
+      "mod": "awsome-statusline",
+      "to": "the menu of which status items show",
+      "forward": {
+        "mouse": "right-click the status bar",
+        "keys": ""
+      },
+      "back": {
+        "mouse": "click elsewhere",
+        "keys": "Esc"
+      }
     }
   ]
 }
