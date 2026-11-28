@@ -1122,7 +1122,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 - 评论数据**采用 GitHub PR review 评论的标准字段**（`path`、`side`、`line`、`start_line`、`body`）。
 - 最后统一发给 agent 整改：复用 `Send to agent`，默认发给当前 space 的主 agent，发之前可改。
 - 做之前先把数据结构给你看一眼。
-- **2026-11-28：完整规格见 §4.10**（和 P6b 共用一套评论、格式和发送规则）。
+- **完整规格见 §4.10**（2026-11-29 按 GitHub 的 "Files changed" 重写，只做 diff）。
 
 ### 4.6a P4b 的完整规格：awsome-changes 面板的框架和 History 的图视图✅（2026-11-26 规格确认、实现，用户试用通过）
 
@@ -1449,18 +1449,19 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 - 隐藏的项记在 `shared("awsome-statusline.hidden")`（键 `"<mod>.<id>"` 的列表，只有 awsome-statusline 写），和标签栏工具栏的排列一样是界面状态，**不放进 awsome-config**（原先写的是 config 设置；VS Code 也只在状态栏上右键改，记在界面状态里）。
 - 现在不在栏上的项（比如没有打开编辑器时 viewer 的那几项）不出现在菜单里，和 VS Code 一样；它们隐藏的状态保留，下次出现时仍然隐藏。
 
-### 4.10 评论和发给 agent：P5（diff 里的 review）+ P6b（编辑器）共用一套（规格 2026-11-28，预览待确认）
+### 4.10 diff 里的 review，发给 agent（P5；规格 2026-11-29 按 GitHub 重写，预览待确认）
 
-> 来源：见本节末尾的「依据」；GitHub PR review、VS Code Comments 面板；四个现有 Herdr review mod（只借思路）。用户 2026-11-28 定：编辑器里用"输入条 + 评论列表"（Herdr 的编辑器不能在行下插入东西）；diff 里照 GitHub 在行下显示；一轮 review 跨文件一起发。
+> 用户 2026-11-29：上一版（顶部评论条 + 弹框）"操作起来不方便，也不像 GitHub"；照 GitHub PR 的 "Files changed" 做。编辑器里做不到（Herdr 的 `EditorState` 没有行号槽、行位置、行内插入或行标记的接口），**不做**，只做 diff。验证 mod 实测（2026-11-29，用户亲手试）：diff 的虚拟列表里能放可输入的 `Textarea` 行、行高可以各不相同；用列表外层的 `on_mouse_move` 加滚动偏移能算出指针下的行（滚动后仍准）；外层 `on_mouse_down` 的 x 加 `on_item_click` 的行键能分清点的是行号槽还是代码。
 
-**边界**（§4.0）：评论归被评论内容的主人：编辑器里的归 `awsome-viewer`，diff 里的归 `awsome-changes`，各自只写自己的键。发送用 Herdr 的 `hc send`，mod 不认识任何 agent CLI。只装 viewer 或只装 changes 时，各自照样能评论和发送（发送时只带上自己的评论）。
+**边界**（§4.0）：评论归 `awsome-changes`，只写 `shared("awsome-changes.comments")`。发送用 Herdr 的 `hc send`，mod 不认识任何 agent CLI。
 
-**1 评论的数据**（字段取 GitHub PR review 评论；两个 mod 用逐字节相同的 `review.js`，C5）
-- `{ id, root, on, path, side, line, start_line, body, code, at }`：`path` 相对 `root`（`/` 分隔）；`side` 是 `"RIGHT"`（新内容、上下文、编辑器）或 `"LEFT"`（diff 里删掉的行）；`line` 是最后一行，`start_line` 是第一行（只有一行时等于 `line`）；`code` 是写评论时那几行的文字快照（文件后来改了也能看出评论的是什么）；`at` 是时间。
-- 存在共享状态，一个键一个主人：`shared("awsome-viewer.comments")`、`shared("awsome-changes.comments")`，值是评论的列表。存在共享状态里所以重启后还在（草稿不丢，三个现有 review mod 都这样），另一个 mod 也读得到（发送时汇总）。
-- 发出去以后从列表里删掉（herdr-code-review 的做法）；另一个 mod 的评论由它自己删：发送方往 `<主人>.requests` 写 `{ kind: "sent", ids }`（§4.0 的请求表规矩）。
+**GitHub 的做法（照搬的部分）**：悬停一行，行号旁出现 `+`；点 `+` 在这一行下面展开评论框；拖 `+` 或 Shift+点行号选一段；框里 `Cancel` / `Add single comment` / `Start a review`（开始后变 `Add review comment`）；攒起来的评论留在行下、带 `Pending`；顶部 `Finish your review` 带计数，点开是贴着按钮的弹层，写总结后 `Submit review`；文件列表显示评论数；代码变了的评论标 `Outdated`。**不照搬**：Write / Preview 两个页签（agent 读纯文本，不需要预览）、Approve / Request changes（对 agent 没有意义）、讨论串和回复。
 
-**2 发给 agent 的文字**（纯 Markdown，所有 agent 都能读；格式取 Plannotator / herdr-code-review 的共同形态）
+**1 评论的数据**（字段取 GitHub PR review 评论）
+- `{ id, root, on, path, side, line, start_line, body, code, at }`：`path` 相对 `root`（`/` 分隔）；`side` 是 `"RIGHT"`（新内容和上下文行）或 `"LEFT"`（删掉的行）；`line` 是最后一行，`start_line` 是第一行（一行时相等）；`code` 是写评论时那几行的文字快照；`at` 是时间。
+- 存在 `shared("awsome-changes.comments")`（列表），重启后草稿还在。发出去以后从列表里删掉。
+
+**2 发给 agent 的文字**（纯 Markdown，所有 agent 都能读）
 ```
 Please address these review comments:
 
@@ -1469,55 +1470,46 @@ Please address these review comments:
 <code 快照>
 ```
 Comment: <body>
-
-### docs/plan.md:40
-...
 ```
-- 行号写 `path:12-18`（单行 `path:40`）；diff 里删掉的行写 `path:12-18 (removed lines)`。不用 `@file#L` 这类只有某个 agent 认识的写法。
-- 代码围栏的反引号比代码里最长的一串多一个；超过约 8 KB 时在发送框里提示 `Long reviews may paste slowly in some agents.`（不分段）。
-- 用户在发送框写的总说明放在第一句后面。
+- 行号写 `path:12-18`（单行 `path:40`）；删掉的行写 `path:12-18 (removed lines)`。不用 `@file#L` 这类只有某个 agent 认识的写法。
+- 开头一句说明：`Code and line numbers are snapshots from when each comment was saved; verify them against the current files.`；总结（弹层里写的）放在第一句后面。
+- 代码围栏的反引号比代码里最长的一串多一个；载荷里的 `ESC[201~` 先剔除；超过约 8 KB 时在弹层里提示 `Long reviews may paste slowly in some agents.`（不分段）。
+- 单条（`Add single comment`）用同一个格式，只有一条，没有总结。
 
 **3 发送规则**（真机实测得出，见「依据」）
-- 默认发给当前 space 里聚焦的 agent（没有聚焦的就选这个 space 里最近用过的），发送框里能换。
-- 只在 Herdr 明确报 `idle` 或 `done` 时能发。`working` → 按钮变成 `Send anyway`，下面一行说明 `<name> is working. The comments arrive as its next message.`。`blocked` → 不能发，`<name> is waiting for you.`。状态未知（`null`，比如停在它自己的启动对话框上）→ 不能发，`<name> is not ready.`。
-- 用 `hc send --json <终端> <文字>`；回 `started: true` 且 1.5 秒内进入 `working` 算送达；没进入就补一次 `hc keys <终端> enter`（实测：多按的回车对空输入无害）。送达后 toast `Sent 5 comments to Claude Code`，评论删掉；失败时错误留在发送框的状态行（出错留在原处，不另弹 toast），评论保留。
-- 没有 agent 时发送框写 `No agent in this space`，按钮灰掉（不替用户启动 agent）。
+- 默认发给当前 space 里聚焦的 agent（没有聚焦的就选这个 space 里最近用过的）；弹层里能换。
+- 只在 Herdr 明确报 `idle` 或 `done` 时直接发。`working`：能发，按钮变成 `Submit anyway` / `Send anyway`，旁边一行 `<name> is working. It arrives as its next message.`。`blocked`：不能发，`<name> is waiting for you.`。状态未知（`null`，比如停在它自己的启动对话框上）：不能发，`<name> is not ready.`。没有 agent：`No agent in this space`，不能发（不替用户启动 agent）。
+- 用 `hc send --json <终端> <文字>`；回 `started: true` 且 1.5 秒内进入 `working` 算送达；没进入就补一次 `hc keys <终端> enter`（实测：多按的回车对空输入无害）。送达后 toast `Sent 5 comments to Claude Code`（单条 `Sent a comment to Claude Code`），评论删掉；失败时错误留在原处（弹层的状态行，或评论框下面一行，`blocked` 色），评论保留。
 
-**4 编辑器里（P6b，awsome-viewer）**
-- **加评论**：头部行的工具组加一个 PaneButton `Comment on selection`（图标 `chat-circle`），任何时候可点：有选区就评论选中的那几行，没有就评论光标所在的一行。点了以后头部下面出现**评论条**，和 Go to line 操作条同一个位置、同一套尺寸（§4.8：`p 10`、`gap 8`、底部 1px `border`、`background` 底；同一时间只有一种条）：
-  - 左边标签 `Lines 12–18`（单行 `Line 12`；11.5、`muted`：行号要读，不用 `dim`）。
-  - 输入框是 Changes 提交框的样子（§4.5a 3：`px 10`、`py 8`、4 行高、字号 12、圆角 8、1px `border`，聚焦 `accent`），占位 `Leave a comment`；`Ctrl+Enter`（macOS `Cmd+Enter`）添加（GitHub 的快捷键，写在按钮的 tooltip 里：`Add comment (Ctrl+Enter)`，条上不另写提示），Esc 或 × 收起不保存。
-  - 按钮 `Add comment`（§2.2 文字按钮）；编辑已有评论时变成 `Save`，左边多一个红色的 `Delete`（危险操作和保存隔开，§4.8 的做法）。输入框是空的（只有空白）时 `Add comment` / `Save` 灰掉。删除不再确认：评论是没发出的草稿，`Delete` 和 `Save` 已隔开。
-- **评论列表**：编辑器下方一个可以收起的区块，只有这个文件有评论时才出现。
-  - 标题行：§2.9 的分组标题（高 28、箭头槽在 x = 10、`Comments` 11 medium `muted`、计数徽标）；右端一个 PaneButton `Send review…`（`paper-plane-right`，打开发送框，第 6 节），总在显示（发送是主要动作，不藏在悬停里）。
-  - 每条一行（§2.9 列表行 28）：左边 `12–18`（JetBrains Mono 11、`muted`，宽 56）、评论文字（13、`foreground`，放不下省略，tooltip 全文）；悬停时行尾出现 × `Delete comment`。点一行 = 跳到那几行并选中、评论条打开成编辑状态；文件后来变短、行号超出末尾时跳到最后一行（评论里的 `code` 快照仍能看出原来评论的是什么）。
-  - 区块最多占 viewer 高度的 30%，再多就在区块里滚动；收起状态记在 viewer 的 `localStorage`。
-- **选区发给 agent**（不写评论，只是把引用交给 agent，像 VS Code 的 `Add Selection to Chat`）：头部工具组 PaneButton `Send selection to agent`（`paper-plane-right`）：把 `path:12-18` 加上代码块**放进**聚焦 agent 的输入框，不按回车（剪贴板 + `terminal.paste`，和文件树已有的 `Send to agent` 同一条路，用后还原剪贴板），用户接着写问题。同样受第 3 节的状态规则限制（未知、`blocked` 不放）。
+**4 diff 里的操作**（统一的 diff 视图和左右分栏都一样；分栏时左边是 `LEFT`、右边是 `RIGHT`）
+- **`+`**：指针在一行代码上时（`@@` 行、评论框行、评论块行除外），这一行最左边的槽里出现 `+`：16×16、圆角 4、`accent` 底、`plus` 图标 12、`accent_foreground`；tooltip `Comment on this line`。槽宽 20，始终留着（出现 `+` 时文字不移动）。行本身不加悬停底色（GitHub 也不加）。
+- **开始评论**：点 `+` 或点行号 = 这一行；按住 `+` 往上或往下拖 = 一段（拖动中这几行显示选中色），松开时打开评论框；评论框开着时 Shift+点另一行的行号 = 把范围扩到那一行。范围只在同一边（`LEFT` 或 `RIGHT`）里连续，跨到另一边的行时停在边界。被选的行用 `selection` 底（叠在增删色上仍看得出；GitHub 选行也用单独的高亮色）。
+- **评论框**（插在范围最后一行下面的一行，高度固定）：左边缩进到代码列（和代码第一个字对齐），右边 `12`，`py 8`，`gap 6`。
+  - 第一行 `Commenting on line 8` / `Commenting on lines 3–5`（11、`muted`）。
+  - 输入框：Changes 提交框的样子（§4.5a 3：`px 10`、`py 7`、高 84、字号 12、圆角 8、1px `border`，聚焦 `accent`），占位 `Leave a comment`，打开时自动聚焦。
+  - 按钮行（§2.2 文字按钮，高 32、圆角 8、`raised` 底、`input` 边框，靠右）：`Cancel`、`Add single comment`、`Start a review`（已有待发评论时是 `Add review comment`）。输入框为空（只有空白）时后两个灰掉。按钮行左边一行小字是发给谁：`To Claude Code`（11、`muted`，带 8px 状态点）；`working` 时这行字换成第 3 节的说明（`dim`），`blocked` / 未知 / 没有 agent 时 `Add single comment` 灰掉，说明用 `blocked` 色。
+  - 键：`Ctrl+Enter`（macOS `Cmd+Enter`）= `Start a review` / `Add review comment`（只存不发，误按无害；写在按钮的 tooltip 里）；Esc = `Cancel`。框里已经写了字时，`Cancel` / Esc 先问（Herdr 的 `confirm`：`Discard this comment?`，按钮 `Discard`）。
+  - 同一时间只有一个评论框；开着一个时点另一行的 `+`：框里没字就直接移过去，有字就先问。
+- **待发评论**（评论块，插在范围最后一行下面）：左边同样缩进到代码列，右边 `12`，`py 6`；块本身 `raised` 底、1px `border`、圆角 8、`px 10 py 6`、`gap 2`。第一行：`Pending` 标签（10、`muted`、1px `border`、圆角 4、`px 5`，和分组标题的计数徽标同一个样子）+ 行号 `Lines 3–5`（Mono 11、`muted`）；下面是评论文字（13、`foreground`、换行，最多显示 6 行，再多末尾省略）。被评论的行最左边一条 2px `accent` 竖线（在 `+` 槽里，和 `+` 不同时出现在同一行时才看得见；`+` 出现时盖住它）。
+  - 点评论块 = 原地变成评论框，内容是这条评论，按钮行变成：左边红色 `Delete`（和保存隔开，§4.8），右边 `Cancel`、`Update comment`。删除不再确认（还没发出的草稿，`Delete` 和 `Update comment` 已隔开）。
+  - **过时**：文件再变化后，评论那几行的文字和 `code` 快照不一样，或那几行已经不在 diff 里：块的第一行多一个 `Outdated` 标签（同样子，`working` 色字），块放在原行号附近还在的那一行下面；diff 里完全找不到位置的，放在 diff 最上面。过时的评论照样发送（格式里带快照）。
+- **头部**：diff 的 pane 头部在现有按钮左边加一个文字按钮 `Finish review` + 计数徽标（§2.2 的小文字按钮，和 viewer 头部的 `Keep tab` 同一个样子；计数徽标同分组标题的），只在有待发评论时出现；计数是**所有文件**的待发评论。
+- **Finish review 弹层**（贴着按钮往下，右对齐，Herdr 的 `Popover`；宽 360、`popover` 底、1px `border`、圆角 8、`p 12`、`gap 10`）：
+  - 标题 `Finish review`（13、semibold）；下面 `5 comments in 3 files`（12、`muted`）。
+  - `To` 一行：agent 的程序图标 16 + 名字 + 状态点 + 下拉箭头，点开是这个 space 的 agent 列表（awsome-menu 的菜单），只列 agent。
+  - 总结输入框（提交框的样子，高 52，占位 `Leave a summary (optional)`）。
+  - 状态说明一行（第 3 节的文字）。
+  - 按钮靠右：`Cancel`、`Submit review`（`working` 时 `Submit anyway`；不能发时灰掉）。发送中按钮变 `Sending…` 并灰掉；送达后弹层关闭并 toast；失败时弹层留着，错误写在状态行。
+  - 打开时焦点在弹层本身，Enter = `Submit review`；在总结框里是 `Ctrl+Enter`；Esc、点弹层外面 = 关闭（总结框里的字保留到下次打开）。
+- **Changes 面板的文件行**：有待发评论的文件，在行尾增删数前面多一组：`chat-circle` 12（`dim`）+ 数字（Mono 11、`muted`）。
 
-**5 diff 里（P5，awsome-changes）**
-- **选行**：单击 diff 的一行 = 选中这一行（`selection` 底：和编辑器的选区同一个颜色；`selected` 叠在增删的底色上看不出来，GitHub 选中 diff 行也用单独的高亮色）；Shift + 单击 = 从上次选的行扩到这一行；只能在同一边（新 / 旧）里连续选，跨过另一边的行时选区停在边界。Esc 清除选区。
-- **加评论**：diff 头部的工具组加 PaneButton `Comment on selected lines`（`chat-circle`，没有选行时灰掉，tooltip `Select lines first`）；点了出现和编辑器同一个评论条（在 diff 头部下面）。
-- **评论显示在行下**（GitHub）：被评论范围的最后一行下面插一个评论块（虚拟列表里的一行，高度按文字行数算）：左右各缩进到代码列，`raised` 底、1px `border`、圆角 8、`px 10 py 6`；第一行 `12–18`（Mono 11、`muted`），下面是评论文字（13、`foreground`、换行）。被评论的行左边 2px `accent` 竖线（和 diff 的增删色条同一个位置的另一层）。点评论块 = 在评论条里编辑（虚拟列表的行里不能放按钮，所以整块就是一个点击目标）。
-- **发送**：diff 头部 PaneButton `Send review…`（`paper-plane-right`，没有评论时灰掉）。Changes 面板的文件行上，有评论的文件在行尾计数前多一个 12px `chat-circle`（`dim`）。
+**有去有回**（登记 `design/flows.json`）：评论框（去：`+`、行号、拖动；回：`Cancel`、Esc、添加后收起）；评论块 → 编辑（回：`Cancel`、Esc）；Finish review 弹层（去：头部按钮；回：Esc、`Cancel`、点外面）。
 
-**6 发送框**（一个对话框，照 awsome-menu 的确认框家族：宽 420、`pad 18`、`gap 12`、标题 15）
-- 标题 `Send review`；下面 `5 comments in 3 files`（13、`muted`）。
-- `To` 一行：当前选中的 agent（程序图标 16 + 名字 + 状态点），点开是这个 space 的 agent 列表（awsome-menu 的菜单），只列 agent。
-- 总说明输入框（提交框的样子，2 行高，占位 `Add a note for the agent (optional)`）。
-- 状态说明一行（第 3 节的文字，`working` 时 `dim`，不能发时 `blocked` 色）。
-- 按钮：`Cancel`、`Send`（或 `Send anyway`），Enter 发送（输入框里是 `Ctrl+Enter`），Esc 取消。打开时焦点在对话框本身（不在说明框里），所以 Enter 直接发送；点进说明框才打字。
-- 发送中：按钮变成 `Sending…` 并灰掉（Cancel 也灰掉），直到第 3 节判定送达或失败；送达后对话框关闭并 toast，失败时对话框留着、状态行写错误（`blocked` 色），评论保留。
-- 汇总：同时读 `awsome-viewer.comments` 和 `awsome-changes.comments`，同一个 `root` 下的都带上；按文件、行号排序。
+**性能**：悬停只在指针换行时重绘（比较行号，没变不 `notify`）；评论只在增删改时写一次共享状态（不在打字时写）；评论块的高度按文字行数算一次后缓存；发送是一次 `hc send` 加最多一次 `hc keys`；没有定时器（1.5 秒的确认用一次性 `cx.timer.after`）。
 
-**7 终端里点 `path:line` 跳进编辑器**（P6b）：viewer 的 `mod.json` 声明 `link_handlers`（所有文件），导出 `link.js` 的 `handleLink`：Herdr 已经认出路径和 `:行`、`:行:列`、`:5-12`、`#L5`，交给 viewer 在全局预览位打开并跳到那一行（§4.7 搜索结果的同一条路）。限制写明：Windows 的反斜杠路径和不带目录的纯文件名，Herdr 不会交过来。
+**不做**：编辑器里评论、选区发给 agent、终端里点 `path:line` 跳进编辑器（用户 2026-11-29："编辑器里做不了不用强求，只做 diff"）；评论回复和讨论串；Approve / Request changes；把评论写到 GitHub；建议改动（`suggestedCode`）；替用户启动 agent。
 
-**有去有回**（登记 `design/flows.json`）：评论条（去：`Comment on …` 按钮；回：Esc、×、`Add comment` 后收起）；评论列表的一条 → 跳到行（回：再点别的、或收起列表）；发送框（去：`Send review…`；回：Esc、`Cancel`）；终端链接 → 预览位（回：预览位的 × / Esc）。
-
-**性能**：评论只在增删改时写一次共享状态（不在打字时写）；diff 的评论块在评论列表变化时并进行列表，算一次行高后缓存；发送是一次 `hc send` 加最多一次 `hc keys`；没有定时器（1.5 秒的确认用一次性 `cx.timer.after`）。
-
-**不做**：评论回复和讨论串（发给 agent 的是一轮意见，不是对话）；把评论写到 GitHub；建议改动（`suggestedCode`，P6c 再说）；渲染的 Markdown 视图里评论（§4.8 默认源码）；替用户启动 agent。
-
-**分几步做**（每步单独提交）：① `review.js`（数据、格式、发送规则，纯函数 + 测试）和发送框；② 编辑器的评论条和列表；③ diff 的选行和行下评论；④ 选区发给 agent；⑤ 终端链接。
+**分几步做**（每步单独提交）：① `review.js`（数据、格式、发送规则，纯函数 + 测试）；② diff 的 `+`、选行、评论框和评论块；③ Finish review 弹层和发送；④ Changes 文件行的评论数。
 
 **依据**（调研 2026-11-28，只读调研，克隆的第三方仓库只读过、没有运行；没查到的一律标"未验证"）
 
@@ -1525,21 +1517,16 @@ Comment: <body>
 
 | 问题 | 定 | 理由 |
 |---|---|---|
-| 顺序 | 先做共用的评论模型和 formatter（纯函数，viewer 和 changes 各一份逐字节相同的拷贝），再接编辑器和 diff | P5 和 P6b 一起设计 |
+| 顺序 | 先做评论模型和 formatter（纯函数），再接 diff | 2026-11-29 起只做 diff |
 | 送达 | 一整轮 review 用 `hc send`（带 Enter）；选区、`@path` 这类短引用"放进输入框"（剪贴板 + `terminal.paste`，不按 Enter） | VS Code：`Add Selection to Chat` 只放进输入框，`Submit review` 才发出；`hc send` 不碰剪贴板和焦点 |
 | 发给谁 | 默认当前 space 聚焦的 agent，发前写出名字、可换；working 时确认，blocked 时不发 | `hc send` 对 blocked 默认也拒绝 |
 | 行号写法 | `path:12-18` | agent 无关；Herdr 的终端链接也认；`@file#5-10` 只有 Claude Code 认 |
 | 存哪里 | 评论归被评论内容的主人，重启后草稿还在 | §4.0 的主人规则；三个现有 review mod 都保留草稿 |
-| 终端链接 | viewer 用 `link_handlers` 接所有文件；Windows 反斜杠路径点不了，写进规格 | VS Code 终端 Ctrl+点击任何路径都打开编辑器 |
-| agent 打开文件 | 只靠输出里的 `path:line` 链接 | 零代码、agent 无关；`herdr-app do tab.new --mod awsome-viewer --props '{...}'` 要给 agent 装说明，以后看需要 |
-| 渲染的 Markdown 里评论 | 不做，只在源码视图 | viewer 默认就是源码 |
 | 建议改动 `suggestedCode` | 不带，格式留扩展位 | P6c 才需要 |
 
 *通道和格式的结论*
 - 四个现有 Herdr review mod 全部用 `hc send`，没有人用剪贴板、MCP 或写文件，所以这是社区共识：herdr-reviewer（https://github.com/vytasgavelis/herdr-reviewer ，`{path, from, to, text, whole, quote}`，agent 忙先确认再 `--force`，超过 8 KB 提示）、herdr-code-review（https://github.com/sangit0/herdr-code-review ，`hc send --if idle`，只允许 idle / done，超过 60000 字符拒绝，发完删除评论）、herdr-annotator（https://github.com/jakub-tucek/herdr-annotator ）、Juhas（https://github.com/rgonek/Juhas ）。没有一个做"点终端里的 `path:line` 跳到编辑器"，也没有"agent 主动打开文件"。Plannotator（https://github.com/backnotprop/plannotator ）的评论模型和 Markdown 导出格式可借，但它回传靠每个 agent 一套钩子 / 插件，违反 agent 无关，不要。
 - 评论字段取 GitHub PR review 评论（https://docs.github.com/en/rest/pulls/comments ：`path`、`line`、`side`、`start_line`、`body`）；格式用纯 Markdown：开头一句说明（"Code and line numbers are snapshots from when each comment was saved; verify them against the current files."，取自 herdr-code-review）+ 每条 `### path:lines` + 围栏代码引用 + `Comment:`；围栏长度比代码里最长的反引号串多一个（Plannotator 的做法）。diff 与编辑器的差别只在 `side`。
-- 终端链接：Herdr 已检测路径和 `:line:column`、`:5-12`、`#L5`，直接给 mod `{path, line, column}`（`herdr-app/defaults/AGENTS.md:974` 起，`herdr-app/defaults/herdr.d.ts:462`）；纯文件名和反斜杠路径不会被送来。给一个已打开的 mod 发命令带不了路径，"打开某文件"只能 `tab.new` 带 `mod` / `props`。
-- 编辑器没有"选区变化"事件，选区只能在渲染或用户动作里读（`EditorState.selected_range()`）；`TextView` 有 `on_selection_change`。
 - 其它工具：Claude Code 的 IDE 集成用 `@app.ts#5-10`（https://code.claude.com/docs/en/ide-integrations ）；aider 用 `AI!` / `AI?` 注释监视文件（https://aider.chat/docs/usage/watch.html ）；Zed 的 "add selection to thread"（https://zed.dev/docs/ai/agent-panel ）。所有 agent 都读得懂的只有纯文本 Markdown。
 
 *括号粘贴 + 回车的兼容性*（多数 CLI 没有官方文档，结论来自 issue、论坛和 Herdr 自己的文档）
@@ -1584,8 +1571,8 @@ Comment: <body>
 | P3 | 文件操作：新建、重命名、删除、拖拽移动、`Ctrl+Z`；批量发送给 agent、批量删除 | P2、P4 的确认对话框和平台适配表 | **高（改磁盘文件，三个系统命令不同）** |
 | P5 | diff 行选择 + review + 发给 agent | P4 | **最大** |
 | P6a | 预览变成编辑器：直接编辑、保存、冲突、外部改动、未保存提示和草稿、跳行、注释、移动和复制行、Markdown 默认源码（§4.8） | P2 | 中高（写用户的文件；行尾写错会让整个文件出现在 diff 里） |
-| P6b | 和 agent 打通：选区发给 agent、终端链接跳进编辑器、agent 打开文件、代码和 Markdown 上的评论一起发给 agent（和 P5 一起设计） | P6a | 中 |
-| P6c | AI 改代码：让运行中的 agent 改选区，逐块审查它的改动 | P6b | 中高 |
+| ~~P6b~~ | ~~和 agent 打通~~：2026-11-29 用户决定不做（Herdr 的编辑器没有行号槽和行内插入的接口），review 只在 diff 里做（P5，§4.10） | — | — |
+| P6c | AI 改代码：让运行中的 agent 改选区，逐块审查它的改动 | P6a | 中高 |
 
 ### 5.2 每个阶段怎么做
 
@@ -1722,7 +1709,7 @@ Comment: <body>
 
 ### 11.2 没做的
 
-- **§4.10（P5 + P6b）** 规格 2026-11-28 写完，预览未确认，五步都没做：① `review.js`（数据、格式、发送规则，纯函数 + 测试）和发送框；② 编辑器的评论条和列表；③ diff 的选行和行下评论；④ 选区发给 agent；⑤ 终端链接。发送规则还要真机确认：兜底回车在各 CLI 上都生效（Claude Code、Antigravity 已测，Codex 被启动对话框挡住没测成、oh-my-pi 没装；Cursor、Gemini、OpenCode、Copilot 未测）；`hc send` 走 `send_paste` 还是 `agent prompt` 的路径（有没有 300 ms 延迟），若没有可向 Herdr 提 issue；从 mod 发送时有没有 `<hc from>` 外层。
+- **§4.10（P5）** 规格 2026-11-29 按 GitHub 重写，预览未确认，四步都没做：① `review.js`（数据、格式、发送规则，纯函数 + 测试）；② diff 的 `+`、选行、评论框和评论块；③ Finish review 弹层和发送；④ Changes 文件行的评论数。发送规则还要真机确认：兜底回车在各 CLI 上都生效（Claude Code、Antigravity 已测，Codex 被启动对话框挡住没测成、oh-my-pi 没装；Cursor、Gemini、OpenCode、Copilot 未测）；`hc send` 走 `send_paste` 还是 `agent prompt` 的路径（有没有 300 ms 延迟），若没有可向 Herdr 提 issue；从 mod 发送时有没有 `<hc from>` 外层。
 - §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
 - `Show diff` 从未实现（§4.4 注明了归属）。
 - §4.3a 标着 ✅，但设置项只做了 `row.statusLetter` 和 `row.column`（`time` / `size`）：`row.column` 的 `none`、`row.detail`、`row.lineDelta`、`row.recentMinutes`、`row.detailMinWidth` 代码里没有。
