@@ -248,11 +248,10 @@ class AwsomeViewer extends View {
       if (!this.answered) setShared(ANSWER, { viewer: this.askFor.viewer, at: this.askFor.at, choice: "cancel" });
       return;
     }
-    // Unsaved edits become a draft first: what comes after may not get the time.
-    if (this.mode === "viewer" && this.dirty()) {
-      const { raw, eol } = this;
-      await this.draftWork(() => writeDraft(this.file, { raw: this.deleted ? null : raw, text: this.code.value(), eol }));
-    }
+    // Everything that doesn't wait comes first: cleanup has 250 ms, and an unfinished await is
+    // cancelled. Unsaved edits are read now and written after any draft write already running.
+    const draft =
+      this.mode === "viewer" && this.dirty() ? { file: this.file, raw: this.deleted ? null : this.raw, text: this.code.value(), eol: this.eol } : null;
     // Its items leave the status bar with it.
     if (this.mode === "viewer" && this.isActive()) this.writeStatus(null, []);
     this.closed = true;
@@ -273,7 +272,9 @@ class AwsomeViewer extends View {
       (c) => c && !c.startsWith("mods/awsome-viewer/.cache/web-"),
     );
     this.queueCleanup(copies);
-    if (await this.dropCopies(copies)) {
+    const drafted = draft && this.draftWork(() => writeDraft(draft.file, { raw: draft.raw, text: draft.text, eol: draft.eol }));
+    const [dropped] = await Promise.all([this.dropCopies(copies), drafted]);
+    if (dropped) {
       this.imageCopies?.clear();
       this.imageCopy = null;
       const queue = shared(CLEANUP_KEY);
