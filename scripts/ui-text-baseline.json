@@ -36,5 +36,6 @@
   "mods/awsome-tabs/views/tab-bar.js": ["More actions · drop a toolbar action here to hide it"],
   "mods/awsome-viewer/files/model.js": ["This is a binary file, so there's no text to show."],
   "mods/awsome-viewer/views/viewer-file.js": ["This file can't be shown: it's too large, or can't be read."],
-  "mods/awsome-viewer/views/viewer-preview.js": ["Images on another machine can't be shown here."]
+  "mods/awsome-viewer/views/viewer-preview.js": ["Images on another machine can't be shown here."],
+  "mods/awsome-changes/review.js": ["Code and line numbers are snapshots from when each comment was saved; verify them against the current files."]
 }
