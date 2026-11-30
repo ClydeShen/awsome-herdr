@@ -129,6 +129,8 @@ export function fieldsOf(schema, settings, platform) {
       section: typeof spec["x-section"] === "string" ? spec["x-section"] : "global",
       placeholder: typeof spec["x-placeholder"] === "string" ? spec["x-placeholder"] : null,
       editor: editorOf(spec),
+      when: isObject(spec["x-when"]) ? spec["x-when"] : null,
+      mono: spec["x-mono"] === true,
     };
   });
   const known = new Set(fields.map((f) => f.key));
@@ -147,8 +149,23 @@ export function fieldsOf(schema, settings, platform) {
         step: 1,
         unit: "",
         action: null,
+        placeholder: null,
+        editor: null,
+        when: null,
+        mono: false,
       });
   return fields;
+}
+
+export function isVisible(field, settings, fields) {
+  if (!field.when) return true;
+  for (const [depKey, expected] of Object.entries(field.when)) {
+    const dep = fields.find((f) => f.key === depKey);
+    const actual = getPath(settings, depKey);
+    const effective = actual === undefined ? dep?.default : actual;
+    if (!equal(effective, expected)) return false;
+  }
+  return true;
 }
 
 // Why a value doesn't fit its field, or null.

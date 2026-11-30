@@ -241,6 +241,8 @@
               "title": "Instruction text",
               "description": "How the agent writes commit messages.",
               "type": "string",
+              "x-editor": "multiline",
+              "x-placeholder": "e.g. Conventional Commits, imperative mood, under 72 characters",
               "default": ""
             },
             "instructionFiles": {
@@ -250,6 +252,7 @@
               "items": {
                 "type": "string"
               },
+              "x-editor": "file-list",
               "default": []
             },
             "agent": {
@@ -272,6 +275,11 @@
               "title": "Custom command",
               "description": "Used when Agent is Custom command; the prompt is added as the last argument.",
               "type": "string",
+              "x-when": {
+                "commit.agent": "custom"
+              },
+              "x-placeholder": "e.g. my-agent --print",
+              "x-mono": true,
               "default": ""
             },
             "timeout": {

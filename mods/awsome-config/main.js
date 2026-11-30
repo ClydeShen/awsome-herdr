@@ -16,6 +16,7 @@ import { widgetMethods } from "./views/widgets.js";
 import { dropdownMethods } from "./views/dropdown.js";
 import { changesMethods } from "./views/changes.js";
 import { settingsMethods } from "./views/settings.js";
+import { editorMethods } from "./views/editors.js";
 import { installedMethods } from "./views/installed.js";
 
 const POLL_MS = 3000;
@@ -39,6 +40,9 @@ class AwsomeConfig extends View {
     this.loadAway = false; // a change came while the window was inactive
     this.section = null;
     this.inputs = {}; // "mod:key" → { state, focused }
+    this.fileInputs = {}; // "mod:key" → [{ state, focused, shown }]
+    this.fileDrafts = {}; // "mod:key" → [{ id, state, focused }]
+    this.nextDraftId = 0;
     this.unticked = new Set();
     this.notes = {}; // "mod:key" → why the typed value wasn't saved
     this.handle = cx.focus_handle();
@@ -404,6 +408,6 @@ class AwsomeConfig extends View {
   }
 }
 
-Object.assign(AwsomeConfig.prototype, recorderMethods, widgetMethods, dropdownMethods, changesMethods, settingsMethods, installedMethods);
+Object.assign(AwsomeConfig.prototype, recorderMethods, widgetMethods, dropdownMethods, changesMethods, settingsMethods, editorMethods, installedMethods);
 
 export default AwsomeConfig;

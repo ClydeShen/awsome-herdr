@@ -73,11 +73,6 @@ class AwsomeChanges extends View {
       this.menuHandle.focus();
       return;
     }
-    if (p.instruction) {
-      this.mode = "instruction";
-      this.initInstructionDialog(p.instruction, cx);
-      return;
-    }
     // The More actions menu (§4.11 section 2): a popup copy, with submenus.
     if (p.more) {
       this.mode = "more";

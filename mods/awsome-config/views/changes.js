@@ -107,6 +107,7 @@ export const changesMethods = {
   // Back to what the mod ships with: its described default, or nothing.
   reset(mod, field, cx) {
     delete this.notes[`${mod.name}:${field.key}`];
+    delete this.fileDrafts[`${mod.name}:${field.key}`];
     this.change(mod.name, [[field.key, field.default]], cx);
   },
 

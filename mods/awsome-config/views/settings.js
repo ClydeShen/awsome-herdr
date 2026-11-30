@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input, Checkbox } from "gpui-base";
-import { getPath, problemWith, parseInput, showValue, isChanged } from "../model.js";
+import { v_flex, h_flex, InputState, Input, TextareaState, Checkbox } from "gpui-base";
+import { getPath, problemWith, parseInput, showValue, isChanged, isVisible } from "../model.js";
 import { S, I, INSTALLED } from "./shared.js";
 
 export const settingsMethods = {
@@ -9,12 +9,16 @@ export const settingsMethods = {
   makeInputs() {
     for (const mod of this.mods) {
       if (!mod.manifest) continue;
-      for (const field of mod.fields) if (this.usesBox(field, getPath(mod.manifest.settings, field.key))) this.makeInput(mod.name, field);
+      for (const field of mod.fields) {
+        if (field.editor === "file-list") this.makeFileInputs(mod, field);
+        else if (this.usesBox(field, getPath(mod.manifest.settings, field.key))) this.makeInput(mod.name, field);
+      }
     }
   },
 
   usesBox(field, value) {
     const shown = value === undefined ? field.default : value;
+    if (field.editor === "file-list") return false;
     if (field.type === "boolean") return false;
     if (field.type === "key") return false; // recorded, never typed
     if (field.type === "choice" && field.choices) return false;
@@ -25,8 +29,9 @@ export const settingsMethods = {
     const id = `${name}:${field.key}`;
     if (this.inputs[id]) return;
     const value = getPath(this.mods.find((m) => m.name === name)?.manifest?.settings, field.key);
-    const state = InputState.new({ placeholder: field.placeholder ?? (field.default === undefined ? "" : showValue(field.default)) });
-    state.set_value(showValue(value));
+    const placeholder = field.placeholder ?? (field.default === undefined ? "" : showValue(field.default));
+    const opts = { placeholder, value: showValue(value) };
+    const state = field.editor === "multiline" ? TextareaState.new({ ...opts, rows: 3 }) : InputState.new(opts);
     const box = (this.inputs[id] = { state, focused: false, shown: showValue(value) });
     // Saves on Enter or when the box loses focus.
     const commit = (cx) => {
@@ -51,7 +56,7 @@ export const settingsMethods = {
       box.focused = false;
       commit(cx);
     });
-    state.on("submit", (_e, cx) => commit(cx));
+    if (field.editor !== "multiline") state.on("submit", (_e, cx) => commit(cx));
   },
 
   textBox(t, mod, field, value) {
@@ -75,6 +80,7 @@ export const settingsMethods = {
       .border_color(this.notes[id] ? t.ansi1 : box.focused ? t.accent : t.border)
       .bg(t.background)
       .text_size(13)
+      .when(Boolean(field.mono), (el) => el.font_family("JetBrains Mono"))
       .child(Input.new(box.state).h(26).w_full().text_color(t.foreground));
   },
 
@@ -107,6 +113,49 @@ export const settingsMethods = {
     const problem = this.notes[id] ?? problemWith(field, value);
     const changed = isChanged(field, value);
     const recording = this.rec?.id === id ? (this.keyProblem(this.rec) ?? { text: "Enter to save \u00b7 Esc to cancel", hint: true }) : null;
+    const labelBlock = v_flex()
+      .flex_1()
+      .min_w(0)
+      .gap(S.titleDescGap)
+      .child(
+        h_flex()
+          .gap(8)
+          .items_center()
+          .child(div().id(`bc-title-${id}`).text_size(S.titleText).font_medium().text_color(t.foreground).tooltip(field.key).child(field.title))
+          .when(changed, (el) => el.child(div().size(S.changedDot).rounded_full().bg(t.accent))),
+      )
+      .when(Boolean(field.description), (el) =>
+        el.child(div().text_size(S.descText).line_height(`${S.descLine}px`).text_color(t.muted).child(field.description)),
+      )
+      .when(Boolean(problem), (el) => el.child(div().text_size(S.descText).text_color(t.blocked).child(problem)))
+      .when(Boolean(recording), (el) =>
+        el.child(
+          div()
+            .text_size(S.descText)
+            .text_color(recording.hint ? t.muted : recording.block ? t.blocked : t.working)
+            .child(recording.text),
+        ),
+      );
+    const resetSlot = div()
+      .w(S.resetSlot)
+      .flex_none()
+      .when(changed, (el) =>
+        el.child(
+          this.iconButton(t, `bc-reset-${id}`, "arrow-counter-clockwise", `Reset to ${showValue(field.default) || "the default"}`, (cx) =>
+            this.reset(mod, field, cx),
+          ),
+        ),
+      );
+    if (field.editor === "multiline" || field.editor === "file-list") {
+      return v_flex()
+        .w_full()
+        .px(S.rowPadX)
+        .py(S.rowPadY)
+        .gap(10)
+        .when(!last, (el) => el.border_b(1).border_color(t.border))
+        .child(h_flex().w_full().gap(S.rowGap).items_center().child(labelBlock).child(resetSlot))
+        .child(field.editor === "multiline" ? this.multilineBox(t, mod, field, value) : this.fileListEditor(t, mod, field, value));
+    }
     return h_flex()
       .w_full()
       .min_h(S.rowPadY * 2 + 28) // every row as tall as one with a 28px control, whatever its control
@@ -115,49 +164,14 @@ export const settingsMethods = {
       .gap(S.rowGap)
       .items_center()
       .when(!last, (el) => el.border_b(1).border_color(t.border))
-      .child(
-        v_flex()
-          .flex_1()
-          .min_w(0)
-          .gap(S.titleDescGap)
-          .child(
-            h_flex()
-              .gap(8)
-              .items_center()
-              .child(div().id(`bc-title-${id}`).text_size(S.titleText).font_medium().text_color(t.foreground).tooltip(field.key).child(field.title))
-              .when(changed, (el) => el.child(div().size(S.changedDot).rounded_full().bg(t.accent))),
-          )
-          .when(Boolean(field.description), (el) =>
-            el.child(div().text_size(S.descText).line_height(`${S.descLine}px`).text_color(t.muted).child(field.description)),
-          )
-          .when(Boolean(problem), (el) => el.child(div().text_size(S.descText).text_color(t.blocked).child(problem)))
-          .when(Boolean(recording), (el) =>
-            el.child(
-              div()
-                .text_size(S.descText)
-                .text_color(recording.hint ? t.muted : recording.block ? t.blocked : t.working)
-                .child(recording.text),
-            ),
-          ),
-      )
+      .child(labelBlock)
       .child(
         h_flex()
           .flex_none()
           .gap(8)
           .items_center()
           .child(this.control(t, mod, field, value))
-          .child(
-            div()
-              .w(S.resetSlot)
-              .flex_none()
-              .when(changed, (el) =>
-                el.child(
-                  this.iconButton(t, `bc-reset-${id}`, "arrow-counter-clockwise", `Reset to ${showValue(field.default) || "the default"}`, (cx) =>
-                    this.reset(mod, field, cx),
-                  ),
-                ),
-              ),
-          ),
+          .child(resetSlot),
       );
   },
 
@@ -249,10 +263,11 @@ export const settingsMethods = {
     if (this.section === INSTALLED) return this.installedPage(t);
     const fields = mod.manifest ? mod.fields : [];
     const changed = fields.filter((f) => isChanged(f, getPath(mod.manifest.settings, f.key)));
+    const visibleFields = fields.filter((f) => isVisible(f, mod.manifest?.settings, fields));
     // Grouped by the first part of the key. Ungrouped settings and one-setting groups share the
     // first card, with no heading (docs/REQUIREMENTS.md 3: no heading for a group of one).
     const named = new Map();
-    for (const field of fields) {
+    for (const field of visibleFields) {
       const name = field.key.includes(".") ? field.key.split(".")[0] : "";
       if (!named.has(name)) named.set(name, []);
       named.get(name).push(field);

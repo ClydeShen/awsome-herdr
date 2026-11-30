@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { editFileList, fieldsOf } from "../../mods/awsome-config/model.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { editFileList, editManifest, fieldsOf, isVisible } from "../../mods/awsome-config/model.js";
 
 test("schema editor hints apply only to matching setting types", () => {
   const schema = {
@@ -34,4 +36,40 @@ test("file list edits preserve commas and concurrent additions", () => {
   assert.ok(editFileList(["concurrent.md", ...files], { kind: "replace", index: 0, previous: first, path: "new.md" }).error);
   assert.ok(editFileList([first, first], { kind: "remove", previous: first }).error);
   assert.deepEqual(files, [first, "docs/other.md"]);
+});
+
+test("changes commit schema marks multiline text, file-list, and conditional custom command", () => {
+  const schema = JSON.parse(readFileSync(join(import.meta.dirname, "../../mods/awsome-changes/mod.schema.json"), "utf8"));
+  const fields = fieldsOf(schema, {}, "windows");
+  const byKey = Object.fromEntries(fields.map((f) => [f.key, f]));
+
+  assert.equal(byKey["commit.instructionText"].editor, "multiline");
+  assert.equal(byKey["commit.instructionText"].placeholder, "e.g. Conventional Commits, imperative mood, under 72 characters");
+  assert.equal(byKey["commit.instructionFiles"].editor, "file-list");
+  assert.deepEqual(byKey["commit.command"].when, { "commit.agent": "custom" });
+  assert.equal(byKey["commit.command"].mono, true);
+  assert.equal(byKey["commit.command"].placeholder, "e.g. my-agent --print");
+
+  assert.equal(isVisible(byKey["commit.command"], {}, fields), false);
+  assert.equal(isVisible(byKey["commit.command"], { commit: { agent: "auto" } }, fields), false);
+  assert.equal(isVisible(byKey["commit.command"], { commit: { agent: "claude" } }, fields), false);
+  assert.equal(isVisible(byKey["commit.command"], { commit: { agent: "custom" } }, fields), true);
+});
+
+test("editManifest preserves commas in instructionFiles, newlines in instructionText, and removes defaults", () => {
+  const schema = JSON.parse(readFileSync(join(import.meta.dirname, "../../mods/awsome-changes/mod.schema.json"), "utf8"));
+  const fields = fieldsOf(schema, {}, "windows");
+  const filesField = fields.find((f) => f.key === "commit.instructionFiles");
+  const textField = fields.find((f) => f.key === "commit.instructionText");
+
+  const files = ["docs/rules/commit-instructions.md", "docs/style,review.md"];
+  let raw = editManifest("{}\n", filesField, files);
+  raw = editManifest(raw, textField, "Line one\nLine two");
+  const saved = JSON.parse(raw);
+  assert.deepEqual(saved.settings.commit.instructionFiles, files);
+  assert.equal(saved.settings.commit.instructionText, "Line one\nLine two");
+
+  raw = editManifest(raw, filesField, []);
+  raw = editManifest(raw, textField, "");
+  assert.deepEqual(JSON.parse(raw), {});
 });
