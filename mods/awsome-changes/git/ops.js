@@ -131,6 +131,29 @@ export function classifyGitError(op, result) {
   return failure("other", `${op} failed: ${cut(reason, 200)}`);
 }
 
+// A notification must not reproduce a hook's log or present an unrelated final line as the cause.
+export function commitFailureNotification(op, result) {
+  if (result.timedOut) return { title: `${op} timed out`, body: "Check history before retrying.", level: "error" };
+  const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`, "g");
+  const clean = { ...result, stdout: result.stdout.replace(ansi, ""), stderr: result.stderr.replace(ansi, "") };
+  const bodyLimit = `${clean.stderr}\n${clean.stdout}`
+    .split("\n")
+    .map((line) => line.trim())
+    .map((line) => line.match(/^✖ +body's lines must not be longer than (\d{1,4}) characters \[body-max-line-length\]$/))
+    .find(Boolean);
+  if (bodyLimit) return { title: `${op} failed`, body: `Wrap commit body at ${bodyLimit[1]} characters.`, level: "error" };
+  const classified = classifyGitError(op, clean);
+  const details = {
+    auth: "Sign-in needed.",
+    dirty: "Local changes would be overwritten.",
+    rejected: "Pull remote changes first.",
+    "no-remote": "This repository has no remotes.",
+    "no-upstream": "The branch has no upstream.",
+    conflict: "Resolve the conflicts first.",
+  };
+  return { title: `${op} failed`, body: details[classified.kind] ?? "Git could not complete the operation.", level: "error" };
+}
+
 function isControl(code) {
   return code < 0x20 || code === 0x7f;
 }

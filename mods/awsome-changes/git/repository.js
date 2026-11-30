@@ -1,9 +1,10 @@
 // The mod's Git state: following the repository, changing the index, history,
 // commit and amend. The reads themselves are in git-reads.js.
-import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, notify } from "herdr";
 import { batchMatters } from "./watch-filter.js";
 import { readStatus, readFileStatus, readBranchAndRepo, readCommitted, readRemoteHead, readBehind, readLog, readCommitFiles, readRemotes } from "./reads.js";
 import { layoutLanes } from "./model.js";
+import { commitFailureNotification } from "./ops.js";
 
 // Reads must not take optional index locks or start fsmonitor helpers.
 const READ_ONLY = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
@@ -38,8 +39,8 @@ export const gitMethods = {
     return JSON.stringify(this.location());
   },
 
-  git(args, root = this.root, on = this.on) {
-    return exec("git", [...READ_ONLY, ...args], { cwd: root, on });
+  git(args, root = this.root, on = this.on, options = {}) {
+    return exec("git", [...READ_ONLY, ...args], { cwd: root, on, ...options });
   },
 
   // A slow read may finish after the person moved to another repository.
@@ -426,19 +427,36 @@ export const gitMethods = {
     this.note = null;
     cx.notify();
     cx.spawn(async (cx) => {
+      let committing = false;
+      let failure = null;
+      let headChanged = false;
       try {
         if (amend) {
           // Another tool may have moved HEAD since Amend was chosen.
           const head = await this.git(["rev-parse", "--verify", "HEAD"], root, on);
-          if (head.code !== 0 || head.stdout.trim() !== expected) throw Error("The latest commit changed. Choose Amend again before retrying.");
+          if (head.code !== 0) {
+            failure = head;
+            throw Error("Git rev-parse failed");
+          }
+          if (head.stdout.trim() !== expected) {
+            headChanged = true;
+            throw Error("The latest commit changed. Choose Amend again before retrying.");
+          }
         }
         // Smart commit (§4.11 section 4): everything is staged first, new files too.
         if (stageAll) {
           const add = await this.git(["add", "-A"], root, on);
-          if (add.code !== 0) throw Error((add.stderr || add.stdout).trim());
+          if (add.code !== 0) {
+            failure = add;
+            throw Error("Git add failed");
+          }
         }
-        const result = await this.git(["commit", ...(amend ? ["--amend"] : []), "-m", draft.trim()], root, on);
-        if (result.code !== 0) throw Error((result.stderr || result.stdout).trim());
+        committing = true;
+        const result = await this.git(["commit", ...(amend ? ["--amend"] : []), "-m", draft.trim()], root, on, { timeout: 600000 });
+        if (result.code !== 0) {
+          failure = result;
+          throw Error("Git commit failed");
+        }
         this.reload = Date.now();
         setShared("awsome-changes.reload", { root, on: on ?? null, at: this.reload });
         if (this.isCurrent(context)) {
@@ -452,7 +470,12 @@ export const gitMethods = {
           if (after) this.afterGit(() => (after === "push" ? this.pushNow(cx) : this.askSync(cx)), cx);
         }
       } catch (error) {
-        if (this.isCurrent(context)) this.note = `${amend ? "Amend" : "Commit"} failed: ${error.message}`;
+        if (this.isCurrent(context)) {
+          const op = amend ? "Amend" : "Commit";
+          const timedOut = committing && /took longer than|timed out/i.test(error.message);
+          const result = failure ?? { code: 1, stdout: "", stderr: "", timedOut };
+          notify(headChanged ? { title: "Amend failed", body: "Commit changed. Choose Amend again.", level: "error" } : commitFailureNotification(op, result));
+        }
       } finally {
         this.busy = false;
         this.operation = null;

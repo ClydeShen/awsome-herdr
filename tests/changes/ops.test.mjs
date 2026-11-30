@@ -28,6 +28,33 @@ const BACKSLASH = String.fromCharCode(92);
 
 const fail = (over = {}) => ({ code: 1, stdout: "", stderr: "", timedOut: false, timeoutText: "", ...over });
 
+test("commit failure notifications are concise and never expose terminal output", async () => {
+  const { commitFailureNotification } = await import("../../mods/awsome-changes/git/ops.js");
+  const escape = String.fromCharCode(27);
+  const noisy = `${escape}[31mChecking formatting...\nbody's lines must not be longer than 100 characters [body-max-line-length]\ncommit-msg: not a Conventional Commit${escape}[0m`;
+  assert.deepEqual(commitFailureNotification("Commit", fail({ stderr: noisy })), {
+    title: "Commit failed",
+    body: "Git could not complete the operation.",
+    level: "error",
+  });
+  const commitlint = `${escape}[31m✖   body's lines must not be longer than 100 characters [body-max-line-length]${escape}[0m`;
+  assert.deepEqual(commitFailureNotification("Commit", fail({ stderr: commitlint })), {
+    title: "Commit failed",
+    body: "Wrap commit body at 100 characters.",
+    level: "error",
+  });
+  assert.equal(commitFailureNotification("Amend", fail({ stdout: commitlint.replace("100", "72") })).body, "Wrap commit body at 72 characters.");
+  assert.equal(commitFailureNotification("Commit", fail({ stderr: "hook mentions [body-max-line-length]" })).body, "Git could not complete the operation.");
+  assert.deepEqual(commitFailureNotification("Commit", fail({ timedOut: true })), {
+    title: "Commit timed out",
+    body: "Check history before retrying.",
+    level: "error",
+  });
+  const known = commitFailureNotification("Commit", fail({ stderr: `${escape}[31mAuthentication failed${escape}[0m` }));
+  assert.equal(known.body, "Sign-in needed.");
+  assert.equal(known.body.includes(escape), false);
+});
+
 test("the module exports exactly the agreed names", async () => {
   const ops = await import("../../mods/awsome-changes/git/ops.js");
   assert.deepEqual(Object.keys(ops).sort(), [
@@ -38,6 +65,7 @@ test("the module exports exactly the agreed names", async () => {
     "classifyGitError",
     "cleanBranchName",
     "cleanMessage",
+    "commitFailureNotification",
     "diffLimit",
     "fallbackMessage",
     "messagePrompt",
