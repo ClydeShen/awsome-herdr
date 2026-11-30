@@ -14,7 +14,7 @@ export const commitBoxMethods = {
       .id("commit-box")
       .flex_none()
       .px(P.px)
-      .pt(2)
+      .pt(P.px)
       .pb(8)
       .gap(8)
       .when(Boolean(this.note), (el) => el.child(this.renderNote(t)))

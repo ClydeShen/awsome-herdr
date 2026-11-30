@@ -697,8 +697,8 @@ class FileTree extends View {
       .child(
         h_flex()
           .flex_none()
-          .mx(6)
-          .my(4)
+          .mx(P.px)
+          .my(P.px)
           .gap(2)
           .items_center()
           .child(

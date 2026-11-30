@@ -354,7 +354,7 @@ export const searchMethods = {
     return v_flex()
       .flex_1()
       .min_h(0)
-      .child(v_flex().flex_none().mx(6).my(4).gap(P.groupGap).child(search).children(globs))
+      .child(v_flex().flex_none().mx(P.px).my(P.px).gap(P.groupGap).child(search).children(globs))
       .child(
         div()
           .flex_1()
