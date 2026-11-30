@@ -1,12 +1,12 @@
 // The commit box's AI parts and smart commit (docs/REQUIREMENTS.md §4.11 sections 4, 7, 8): a
 // commit message written by an agent's command line, the instruction popover, and committing with
 // nothing staged (VS Code's smart commit).
-import { div } from "gpui-kit";
-import { h_flex, v_flex, Popover, Input, InputState, TextareaState } from "gpui-base";
-import { exec, knownAgents, readTextFile, pickFiles, run, theme } from "herdr";
+import { div, svg } from "gpui-kit";
+import { h_flex, v_flex, Input, InputState, TextareaState, Select, Popup } from "gpui-base";
+import { exec, knownAgents, readTextFile, pickFiles, run, theme, openOverlay, closeOverlay, props, setShared } from "herdr";
 import { AGENT_COMMANDS, pickAgent, truncateDiff, messagePrompt, cleanMessage, fallbackMessage, diffLimit } from "../git/ops.js";
 import { duration } from "../settings.js";
-import { PaneButton, TextBox, MenuOption, codeFont } from "./ui.js";
+import { PaneButton, TextBox, codeFont } from "./ui.js";
 
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 const NO_DIFF = ["--no-color", "--no-ext-diff", "--no-textconv"];
@@ -172,39 +172,45 @@ export const commitGenerateMethods = {
     return Array.isArray(files) ? files.filter((f) => typeof f === "string" && f.trim()).map((f) => f.trim()) : [];
   },
 
-  // ── The two buttons in the box and its hint line ───────────────────────────
-
-  boxTools() {
-    const instructions = Boolean(String(this.settings.commit?.instructionText ?? "").trim()) || this.instructionFiles().length > 0;
-    return h_flex()
-      .absolute()
-      .right(4)
-      .bottom(4)
-      .gap(2)
-      .child(
-        this.canGenerate() || this.generating
-          ? PaneButton({ id: "generate", icon: this.generating ? "stop" : "sparkle", label: this.generateTip(), onClick: (cx) => this.toggleGenerate(cx) })
-          : div()
-              .opacity(0.4)
-              .child(PaneButton({ id: "generate", icon: "sparkle", label: "Generate commit message", onClick: () => {} })),
-      )
-      .child(this.instructionPopover(instructions));
+  generateButton() {
+    return this.canGenerate() || this.generating
+      ? PaneButton({ id: "generate", icon: this.generating ? "stop" : "sparkle", label: this.generateTip(), onClick: (cx) => this.toggleGenerate(cx) })
+      : div()
+          .opacity(0.4)
+          .child(PaneButton({ id: "generate", icon: "sparkle", label: "Generate commit message", onClick: () => {} }));
   },
 
   // ── The instruction popover (section 8) ────────────────────────────────────
 
-  openInstructions(cx) {
-    const files = this.instructionFiles();
+  openInstructions() {
+    openOverlay({
+      mod: "awsome-changes",
+      kind: "dialog",
+      width: 360,
+      height: 620,
+      props: { instruction: { context: this.context, root: this.root, on: this.on, files: this.instructionFiles(), commit: this.settings.commit } },
+    });
+  },
+
+  initInstructionDialog(data, cx) {
+    const files = data.files;
+    this.instructionContext = data.context;
+    this.instrFileId = 0;
+    this.instrFiles = files.map((file) => this.newInstructionFile(file));
+    this.root = data.root;
+    this.on = data.on;
     this.instrText = TextareaState.new({
       placeholder: "e.g. Conventional Commits, imperative mood, under 72 characters",
       rows: 3,
-      value: this.settings.commit?.instructionText ?? "",
+      value: data.commit?.instructionText ?? "",
     });
-    this.instrFile = InputState.new({ placeholder: "No file", value: files[0] ?? "" });
-    this.instrAgent = this.settings.commit?.agent ?? "auto";
-    this.instrCommand = InputState.new({ placeholder: "e.g. my-agent --print", value: this.settings.commit?.command ?? "" });
-    this.instrMore = Math.max(0, files.length - 1);
-    this.instrOpen = true;
+    this.instrAgent = data.commit?.agent ?? "auto";
+    this.instrCommand = InputState.new({ placeholder: "e.g. my-agent --print", value: data.commit?.command ?? "" });
+    this.instrMenu = false;
+    this.instrMenuIndex = 0;
+    this.instrFocus = cx.focus_handle();
+    this.instrMenuFocus = cx.focus_handle();
+    this.instrFocus.focus();
     cx.spawn(async (cx) => {
       this.instrKnown = await knownAgents({ on: this.on }).catch(() => []);
       cx.notify();
@@ -213,68 +219,156 @@ export const commitGenerateMethods = {
   },
 
   // Done writes the text, the first file (the others stay) and the agent to this mod's own mod.json.
-  closeInstructions(save, cx) {
-    this.instrOpen = false;
-    cx.notify();
+  closeInstructions(save) {
+    closeOverlay(props().overlay);
     if (!save) return;
-    const file = this.instrFile.value().trim();
-    const files = [...(file ? [file] : []), ...this.instructionFiles().slice(1)];
+    const files = this.instrFiles.map((file) => file.state.value().trim()).filter(Boolean);
+    setShared("awsome-changes.row-action", {
+      action: "instruction-save",
+      context: this.instructionContext,
+      at: Date.now(),
+      value: { files, text: this.instrText.value().trim(), agent: this.instrAgent, command: this.instrCommand.value().trim() },
+    });
+  },
+
+  saveInstructions(value, cx) {
     this.afterGit(
       () =>
         this.writeOwnSettings([
-          ["commit.instructionText", this.instrText.value().trim(), ""],
-          ["commit.instructionFiles", files, []],
-          ["commit.agent", this.instrAgent, "auto"],
-          ["commit.command", this.instrCommand.value().trim(), ""],
+          ["commit.instructionText", value.text, ""],
+          ["commit.instructionFiles", value.files, []],
+          ["commit.agent", value.agent, "auto"],
+          ["commit.command", value.command, ""],
         ]),
       cx,
     );
   },
 
-  browseInstruction(cx) {
+  newInstructionFile(value = "") {
+    return { id: this.instrFileId++, state: InputState.new({ placeholder: "File path", value }) };
+  },
+
+  browseInstruction(file, cx) {
     cx.spawn(async (cx) => {
       const picked = await pickFiles({ prompt: "Use" }).catch(() => null);
       const path = picked?.[0];
       if (!path) return;
       const slash = path.split(String.fromCharCode(92)).join("/");
       const root = `${(this.root ?? "").split(String.fromCharCode(92)).join("/")}/`;
-      this.instrFile.set_value(slash.toLowerCase().startsWith(root.toLowerCase()) ? slash.slice(root.length) : slash);
+      file.state.set_value(slash.toLowerCase().startsWith(root.toLowerCase()) ? slash.slice(root.length) : slash);
       cx.notify();
     });
   },
 
   agentChoices() {
-    const known = (this.instrKnown ?? []).filter((k) => k.installed && Object.prototype.hasOwnProperty.call(AGENT_COMMANDS, k.key));
-    const auto = pickAgent("auto", this.instrKnown ?? []);
     return [
-      { id: "auto", label: auto ? `Auto (${auto.name})` : "Auto" },
-      ...known.map((k) => ({ id: k.key, label: k.name })),
-      { id: "custom", label: "Custom command…" },
+      { id: "auto", label: "Auto" },
+      { id: "claude", label: "Claude Code" },
+      { id: "codex", label: "Codex" },
+      { id: "gemini", label: "Gemini" },
+      { id: "opencode", label: "OpenCode" },
+      { id: "cursor", label: "Cursor" },
+      { id: "copilot", label: "Copilot" },
+      { id: "custom", label: "Custom command" },
     ];
   },
 
-  instructionPopover(hasInstructions) {
-    const t = theme();
-    const trigger = h_flex()
-      .relative()
-      .child(
-        PaneButton({
-          id: "instruction",
-          icon: "file-text",
-          label: "Commit instruction",
-          active: this.instrOpen,
-          onClick: (cx) => (this.instrOpen ? this.closeInstructions(false, cx) : this.openInstructions(cx)),
-        }),
-      )
-      .when(hasInstructions, (el) => el.child(div().absolute().top(1).right(1).size(6).rounded_full().bg(t.accent)));
-    if (!this.instrOpen) return trigger;
-    const label = (text) => div().text_size(11.5).text_color(t.muted).child(text);
-    const choices = this.agentChoices();
+  instructionDropdown(t, choices) {
+    const open = this.instrMenu;
+    const setOpen = (value, cx) => {
+      this.instrMenu = value;
+      this.instrMenuIndex = Math.max(
+        0,
+        choices.findIndex((c) => c.id === this.instrAgent),
+      );
+      if (value) this.instrMenuFocus.focus();
+      else this.instrFocus.focus();
+      cx.notify();
+    };
+    const pick = (value, cx) => {
+      this.instrAgent = value;
+      setOpen(false, cx);
+    };
     const current = choices.find((c) => c.id === this.instrAgent) ?? choices[0];
+    const trigger = h_flex()
+      .id("instruction-agent-trigger")
+      .w_full()
+      .h(28)
+      .px(10)
+      .gap(6)
+      .items_center()
+      .rounded(7)
+      .border_1()
+      .border_color(t.border)
+      .bg(t.raised)
+      .text_size(13)
+      .text_color(t.foreground)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => setOpen(!open, cx))
+      .child(div().flex_1().truncate().child(current.label))
+      .child(svg(UI("caret-down")).size(12).text_color(t.dim));
+    const menu = v_flex()
+      .id("instruction-agent-menu")
+      .w(200)
+      .max_h(300)
+      .p(5)
+      .gap(1)
+      .rounded(7)
+      .border_1()
+      .border_color(t.border)
+      .bg(t.popover)
+      .track_focus(this.instrMenuFocus)
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") setOpen(false, cx);
+        else if (e.key === "up" || e.key === "down") {
+          this.instrMenuIndex = (this.instrMenuIndex + (e.key === "down" ? 1 : choices.length - 1)) % choices.length;
+          cx.notify();
+        } else if (e.key === "enter" || e.key === "space") pick(choices[this.instrMenuIndex].id, cx);
+        else return;
+        cx.stop_propagation();
+      })
+      .children(
+        choices.map((c, i) =>
+          h_flex()
+            .id(`instruction-agent-${c.id}`)
+            .h(30)
+            .px(8)
+            .gap(8)
+            .items_center()
+            .rounded(6)
+            .text_size(13)
+            .text_color(t.foreground)
+            .cursor_pointer()
+            .role("list_box_option")
+            .aria_selected(c.id === this.instrAgent)
+            .when(i === this.instrMenuIndex, (el) => el.aria_active_descendant().bg(t.selected))
+            .hover((s) => s.bg(t.hover))
+            .on_click((_e, cx) => pick(c.id, cx))
+            .child(div().flex_1().truncate().child(c.label))
+            .when(c.id === this.instrAgent, (el) => el.child(svg(UI("check")).size(12).text_color(t.accent))),
+        ),
+      );
+    return Select.new("instruction-agent")
+      .accessibility_label("Agent")
+      .open(open)
+      .when(open, (el) => el.track_focus(this.instrFocus))
+      .content_focus_handle(this.instrMenuFocus)
+      .on_open_change((value, cx) => setOpen(value, cx))
+      .child(
+        Popup.new("instruction-agent-popup", trigger)
+          .anchor("top_right")
+          .when(open, (el) => el.content(menu)),
+      );
+  },
+
+  renderInstructionDialog() {
+    const t = theme();
+    const label = (text) => div().text_size(13).font_medium().text_color(t.foreground).child(text);
     const textButton = (id, text, onClick) =>
       h_flex()
         .id(id)
-        .h(30)
+        .h(32)
         .px(12)
         .flex_none()
         .items_center()
@@ -287,28 +381,51 @@ export const commitGenerateMethods = {
         .hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => onClick(cx))
         .child(text);
-    const body = v_flex()
-      .id("instruction-body")
-      .w(360)
-      .p(12)
-      .gap(10)
-      .rounded(8)
-      .border_1()
-      .border_color(t.border)
-      .bg(t.popover)
-      .text_size(12)
-      .text_color(t.foreground)
-      .on_key_down((e, cx) => {
-        if (e.key !== "escape") return;
-        cx.stop_propagation();
-        this.closeInstructions(false, cx);
-      })
-      .child(
-        h_flex()
-          .items_center()
-          .child(div().flex_1().text_size(13).font_semibold().child("Commit instruction"))
-          .child(PaneButton({ id: "instruction-close", icon: "x", label: "Close", onClick: (cx) => this.closeInstructions(false, cx) })),
-      )
+    const input = (state) =>
+      Input.new(state)
+        .w_full()
+        .h(28)
+        .px(8)
+        .rounded(7)
+        .border_1()
+        .border_color(t.border)
+        .bg(t.background)
+        .font_family(codeFont())
+        .text_size(13)
+        .text_color(t.foreground);
+    const files = this.instrFiles.map((file) =>
+      h_flex()
+        .id(`instruction-file-row-${file.id}`)
+        .w_full()
+        .gap(8)
+        .items_center()
+        .child(div().flex_1().min_w(0).child(input(file.state)))
+        .when(!this.on, (el) => el.child(textButton(`instruction-browse-${file.id}`, "Browse…", (cx) => this.browseInstruction(file, cx))))
+        .child(
+          div()
+            .id(`instruction-remove-${file.id}`)
+            .size(24)
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(6)
+            .cursor_pointer()
+            .tooltip("Remove file")
+            .hover((s) => s.bg(t.hover))
+            .on_click((_e, cx) => {
+              this.instrFiles = this.instrFiles.filter((f) => f.id !== file.id);
+              cx.notify();
+            })
+            .child(svg(UI("x")).size(16).text_color(t.muted)),
+        ),
+    );
+    const form = v_flex()
+      .id("instruction-form")
+      .flex_1()
+      .min_h(0)
+      .overflow_y_scrollbar()
+      .gap(12)
       .child(
         v_flex()
           .gap(4)
@@ -318,69 +435,43 @@ export const commitGenerateMethods = {
       .child(
         v_flex()
           .gap(4)
-          .child(label("Instruction file"))
+          .child(label("Instruction files"))
+          .children(files)
+          .when(files.length === 0, (el) => el.child(div().text_size(12).text_color(t.dim).child("No instruction files")))
           .child(
-            h_flex()
-              .gap(8)
-              .child(
-                Input.new(this.instrFile)
-                  .flex_1()
-                  .h(30)
-                  .px(10)
-                  .rounded(8)
-                  .border_1()
-                  .border_color(t.border)
-                  .font_family(codeFont())
-                  .text_size(12)
-                  .text_color(t.foreground),
-              )
-              .when(!this.on, (el) => el.child(textButton("instruction-browse", "Browse…", (cx) => this.browseInstruction(cx)))),
+            textButton("instruction-add", "Add file", (cx) => {
+              this.instrFiles.push(this.newInstructionFile());
+              cx.notify();
+            }),
           ),
       )
+      .child(v_flex().gap(4).child(label("Agent")).child(this.instructionDropdown(t, this.agentChoices())))
+      .when(this.instrAgent === "custom", (el) => el.child(v_flex().gap(4).child(label("Custom command")).child(input(this.instrCommand))))
+      .child(div().text_size(12).text_color(t.muted).child("Files are used before the text."));
+    return v_flex()
+      .id("instruction-body")
+      .size_full()
+      .p(18)
+      .gap(12)
+      .rounded(8)
+      .border_1()
+      .border_color(t.border)
+      .bg(t.popover)
+      .text_color(t.foreground)
+      .track_focus(this.instrFocus)
+      .on_key_down((e, cx) => {
+        if (e.key === "escape" && !this.instrMenu) {
+          cx.stop_propagation();
+          this.closeInstructions(false);
+        }
+      })
       .child(
-        v_flex()
-          .gap(4)
-          .child(label("Agent"))
-          .child(
-            v_flex()
-              .gap(1)
-              .children(
-                choices.map((c) =>
-                  MenuOption({
-                    id: `instruction-agent-${c.id}`,
-                    icon: UI(c.id === "custom" ? "terminal" : "robot"),
-                    label: c.label,
-                    selected: c.id === current.id,
-                    onClick: (cx) => {
-                      this.instrAgent = c.id;
-                      cx.notify();
-                    },
-                  }),
-                ),
-              ),
-          ),
+        h_flex()
+          .items_center()
+          .child(div().flex_1().text_size(15).font_semibold().child("Commit instruction"))
+          .child(PaneButton({ id: "instruction-close", icon: "x", label: "Close", onClick: () => this.closeInstructions(false) })),
       )
-      // A custom command line: the prompt and diff are added as its last argument (section 7).
-      .when(this.instrAgent === "custom", (el) =>
-        el.child(
-          v_flex()
-            .gap(4)
-            .child(label("Custom command"))
-            .child(
-              Input.new(this.instrCommand)
-                .h(30)
-                .px(10)
-                .rounded(8)
-                .border_1()
-                .border_color(t.border)
-                .font_family(codeFont())
-                .text_size(12)
-                .text_color(t.foreground),
-            ),
-        ),
-      )
-      .when(this.instrMore > 0, (el) => el.child(div().text_size(11.5).text_color(t.muted).child(`+${this.instrMore} more in settings`)))
-      .child(div().text_size(11.5).text_color(t.muted).whitespace_normal().child("Both are used, the file first."))
+      .child(form)
       .child(
         h_flex()
           .items_center()
@@ -391,19 +482,14 @@ export const commitGenerateMethods = {
               .text_size(12)
               .text_color(t.accent)
               .cursor_pointer()
-              .on_click(() => run("mod.open", { name: "awsome-config" }))
+              .on_click(() => {
+                closeOverlay(props().overlay);
+                run("mod.open", { name: "awsome-config" });
+              })
               .child("Open settings"),
           )
-          .child(textButton("instruction-done", "Done", (cx) => this.closeInstructions(true, cx))),
+          .child(textButton("instruction-done", "Done", () => this.closeInstructions(true))),
       );
-    return Popover.new("instruction-popover")
-      .open(true)
-      .anchor("bottom_right")
-      .on_open_change((open, cx) => {
-        if (!open) this.closeInstructions(false, cx);
-      })
-      .trigger(trigger)
-      .content(body);
   },
 
   // The line under the button: generating, a fallback's reason, or a replaced message.

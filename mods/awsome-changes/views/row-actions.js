@@ -94,7 +94,11 @@ export const rowActionMethods = {
       );
   },
 
-  rowAction({ action, path, paths, scope, dontAsk, value, extra }, cx) {
+  rowAction({ action, path, paths, scope, dontAsk, value, extra, context }, cx) {
+    if (action === "instruction-save") {
+      if (this.isCurrent(context)) this.saveInstructions(value, cx);
+      return;
+    }
     // The Git operations: the More actions menu, their dialogs and the status bar (§4.11).
     if (action.startsWith("git:")) {
       this.gitAction(action, { dontAsk, value, extra, paths }, cx);

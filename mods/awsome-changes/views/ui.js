@@ -112,8 +112,8 @@ export function Message(text, error = false) {
 }
 
 // A multi-line field, the look of Herdr's commit message field.
-// `tools`: buttons sit in the bottom right (the commit box, §4.11 section 7), so the text keeps clear of them.
-export function TextBox({ id, state, focused, label, height = 84, tools = false }) {
+// Embedded fields share the surrounding border with their action button.
+export function TextBox({ id, state, focused, label, height = 84, embedded = false }) {
   const t = theme();
   return Textarea.new(state)
     .id(id)
@@ -121,10 +121,10 @@ export function TextBox({ id, state, focused, label, height = 84, tools = false 
     .h(height)
     .px(10)
     .pt(7)
-    .pb(tools ? 28 : 7)
+    .pb(7)
     .rounded(RADIUS.button)
-    .border_1()
-    .border_color(focused ? t.accent : t.border)
+    .when(!embedded, (el) => el.border_1().border_color(focused ? t.accent : t.border))
+    .when(embedded, (el) => el.flex_1().min_w(0))
     .text_size(TEXT.small)
     .text_color(t.foreground)
     .accessibility_label(label);

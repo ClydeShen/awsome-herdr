@@ -19,11 +19,14 @@ export const commitBoxMethods = {
       .gap(8)
       .when(Boolean(this.note), (el) => el.child(this.renderNote(t)))
       .child(
-        div()
-          .relative()
+        h_flex()
           .w_full()
-          .child(TextBox({ id: "commit-message", state: this.input, focused: this.typing, label: "Commit message", tools: true }))
-          .child(this.boxTools()),
+          .items_start()
+          .rounded(8)
+          .border_1()
+          .border_color(this.typing ? t.accent : t.border)
+          .child(TextBox({ id: "commit-message", state: this.input, focused: this.typing, label: "Commit message", height: 94, embedded: true }))
+          .child(div().flex_none().p(4).child(this.generateButton())),
       )
       .child(this.renderCommitButton())
       .when(Boolean(this.generateHint()), (el) => el.child(this.renderGenerateHint(t)))

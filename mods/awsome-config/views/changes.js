@@ -1,6 +1,6 @@
 import { mkdir } from "fs/promises";
-import { appHome, readTextFile, writeTextFile } from "herdr";
-import { changedValues, equal, fieldsOf, editManifest, rebind } from "../model.js";
+import { appHome, pickFiles, readTextFile, writeTextFile } from "herdr";
+import { changedValues, equal, fieldsOf, editManifest, editFileList, getPath, rebind } from "../model.js";
 
 export const changesMethods = {
   // Writes the copy of this mod's changed values, when it differs.
@@ -18,25 +18,32 @@ export const changesMethods = {
 
   // Changes one setting in a mod's mod.json, the way Herdr's Settings changes its own file:
   // only if nobody changed it meanwhile, else read again and redo.
-  change(name, edits, cx) {
+  change(name, edits, cx, fileEdit = null) {
     cx.spawn(async (cx) => {
       let failed = null;
       for (let attempt = 0; attempt < 3; attempt++) {
         const mod = this.mods.find((m) => m.name === name);
         if (!mod || mod.error) break;
         try {
+          let resolved = edits;
+          if (fileEdit) {
+            const field = mod.fields.find((f) => f.key === fileEdit.key);
+            const result = editFileList(getPath(mod.manifest.settings, fileEdit.key) ?? field?.default, fileEdit.edit);
+            if (result.error) {
+              failed = result.error;
+              break;
+            }
+            resolved = [[fileEdit.key, result.value]];
+          }
           let text = mod.raw;
-          for (const [key, value] of edits) text = editManifest(text, mod.fields.find((f) => f.key === key) ?? { key }, value);
+          for (const [key, value] of resolved) text = editManifest(text, mod.fields.find((f) => f.key === key) ?? { key }, value);
           await writeTextFile(mod.path, text, mod.raw);
           // The copy follows at once, so a reset never reads as a loss.
           mod.raw = text;
           mod.manifest = JSON.parse(text);
           mod.fields = fieldsOf(mod.schema, mod.manifest.settings, window()?.platform);
           await this.keep(mod);
-          for (const [key, value] of edits) {
-            const field = mod.fields.find((f) => f.key === key);
-            if (field?.type === "key") await this.bindKey(name, field, value ?? field.default);
-          }
+          await this.bindEditedKeys(name, mod, resolved);
           failed = null;
           break;
         } catch (e) {
@@ -48,6 +55,31 @@ export const changesMethods = {
       else delete this.notes[`${name}:*`];
       await this.load();
       cx.notify();
+    });
+  },
+
+  async bindEditedKeys(name, mod, edits) {
+    for (const [key, value] of edits) {
+      const field = mod.fields.find((f) => f.key === key);
+      if (field?.type === "key") await this.bindKey(name, field, value ?? field.default);
+    }
+  },
+
+  changeFileList(name, key, edit, cx) {
+    this.change(name, [], cx, { key, edit });
+  },
+
+  browseFileList(name, key, entry, cx) {
+    cx.spawn(async (cx) => {
+      try {
+        const paths = await pickFiles({ prompt: "Select", multiple: entry === null });
+        if (!paths?.length) return;
+        const edit = entry === null ? { kind: "add", paths } : { kind: "replace", ...entry, path: paths[0] };
+        this.changeFileList(name, key, edit, cx);
+      } catch (error) {
+        this.notes[`${name}:${key}`] = `Couldn't choose file: ${error.message}`;
+        cx.notify();
+      }
     });
   },
 

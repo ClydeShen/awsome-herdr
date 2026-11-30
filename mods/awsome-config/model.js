@@ -85,6 +85,12 @@ function typeOf(spec) {
   return guessType(spec.default);
 }
 
+function editorOf(spec) {
+  if (spec["x-editor"] === "multiline" && typeOf(spec) === "text") return "multiline";
+  if (spec["x-editor"] === "file-list" && typeOf(spec) === "list") return "file-list";
+  return null;
+}
+
 // The leaves under a schema's settings, as [dotted key, spec].
 function leaves(node, prefix = "", out = []) {
   for (const [key, spec] of Object.entries(isObject(node?.properties) ? node.properties : {})) {
@@ -122,6 +128,7 @@ export function fieldsOf(schema, settings, platform) {
       action: typeof spec["x-action"] === "string" ? spec["x-action"] : null,
       section: typeof spec["x-section"] === "string" ? spec["x-section"] : "global",
       placeholder: typeof spec["x-placeholder"] === "string" ? spec["x-placeholder"] : null,
+      editor: editorOf(spec),
     };
   });
   const known = new Set(fields.map((f) => f.key));
@@ -183,6 +190,22 @@ export function parseInput(field, text) {
   else if (field.type === "key") value = trimmed.toLowerCase();
   const error = problemWith(field, value);
   return error ? { error } : { value };
+}
+
+// File lists are edited as arrays, never as comma-separated text.
+// A replacement uses the original index and value so concurrent edits cannot be overwritten.
+export function editFileList(current, edit) {
+  const files = Array.isArray(current) ? current.slice() : [];
+  if (edit.kind === "add") return { value: [...files, ...edit.paths] };
+  if (edit.kind === "remove") {
+    const index = files.indexOf(edit.previous);
+    if (index < 0 || files.lastIndexOf(edit.previous) !== index) return { error: "File list changed. Try again." };
+    files.splice(index, 1);
+    return { value: files };
+  }
+  if (files[edit.index] !== edit.previous) return { error: "File list changed. Try again." };
+  files[edit.index] = edit.path;
+  return { value: files };
 }
 
 // How a value reads in a text box.

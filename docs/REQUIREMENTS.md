@@ -1644,22 +1644,21 @@ Comment: <body>
 - **只在点按钮时发送**：不点就不会把代码发给任何 agent（README 写明）。
 
 **8 commit 说明**（Copilot 的 `commitMessageGeneration.instructions`：文字和文件都用上）
-- 设置两项：`commit.instructionText`（一段文字）和 `commit.instructionFiles`（文件路径的列表）。效果同 Copilot 的 `{ text }` / `{ file }` 列表（文件在前、文字在后，都用上），但拆成两项：awsome-config 的列表只支持字符串，这样两项都能在设置窗口里直接改（2026-11-29）。文件路径相对**仓库根目录**（每个仓库可以有自己的说明文件），也可以是绝对路径；读不到的文件跳过，并在提示行写 `Instruction file not found: <路径>`。没有约定的默认文件名（Copilot 也没有）。
-- **弹层**（画板 07；点 `file-text` 打开，贴着按钮，Herdr 的 `Popover`；宽 360、`popover` 底、1px `border`、圆角 8、`p 12`、`gap 10`）：
-  - 标题 `Commit instruction`（13 semibold）+ 右上角 ×。
-  - `Instruction text`：多行输入框（提交框的样子，高 64），占位 `e.g. Conventional Commits, imperative mood, under 72 characters`。
-  - `Instruction file`：单行输入框（等宽 12）+ 右边文字按钮 `Browse…`（`pickFiles()`，只在本机可用；选到仓库里的文件时存成相对路径）。
-  - `Agent`：下拉（awsome-menu 菜单）：`Auto (Claude Code)`、对照表里装了的每一个、`Custom command…`。选 `Custom command…` 时下面多一个单行输入框 `Custom command`（等宽 12，占位 `e.g. my-agent --print`），提示词和 diff 作为它的最后一个参数；awsome-config 里的 `Agent` 下拉列出对照表的全部（schema 是固定的，装没装看不出来），选了没装的会在生成时退回文件名并写明原因。
-  - 一行说明（11.5、`muted`）：`Both are used, the file first.`（"只在点生成时发送"写在 README，弹层里不重复）
-  - 底部：左边链接样式的 `Open settings`（打开 awsome-config 的 Changes 页），右边主按钮 `Done`。
-  - 点 `Done` 时把改过的值写回 awsome-changes 自己的 `mod.json`（边界一段的写法）；弹层只是快捷入口；多个说明文件在 awsome-config 里编辑。弹层编辑那段文字和第一个文件；文件不止一个时多一行 `+2 more in settings`。
+- 设置 `commit.instructionText`（一段文字）和 `commit.instructionFiles`（文件路径列表）；文件按列表顺序在前、文字在后，都用上。路径相对**仓库根目录**，也可以是绝对路径；读不到的文件跳过，并在提示行写 `Instruction file not found: <路径>`。没有约定的默认文件名。
+- **共同表单**（2026-11-30 用户确认：awsome-config 的 Commit 设置和提交框 `file-text` 打开的表单布局、字段顺序、控件及文字相同；两处容器不同，不再只在弹层编辑第一个文件）。预览确定统一方向；实现前按设计系统复核并截图确认全部状态。来源：`design/tokens.json` 的 `settings` 和 `confirm`、awsome-config 的输入框和下拉；颜色用 Herdr 语义令牌，不另造一套。
+  - 依次为 `Instruction text`、`Instruction files`、`Agent`，选自定义时再显示 `Custom command`，末尾说明 `Files are used before the text.`。标签和选项用界面字体；Agent 下拉用 **13px 界面字体**，路径及命令用等宽字体。设置页保留自己的页面导航和设置重置机制，对话框保留自己的标题与关闭按钮；共同字段的布局不因所在容器改变。
+  - `Instruction text` 是 64px 高多行输入，占位 `e.g. Conventional Commits, imperative mood, under 72 characters`。输入框、下拉遵循 awsome-config 控件：高 28、圆角 7、1px 边框、字号 13；输入框背景 `background`，下拉触发器背景 `raised`。输入框聚焦边框 `accent`，文本框宽度随容器收缩。多行框的 64px 是该字段内容高度，不改变同族边框、字体和颜色。
+  - `Instruction files` 逐项显示，每项一行：路径输入、`Browse…`、删除 ×；`Add file` 添加一项，空列表显示 `No instruction files`。保留路径的原顺序，不因编辑一项丢掉其他项。`Browse…` 用 Herdr `pickFiles()`，仅作用于本机路径；本机仓库内选择的文件存为相对路径，其他存绝对路径。远程仓库不显示本机浏览入口，仍能手动添加、编辑、删除远程路径。窄宽度时路径输入让位但保留浏览和删除操作；多项超出可用高度时滚动，不遮住对话框底部按钮。
+  - `Agent` 是与 awsome-config 同样的收起式下拉，`Auto`、已支持的 agent 及 `Custom command…` 用同样顺序和标签；Auto 仍按运行机器上已安装的 agent 选择，选中不可用的 agent 时生成退回文件名并显示原因。下拉行、图标和选中状态沿用 `design/tokens.json` 的 `menu`；选 `Custom command…` 时显示单行命令输入，占位 `e.g. my-agent --print`，提示词和 diff 作为最后一个参数。
+  - 按钮沿用 `confirm.button` 高 32、圆角 8、`raised` 底和 `input` 边框；删除图标按钮沿用 `settings.iconButton` 24、`settings.iconRadius` 6，图标用现有设计系统。输入、下拉、文件操作、按钮均可键盘访问；下拉支持方向键、Enter 选择、Esc 收起并回到触发控件，关闭下拉不同时关闭对话框。
+- **对话框**：点 `file-text` 打开 Herdr 居中 `dialog`，标题 `Commit instruction`，右上角 ×；容器及按钮间距使用 `confirm` 令牌，表单内容使用上述共同字段。底部有 `Open settings` 和 `Done`；需要时内容区滚动、按钮保持可见。对话框中编辑的是草稿，`Done` 才写回 awsome-changes 自己的 `mod.json`；×、Esc 或关闭时放弃对话框草稿，保留提交框草稿。`Open settings` 先关闭对话框再打开设置，避免遮挡；未点 `Done` 的对话框改动不保存。设置页沿用既有设置保存行为。
 
 **9 出错**（出错留在原处，§2.6）
 - Git 操作失败：Changes 面板提交框上方现有的错误行（`ansi1`、12、换行）写 `<操作> failed: <原因>`，原因按 Git 的输出归类：被拒（`rejected`）→ `the remote has commits you don't have. Pull first.`；要登录（`Authentication failed`、`could not read Username`、`Permission denied (publickey)`、`Host key verification failed`）→ `sign-in needed.`；没有远端 → `this repository has no remotes.`；本地改动会被覆盖 → `your local changes would be overwritten. Commit or stash them first.`；超时 → `it took longer than 2 minutes.`；其它 → Git 的 stderr 最后一行（最多 200 字）。
 - **要登录时**错误行右边多一个文字按钮 `Run in terminal`：`terminal.open { argv: ["git", …同一条命令], folder: <仓库>, place: "down", name: "git push" }`，在终端里你可以输入凭据；终端里成功后，凭据由系统记住，下一次面板直接能用。终端结束后 Changes 自动刷新（watch 已有）。
 - 错误行在下一次 Git 操作开始时清掉；也可以点它右边的 × 关掉。
 
-**有去有回**（登记 `design/flows.json`）：`…` 菜单（去：按钮；回：Esc、点外面）；选择框 / 输入框（去：菜单项、状态栏分支项；回：Esc、`Cancel`、点 `Esc` 小签）；各确认框（回：Esc、`Cancel`）；说明弹层（去：`file-text`；回：×、`Done`、Esc、点外面）；`View Stash` 的详情块（回：详情块的 ×、Esc，§4.6a）；`Run in terminal` 打开的终端（回：终端自己关）。
+**有去有回**（登记 `design/flows.json`）：`…` 菜单（去：按钮；回：Esc、点外面）；选择框 / 输入框（去：菜单项、状态栏分支项；回：Esc、`Cancel`、点 `Esc` 小签）；各确认框（回：Esc、`Cancel`）；说明对话框（去：`file-text`；回：×、`Done`、Esc）；`View Stash` 的详情块（回：详情块的 ×、Esc，§4.6a）；`Run in terminal` 打开的终端（回：终端自己关）。
 
 **惯例**（`design/conventions.json`）：`scm-action-button`、`scm-more-actions`、`scm-statusbar-sync`、`scm-checkout-picker`、`scm-stash`、`scm-undo-commit`、`scm-smart-commit`、`scm-autofetch`、`scm-generate-message`。
 

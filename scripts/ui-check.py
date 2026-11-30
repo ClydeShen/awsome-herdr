@@ -328,7 +328,7 @@ def c7_menus():
     for path, src in mod_js():
         code = strip_comments(src)
         for m in re.finditer(r"""label:\s*"([^"]+)\"""", code):
-            words = re.findall(r"[A-Za-z][\w'’]*", m[1])
+            words = re.findall(r"[A-Za-z][\w'’]*", m[1].replace("Claude Code", "Claude"))
             bad = [w for w in words[1:] if w[0].isupper() and w not in PROPER and not w.isupper()]
             if bad:
                 line = code[: m.start()].count("\n") + 1
