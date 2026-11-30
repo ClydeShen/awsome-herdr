@@ -305,3 +305,48 @@ export function resultPreviewRows(text) {
   }
   return rows;
 }
+
+/** Clamp the bottom Result pane height to `[120, max(120, totalHeight - 160)]`. */
+export function clampResultHeight(height, totalHeight) {
+  const max = Math.max(120, Math.round(totalHeight) - 160);
+  return Math.max(120, Math.min(max, Math.round(height)));
+}
+
+/** 1-based file line number for an inline or split conflict diff row, or null. */
+export function fileLineOfDiffRow(row) {
+  if (!row) return null;
+  if (row.kind === "pair") {
+    return row.left?.old ?? row.right?.next ?? null;
+  }
+  if (typeof row.next === "number") return row.next;
+  if (typeof row.old === "number") return row.old;
+  return null;
+}
+
+/** Nearest 1-based file line number around `index` (forward then backward), or 1. */
+export function fileLineAtDiffIndex(rows, index) {
+  if (!rows?.length) return 1;
+  const start = Math.max(0, Math.min(rows.length - 1, index));
+  for (let i = start; i < rows.length; i++) {
+    const line = fileLineOfDiffRow(rows[i]);
+    if (line !== null) return line;
+  }
+  for (let i = start - 1; i >= 0; i--) {
+    const line = fileLineOfDiffRow(rows[i]);
+    if (line !== null) return line;
+  }
+  return 1;
+}
+
+/** First diff row index whose file line is >= `fileLine`, or last lined row if past end. */
+export function diffIndexForFileLine(rows, fileLine) {
+  if (!rows?.length) return 0;
+  let last = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const line = fileLineOfDiffRow(rows[i]);
+    if (line === null) continue;
+    last = i;
+    if (line >= fileLine) return i;
+  }
+  return last;
+}

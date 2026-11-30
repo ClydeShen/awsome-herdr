@@ -1689,8 +1689,9 @@ Comment: <body>
   - 右侧按钮：多于 1 个冲突时显示 `Prev` / `Next`（同步居中滚动顶部对比视图与底部 Result 预览，右侧以 `1px × 14px` `t.border` 分隔）；本机有按块撤销栈时显示 `Undo`（同步支持 `Ctrl+Z` / `Cmd+Z` 撤销）；之后为 `Accept current`、`Accept incoming`、`Stage`。
   - **Stage 防误触与主按钮提升**：仍有冲突标记（`conflictCount > 0`）时点击 `Stage` 弹出 `confirm.js` 二次确认（`Stage <file> with unresolved conflicts?`，红色 `Stage anyway`）；全部冲突块已解决（`conflictCount === 0`）时 `Stage` 升为主色（`t.accent` / `t.accent_foreground`）并直接暂存。
 - **底部实时合并结果预览（`Result` 面板）**：
-  - 冲突文本文件在顶部对比视图下方固定分出下半区 `Result` 预览面板（`flex_1().min_h(0)`，顶部分隔线 `t.border`），标题栏高 `28px` 显示 `Result`、剩余未解决数或 `Ready to stage`（`t.done`）及总行数；
-  - 虚拟列表展示工作区完整文件内容（保留原行号与语法高亮，冲突块以 `t.ansi5` 淡底与标记高亮），每次 `Current` / `Incoming` / `Both` / `Undo` 写盘后实时刷新；全部冲突块解决后仍保留预览，便于在 `Stage` 前检查最终合并结果。
+  - 冲突文本文件在顶部对比视图下方分出下半区 `Result` 预览面板，顶部带 `6px` 可上下拖拽分隔条（限制高度 `[120, 总高 - 160]`，高度持久化在 `localStorage`）；标题栏高 `28px` 显示 `Result`、剩余未解决数或 `Ready to stage`（`t.done`）及总行数；
+  - 虚拟列表展示工作区完整文件内容（保留原行号与语法高亮，冲突块以 `t.ansi5` 淡底与标记高亮），每次 `Current` / `Incoming` / `Both` / `Undo` 写盘后实时刷新；全部冲突块解决后仍保留预览，便于在 `Stage` 前检查最终合并结果；
+  - **双向同步滚动**：在顶部对比视图或底部 `Result` 面板使用滚轮 / 触控板上下滚动时，按文件行号双向同步滚动另一侧（受限于 Herdr `VirtualListScrollHandle` 仅提供行级 `scroll_to_item`，拖拽滚动条滑块不触发 `on_scroll_wheel`）。
 - **按块操作按钮**（仅本机仓库 `!this.on`，`layoutWidth >= 380`）：
   - Inline 与 Split 视图的冲突块标题行高度固定为 `28px`（`CONFLICT_HEADER_HEIGHT = 28`），右侧绘制带 `8px` 间距的紧凑按钮：`Current`（宽 `70`，附 `6px` `t.accent` 圆点）、`Incoming`（宽 `78`，附 `6px` `t.ansi2` 圆点）、`Both`（宽 `46`），距右边 `12px`，高 `min(20, rowHeight - 6)`；遵循虚拟列表规则（C20），行内不注册事件处理器，由 `diff-viewport` 根据坐标命中测试处理悬停高亮（`t.hover`）与点击。
   - 点击后读取工作区文件，调用纯函数 `resolveBlock(raw, blockIndex, choice)` 仅替换目标块（保留原换行符 `\r\n` / `\n`、末尾换行及未关闭标记），以 `writeTextFile(absPath, next, raw)` 原子写回，压入内存撤销栈（最多 20 步）并广播 `awsome-changes.reload` 刷新视图；文件在外部变化或写入失败时提示错误并刷新。

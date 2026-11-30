@@ -400,6 +400,7 @@ export const diffMethods = {
     const root = Panel({ id: "awsome-changes-diff", framed: false })
       .track_focus(this.focus)
       .on_key_down((e, cx) => this.diffKeyDown(e, cx))
+      .on_window_mouse_move((e, cx) => this.handleDiffWindowMouseMove(e, cx))
       .on_window_mouse_up("left", (_e, cx) => this.handleDiffMouseUp(cx));
     const split = this.diffLayout === "split";
     const file = this.diffFile();
@@ -411,12 +412,25 @@ export const diffMethods = {
     if (showResult) {
       root.child(
         v_flex()
+          .id("diff-conflict-split")
           .flex_1()
           .min_h(0)
-          .when(split, (el) => el.child(this.renderColumnTitles()))
-          .child(this.renderDiffRows(split)),
+          .on_size_change((size, cx) => {
+            const h = size.height / zoomScale();
+            if (Math.abs(h - (this.conflictSplitHeight || 0)) > 1) {
+              this.conflictSplitHeight = h;
+              cx.notify();
+            }
+          })
+          .child(
+            v_flex()
+              .flex_1()
+              .min_h(0)
+              .when(split, (el) => el.child(this.renderColumnTitles()))
+              .child(this.renderDiffRows(split)),
+          )
+          .child(this.renderConflictResult()),
       );
-      root.child(this.renderConflictResult());
     } else {
       if (split) root.child(this.renderColumnTitles());
       root.child(this.renderDiffRows(split));
@@ -523,6 +537,7 @@ export const diffMethods = {
       .on_mouse_move((e, cx) => this.handleDiffMouseMove(e, cx, sizes, items, split, layoutWidth, codeX))
       .on_mouse_down("left", (e, cx) => this.handleDiffMouseDown(e, cx, sizes, items, split, layoutWidth, codeX))
       .on_hover((over, cx) => this.handleDiffHover(over, cx))
+      .on_scroll_wheel((e, cx) => this.onDiffWheel(e, cx, sizes, rows))
       .child(split ? this.scrollsTogether(list) : this.scrollsSideways(list))
       .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0());
   },

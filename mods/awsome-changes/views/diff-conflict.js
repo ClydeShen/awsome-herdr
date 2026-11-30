@@ -2,8 +2,16 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { theme } from "herdr";
-import { CONFLICT_HEADER_HEIGHT, conflictHeaderButtons, nextConflictIndex } from "../git/conflict.js";
-import { TEXT, SIZE, codeFont, codeSize } from "./ui.js";
+import {
+  CONFLICT_HEADER_HEIGHT,
+  clampResultHeight,
+  conflictHeaderButtons,
+  diffIndexForFileLine,
+  fileLineAtDiffIndex,
+  nextConflictIndex,
+} from "../git/conflict.js";
+import { itemAt } from "../review-layout.js";
+import { TEXT, SIZE, codeFont, codeSize, zoomScale } from "./ui.js";
 import { TextButton } from "./ui-controls.js";
 
 const CHAR_WIDTH = 0.62;
@@ -136,6 +144,41 @@ export const diffConflictMethods = {
       );
   },
 
+  startResultResize(e, cx) {
+    const startH = this.resultHeight ?? Math.round((this.conflictSplitHeight || 600) * 0.5);
+    this.resizingResult = { startY: e.position.y / zoomScale(), startH };
+    cx.stop_propagation();
+    cx.notify();
+  },
+
+  onDiffWheel(e, cx, sizes, rows) {
+    if (!this.resultRows?.length || !this.resultScroll || e.modifiers?.shift || Math.abs(e.delta.y) === 0) return;
+    if (this.diffSyncPending) return;
+    this.diffSyncPending = true;
+    cx.timer.after(16, () => {
+      this.diffSyncPending = false;
+      const offsetY = this.diffScroll?.offset()?.y ?? 0;
+      const hit = itemAt(offsetY, sizes);
+      const line = fileLineAtDiffIndex(rows, hit ? hit.index : 0);
+      const target = Math.max(0, Math.min(this.resultRows.length - 1, line - 1));
+      this.resultScroll.scroll_to_item(target, "top");
+    });
+  },
+
+  onResultWheel(e, cx) {
+    if (!this.resultRows?.length || !this.diffScroll || e.modifiers?.shift || Math.abs(e.delta.y) === 0) return;
+    if (this.resultSyncPending) return;
+    this.resultSyncPending = true;
+    cx.timer.after(16, () => {
+      this.resultSyncPending = false;
+      const offsetY = this.resultScroll?.offset()?.y ?? 0;
+      const topLine = Math.floor(offsetY / rowHeight()) + 1;
+      const rows = this.diffLayout === "split" ? (this.pairedRows ?? []) : this.rows;
+      const target = diffIndexForFileLine(rows, topLine);
+      this.diffScroll.scroll_to_item(target, "top");
+    });
+  },
+
   renderConflictResult() {
     const t = theme();
     const rows = this.resultRows ?? [];
@@ -146,6 +189,7 @@ export const diffConflictMethods = {
     const unresolved = this.conflictCount > 0;
     const statusText = unresolved ? `${this.conflictCount} unresolved` : "Ready to stage";
     const lineLabel = `${rows.length} ${rows.length === 1 ? "line" : "lines"}`;
+    const fixedH = this.resultHeight ? clampResultHeight(this.resultHeight, this.conflictSplitHeight || 600) : null;
     const list = v_virtual_list(
       listId,
       rows.length,
@@ -157,10 +201,21 @@ export const diffConflictMethods = {
       .size_full();
     return v_flex()
       .id("diff-conflict-result")
-      .flex_1()
-      .min_h(0)
-      .border_t(1)
-      .border_color(t.border)
+      .when(Boolean(fixedH), (el) => el.h(fixedH).flex_none())
+      .when(!fixedH, (el) => el.flex_1().min_h(0))
+      .child(
+        div()
+          .id("diff-result-resize")
+          .h(6)
+          .w_full()
+          .flex_none()
+          .cursor_row_resize()
+          .bg(t.raised)
+          .border_t(1)
+          .border_color(this.resizingResult ? t.accent : t.border)
+          .hover((s) => s.border_color(t.accent))
+          .on_mouse_down("left", (e, cx) => this.startResultResize(e, cx)),
+      )
       .child(
         h_flex()
           .h(SIZE.row)
@@ -191,6 +246,7 @@ export const diffConflictMethods = {
           .relative()
           .font_family(codeFont())
           .text_size(codeSize())
+          .on_scroll_wheel((e, cx) => this.onResultWheel(e, cx))
           .child(div().id("diff-result-x").size_full().overflow_x_scrollbar().child(div().w_full().min_w(width).h_full().child(list)))
           .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0()),
       );

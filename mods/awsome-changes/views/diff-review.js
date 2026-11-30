@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, TextareaState, VirtualListScrollHandle } from "gpui-base";
 import { agents, theme } from "herdr";
 import { canAdd, newComment, sendState } from "../review.js";
-import { hitConflictButton } from "../git/conflict.js";
+import { clampResultHeight, hitConflictButton } from "../git/conflict.js";
 import { GEOMETRY, extendDraft, formButtons, formHeight, hitButton, itemAt, sideLine, sideLines } from "../review-layout.js";
 import { addComment, codeForRange, deleteComment, pickReviewAgent, updateComment } from "../review-store.js";
 import { TEXT, codeFont, zoomScale } from "./ui.js";
@@ -77,6 +77,12 @@ export const diffReviewMethods = {
     this.diffScroll = VirtualListScrollHandle.new();
     this.resultScroll = VirtualListScrollHandle.new();
     this.resultRows = [];
+    const savedH = Number(localStorage.getItem("conflict-result-height"));
+    this.resultHeight = Number.isFinite(savedH) && savedH >= 120 ? savedH : null;
+    this.resizingResult = null;
+    this.conflictSplitHeight = 600;
+    this.diffSyncPending = false;
+    this.resultSyncPending = false;
     this.diffViewportWidth = 600;
     this.hoverAnchor = null;
     this.hoverConflictBtn = null;
@@ -236,7 +242,23 @@ export const diffReviewMethods = {
     }
   },
 
+  handleDiffWindowMouseMove(event, cx) {
+    if (!this.resizingResult) return;
+    const dy = this.resizingResult.startY - event.position.y / zoomScale();
+    const next = clampResultHeight(this.resizingResult.startH + dy, this.conflictSplitHeight || 600);
+    if (next !== this.resultHeight) {
+      this.resultHeight = next;
+      cx.notify();
+    }
+  },
+
   handleDiffMouseUp(cx) {
+    if (this.resizingResult) {
+      this.resizingResult = null;
+      if (this.resultHeight) localStorage.setItem("conflict-result-height", String(this.resultHeight));
+      cx.notify();
+      return;
+    }
     if (!this.dragAnchor) return;
     const range = this.dragRange ?? { side: this.dragAnchor.side, start: this.dragAnchor.line, end: this.dragAnchor.line };
     this.dragAnchor = null;

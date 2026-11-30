@@ -15,6 +15,10 @@ import {
   hitConflictButton,
   nextConflictIndex,
   resultPreviewRows,
+  clampResultHeight,
+  fileLineOfDiffRow,
+  fileLineAtDiffIndex,
+  diffIndexForFileLine,
 } from "../../mods/awsome-changes/git/conflict.js";
 import { changedFiles, conflictRows } from "../../mods/awsome-changes/git/model.js";
 
@@ -176,4 +180,32 @@ test("resultPreviewRows classifies plain, marker, conflict, and resolved lines",
     ["plain", "plain", "plain"],
   );
   assert.equal(cleanPreview[1].text, "theirs");
+});
+
+test("clampResultHeight and bidirectional diff/result line mapping", () => {
+  assert.equal(clampResultHeight(50, 600), 120);
+  assert.equal(clampResultHeight(500, 600), 440);
+  assert.equal(clampResultHeight(260.4, 600), 260);
+  assert.equal(clampResultHeight(200, 220), 120);
+
+  const inlineRows = [
+    { kind: "@", text: "Conflict 1 of 1 · line 10", conflictIndex: 0 },
+    { kind: " ", old: 8, next: 8, text: "ctx" },
+    { kind: "yours", old: 11, next: 11, text: "ours" },
+    { kind: "incoming", old: 13, next: 13, text: "theirs" },
+  ];
+  assert.equal(fileLineOfDiffRow(inlineRows[0]), null);
+  assert.equal(fileLineOfDiffRow(inlineRows[1]), 8);
+  assert.equal(fileLineAtDiffIndex(inlineRows, 0), 8);
+  assert.equal(diffIndexForFileLine(inlineRows, 11), 2);
+  assert.equal(diffIndexForFileLine(inlineRows, 99), 3);
+
+  const splitRows = [
+    { kind: "@", text: "Conflict 1 of 1 · line 10", conflictIndex: 0 },
+    { kind: "pair", left: { kind: "yours", old: 11, text: "a" }, right: { kind: "incoming", next: 13, text: "b" } },
+    { kind: "pair", left: null, right: { kind: "incoming", next: 14, text: "c" } },
+  ];
+  assert.equal(fileLineOfDiffRow(splitRows[1]), 11);
+  assert.equal(fileLineOfDiffRow(splitRows[2]), 14);
+  assert.equal(diffIndexForFileLine(splitRows, 14), 2);
 });
