@@ -1,5 +1,6 @@
 // Pure conflict resolution and in-progress Git operation logic (docs/REQUIREMENTS.md §4.12).
 // No Herdr APIs or filesystem access belong here, so node can test every rule.
+import { expandTabs } from "./model.js";
 
 const POSITIVE_INT = /^\d+$/;
 
@@ -274,4 +275,33 @@ export function nextConflictIndex(current, count, delta) {
   if (count <= 0) return -1;
   if (current < 0 || current >= count) return delta >= 0 ? 0 : count - 1;
   return (((current + delta) % count) + count) % count;
+}
+
+function classifyBlockLine(block, index, text) {
+  if (index === block.start) return { kind: "marker", text, conflictIndex: block.index };
+  if (index === block.baseMarker || index === block.divider || index === block.end) return { kind: "marker", text };
+  return { kind: "conflict", text };
+}
+
+/**
+ * Full-file rows for the live bottom Result preview pane on a conflicted file.
+ * Highlights unresolved conflict blocks and keeps line numbers aligned with disk.
+ */
+export function resultPreviewRows(text) {
+  if (typeof text !== "string" || text === "") return [];
+  const { lines, blocks } = parseConflictBlocks(text);
+  const rows = [];
+  let blockIdx = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    while (blockIdx < blocks.length && i > blocks[blockIdx].end) blockIdx++;
+    const block = blocks[blockIdx];
+    const expanded = expandTabs(lines[i]);
+    if (block && i >= block.start && i <= block.end) {
+      rows.push({ line: i + 1, ...classifyBlockLine(block, i, expanded) });
+    } else {
+      rows.push({ line: i + 1, kind: "plain", text: expanded });
+    }
+  }
+  return rows;
 }

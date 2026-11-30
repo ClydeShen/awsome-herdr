@@ -14,6 +14,7 @@ import {
   conflictHeaderButtons,
   hitConflictButton,
   nextConflictIndex,
+  resultPreviewRows,
 } from "../../mods/awsome-changes/git/conflict.js";
 import { changedFiles, conflictRows } from "../../mods/awsome-changes/git/model.js";
 
@@ -153,4 +154,26 @@ test("model exposes conflictCode and conflictIndex", () => {
   assert.equal(rows.count, 1);
   assert.equal(rows.inline[0].conflictIndex, 0);
   assert.equal(rows.split[0].conflictIndex, 0);
+});
+
+test("resultPreviewRows classifies plain, marker, conflict, and resolved lines", () => {
+  assert.deepEqual(resultPreviewRows(""), []);
+  const text = ["top", "<<<<<<< HEAD", "\tours", "=======", "theirs", ">>>>>>> b", "end"].join("\r\n");
+  const preview = resultPreviewRows(text);
+  assert.equal(preview.length, 7);
+  assert.deepEqual(preview[0], { line: 1, kind: "plain", text: "top" });
+  assert.deepEqual(preview[1], { line: 2, kind: "marker", text: "<<<<<<< HEAD", conflictIndex: 0 });
+  assert.deepEqual(preview[2], { line: 3, kind: "conflict", text: "    ours" });
+  assert.deepEqual(preview[3], { line: 4, kind: "marker", text: "=======" });
+  assert.deepEqual(preview[4], { line: 5, kind: "conflict", text: "theirs" });
+  assert.deepEqual(preview[5], { line: 6, kind: "marker", text: ">>>>>>> b" });
+  assert.deepEqual(preview[6], { line: 7, kind: "plain", text: "end" });
+
+  const resolved = resolveBlock(text, 0, "incoming");
+  const cleanPreview = resultPreviewRows(resolved);
+  assert.deepEqual(
+    cleanPreview.map((r) => r.kind),
+    ["plain", "plain", "plain"],
+  );
+  assert.equal(cleanPreview[1].text, "theirs");
 });

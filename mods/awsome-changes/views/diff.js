@@ -1,14 +1,13 @@
 // The diff: opening a file in the centre tab, reading it, and drawing it.
 import { div } from "gpui-kit";
-import { h_flex, Scrollbar, v_virtual_list } from "gpui-base";
+import { h_flex, v_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, readTextFile, theme, shared, setShared, run, layout } from "herdr";
 import { diffRows, splitDiffRows, conflictRows } from "../git/model.js";
-import { CONFLICT_HEADER_HEIGHT, conflictHeaderButtons, nextConflictIndex } from "../git/conflict.js";
+import { CONFLICT_HEADER_HEIGHT, resultPreviewRows } from "../git/conflict.js";
 import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.js";
 import { commentsForFile } from "../review-store.js";
 import { WHOLE_FILE_LINES, languageOf, syntaxColors, tokenizeLine } from "../syntax.js";
 import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL, UiIcon, isLightTheme, zoomScale } from "./ui.js";
-import { TextButton } from "./ui-controls.js";
 import { fileIcon } from "../file-icons.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
@@ -235,7 +234,8 @@ export const diffMethods = {
     if (text === null) return { message: "Conflict: cannot read this file. It may be binary or too large." };
     if (text.includes("\0")) return { message: "Conflict: binary file, no text diff." };
     const rows = conflictRows(text);
-    return rows ? { rows } : { message: "No conflict markers left. Stage the file to mark it resolved." };
+    const resultRows = resultPreviewRows(text);
+    return rows ? { rows, resultRows } : { message: "No conflict markers left. Stage the file to mark it resolved.", resultRows };
   },
 
   showRows(rows, paired) {
@@ -269,6 +269,7 @@ export const diffMethods = {
         if (isStale()) return;
         this.freshLines = content.freshLines ?? null;
         this.conflictCount = content.conflict?.count ?? 0;
+        this.resultRows = content.resultRows ?? [];
         if (content.conflict) this.showRows(content.conflict.inline, content.conflict.split);
         else this.showLines(content.lines);
       } catch (error) {
@@ -291,8 +292,8 @@ export const diffMethods = {
     if (this.scope === "patch") return { lines: file.patch?.split(/\r?\n/) ?? [NO_PATCH] };
     if (file.fresh) return this.readFreshFile(path, root, on);
     if (file.conflict) {
-      const { rows, message } = await this.readConflict(path, root, on);
-      return rows ? { conflict: rows } : { lines: [message] };
+      const { rows, message, resultRows } = await this.readConflict(path, root, on);
+      return rows ? { conflict: rows, resultRows } : { lines: [message], resultRows };
     }
     return { lines: await this.readDiffLines(file, path, root, on) };
   },
@@ -402,137 +403,29 @@ export const diffMethods = {
       .on_window_mouse_up("left", (_e, cx) => this.handleDiffMouseUp(cx));
     const split = this.diffLayout === "split";
     const file = this.diffFile();
+    const showResult = Boolean(file?.conflict && this.resultRows?.length > 0);
     if (!this.layoutUsesOurHeader()) root.child(this.renderFileRow());
     if (file?.conflict) root.child(this.renderConflictBar(file));
     if (this.error || this.note) root.child(Message(this.error || this.note, true));
     if (this.diffLoading && !this.rows.length) root.child(Message("Loading diff…"));
-    if (split) root.child(this.renderColumnTitles());
-    root.child(this.renderDiffRows(split));
+    if (showResult) {
+      root.child(
+        v_flex()
+          .flex_1()
+          .min_h(0)
+          .when(split, (el) => el.child(this.renderColumnTitles()))
+          .child(this.renderDiffRows(split)),
+      );
+      root.child(this.renderConflictResult());
+    } else {
+      if (split) root.child(this.renderColumnTitles());
+      root.child(this.renderDiffRows(split));
+    }
     if (this.truncated) {
       const limit = this.settings.limits.diff_lines.toLocaleString();
       root.child(Message(`Showing the first ${limit} lines.`));
     }
     return root;
-  },
-
-  conflictStatus(file, t) {
-    if (this.conflictCount > 0) {
-      const active = this.activeConflict >= 0 && this.activeConflict < this.conflictCount;
-      const text = active ? `Conflict ${this.activeConflict + 1} of ${this.conflictCount}` : this.conflictLabel();
-      return { text, color: t.ansi5 };
-    }
-    if (!file.conflictKind?.includes("deleted")) return { text: "All conflicts resolved", color: t.done };
-    return { text: `Conflict: ${file.conflictKind}`, color: t.ansi5 };
-  },
-
-  jumpConflict(delta, cx) {
-    const next = nextConflictIndex(this.activeConflict ?? -1, this.conflictCount, delta);
-    if (next < 0) return;
-    const rows = this.diffLayout === "split" ? (this.pairedRows ?? []) : this.rows;
-    const rowIndex = rows.findIndex((r) => r.conflictIndex === next);
-    if (rowIndex < 0) return;
-    this.activeConflict = next;
-    this.diffScroll.scroll_to_item(rowIndex, "center");
-    cx.notify();
-  },
-
-  renderConflictBar(file) {
-    const t = theme();
-    const status = this.conflictStatus(file, t);
-    const busy = Boolean(this.busy || this.resolvingConflict);
-    const canUndo = !this.on && (this.conflictUndoStack?.length ?? 0) > 0;
-    return h_flex()
-      .id("diff-conflict-bar")
-      .h(32)
-      .flex_none()
-      .px(12)
-      .gap(8)
-      .items_center()
-      .bg(t.raised)
-      .border_b(1)
-      .border_color(t.border)
-      .child(div().flex_1().min_w(0).truncate().text_size(TEXT.small).text_color(status.color).child(status.text))
-      .when(this.conflictCount > 1, (el) =>
-        el
-          .child(TextButton({ id: "conflict-prev", label: "Prev", disabled: busy, tip: "Previous conflict", onClick: (cx) => this.jumpConflict(-1, cx) }))
-          .child(TextButton({ id: "conflict-next", label: "Next", disabled: busy, tip: "Next conflict", onClick: (cx) => this.jumpConflict(1, cx) })),
-      )
-      .when(canUndo, (el) =>
-        el.child(
-          TextButton({ id: "conflict-undo", label: "Undo", disabled: busy, tip: "Undo last conflict resolution", onClick: (cx) => this.undoConflictBlock(cx) }),
-        ),
-      )
-      .child(
-        TextButton({
-          id: "conflict-accept-current",
-          label: "Accept current",
-          disabled: busy,
-          onClick: (cx) => this.resolveWholeFile(this.path, "current", cx),
-        }),
-      )
-      .child(
-        TextButton({
-          id: "conflict-accept-incoming",
-          label: "Accept incoming",
-          disabled: busy,
-          onClick: (cx) => this.resolveWholeFile(this.path, "incoming", cx),
-        }),
-      )
-      .child(
-        TextButton({
-          id: "conflict-stage",
-          label: "Stage",
-          disabled: busy,
-          primary: this.conflictCount === 0 && !busy,
-          onClick: (cx) => this.askStageConflict(cx),
-        }),
-      );
-  },
-
-  conflictHeadingRow(row, layoutWidth) {
-    const t = theme();
-    const isConflict = row.conflictIndex !== undefined;
-    const h = isConflict ? CONFLICT_HEADER_HEIGHT : rowHeight();
-    const buttons = !this.on && isConflict ? conflictHeaderButtons(layoutWidth, h) : [];
-    return h_flex()
-      .h(h)
-      .w_full()
-      .relative()
-      .px(12)
-      .items_center()
-      .bg(t.raised)
-      .child(
-        div()
-          .truncate()
-          .text_size(TEXT.caption)
-          .font_medium()
-          .text_color(isConflict ? t.foreground : t.accent)
-          .child(row.text),
-      )
-      .children(
-        buttons.map((b) => {
-          const hot = this.hoverConflictBtn?.index === row.conflictIndex && this.hoverConflictBtn?.id === b.id;
-          const dotColor = b.id === "current" ? t.accent : b.id === "incoming" ? t.ansi2 : null;
-          return h_flex()
-            .absolute()
-            .left(b.x)
-            .top(b.y)
-            .w(b.w)
-            .h(b.h)
-            .items_center()
-            .justify_center()
-            .gap(5)
-            .rounded(4)
-            .bg(hot ? t.hover : t.background)
-            .border_1()
-            .border_color(t.input)
-            .text_size(TEXT.caption)
-            .text_color(t.foreground)
-            .cursor_pointer()
-            .when(Boolean(dotColor), (el) => el.child(div().size(6).flex_none().rounded_full().bg(dotColor)))
-            .child(b.label);
-        }),
-      );
   },
 
   // For a layout that uses Herdr's own pane header.

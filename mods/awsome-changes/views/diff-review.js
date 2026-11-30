@@ -75,6 +75,8 @@ function renderFormButton(b, { t, hasBody, canSendSingle, anyway }) {
 export const diffReviewMethods = {
   initDiffReview() {
     this.diffScroll = VirtualListScrollHandle.new();
+    this.resultScroll = VirtualListScrollHandle.new();
+    this.resultRows = [];
     this.diffViewportWidth = 600;
     this.hoverAnchor = null;
     this.hoverConflictBtn = null;
@@ -90,6 +92,7 @@ export const diffReviewMethods = {
   },
 
   resetDiffReview() {
+    this.resultRows = [];
     this.hoverAnchor = null;
     this.hoverConflictBtn = null;
     this.conflictUndoStack = [];

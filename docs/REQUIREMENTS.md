@@ -1683,11 +1683,14 @@ Comment: <body>
   - `Continue`：运行 `git -c core.editor=true <kind> --continue`（非交互，避免弹出编辑器卡住）；若再次冲突或失败，通过 `classifyGitError("Continue", result)` 在错误行就地提示。
   - `Abort…`：通过共享 `confirm.js` 弹出确认框（`Abort merge?` / `Abort rebase?` / `Abort cherry-pick?` / `Abort revert?`，红色危险按钮，无 `Don't ask again`），确认后运行 `git <kind> --abort`。
 
-**2 Diff 视图冲突栏、跳转、撤销与按块解决**
-- **顶部冲突栏**（仅 `this.diffFile()?.conflict` 时显示，高 `32px`、`px(12)`、`gap(8)`、`bg(t.raised)`、`border_b(1)`、`border_color(t.border)`）：
+**2 Diff 视图冲突栏、跳转、撤销、按块解决与实时结果预览**
+- **顶部冲突栏**（仅 `this.diffFile()?.conflict` 时显示，高 `36px`、`px(12)`、`gap(8)`、`bg(t.raised)`、`border_b(1)`、`border_color(t.border)`，按钮垂直居中）：
   - 左侧显示当前冲突位置（`Conflict i of N` / `N conflicts` / `All conflicts resolved` / 删除冲突说明）；
-  - 右侧按钮：多于 1 个冲突时显示 `Prev` / `Next`（通过 `scroll_to_item(..., "center")` 居中跳转）；本机有按块撤销栈时显示 `Undo`（同步支持 `Ctrl+Z` / `Cmd+Z` 撤销）；之后为 `Accept current`、`Accept incoming`、`Stage`。
+  - 右侧按钮：多于 1 个冲突时显示 `Prev` / `Next`（同步居中滚动顶部对比视图与底部 Result 预览，右侧以 `1px × 14px` `t.border` 分隔）；本机有按块撤销栈时显示 `Undo`（同步支持 `Ctrl+Z` / `Cmd+Z` 撤销）；之后为 `Accept current`、`Accept incoming`、`Stage`。
   - **Stage 防误触与主按钮提升**：仍有冲突标记（`conflictCount > 0`）时点击 `Stage` 弹出 `confirm.js` 二次确认（`Stage <file> with unresolved conflicts?`，红色 `Stage anyway`）；全部冲突块已解决（`conflictCount === 0`）时 `Stage` 升为主色（`t.accent` / `t.accent_foreground`）并直接暂存。
+- **底部实时合并结果预览（`Result` 面板）**：
+  - 冲突文本文件在顶部对比视图下方固定分出下半区 `Result` 预览面板（`flex_1().min_h(0)`，顶部分隔线 `t.border`），标题栏高 `28px` 显示 `Result`、剩余未解决数或 `Ready to stage`（`t.done`）及总行数；
+  - 虚拟列表展示工作区完整文件内容（保留原行号与语法高亮，冲突块以 `t.ansi5` 淡底与标记高亮），每次 `Current` / `Incoming` / `Both` / `Undo` 写盘后实时刷新；全部冲突块解决后仍保留预览，便于在 `Stage` 前检查最终合并结果。
 - **按块操作按钮**（仅本机仓库 `!this.on`，`layoutWidth >= 380`）：
   - Inline 与 Split 视图的冲突块标题行高度固定为 `28px`（`CONFLICT_HEADER_HEIGHT = 28`），右侧绘制带 `8px` 间距的紧凑按钮：`Current`（宽 `70`，附 `6px` `t.accent` 圆点）、`Incoming`（宽 `78`，附 `6px` `t.ansi2` 圆点）、`Both`（宽 `46`），距右边 `12px`，高 `min(20, rowHeight - 6)`；遵循虚拟列表规则（C20），行内不注册事件处理器，由 `diff-viewport` 根据坐标命中测试处理悬停高亮（`t.hover`）与点击。
   - 点击后读取工作区文件，调用纯函数 `resolveBlock(raw, blockIndex, choice)` 仅替换目标块（保留原换行符 `\r\n` / `\n`、末尾换行及未关闭标记），以 `writeTextFile(absPath, next, raw)` 原子写回，压入内存撤销栈（最多 20 步）并广播 `awsome-changes.reload` 刷新视图；文件在外部变化或写入失败时提示错误并刷新。

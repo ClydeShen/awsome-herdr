@@ -157,7 +157,7 @@ export const commitDetailsMethods = {
           .py(4)
           .gap(6)
           .child(div().text_size(P.titleText).text_color(t.ansi1).whitespace_normal().child(`Could not read the files: ${this.commitFilesError}`))
-          .child(TextButton({ id: "commit-files-retry", label: "Retry", onClick: (cx) => this.loadCommitFiles(this.selectedCommit, cx) })),
+          .child(TextButton({ id: "commit-files-retry", label: "Retry", onClick: (cx) => this.loadCommitFiles(this.selectedCommit, cx) }).self_start()),
       );
     // Git usually answers at once: nothing for the first 300ms, so Loading… doesn't flash.
     if (this.commitFilesLoading) return files.when(Boolean(this.commitFilesSlow), (el) => el.child(title([div().font_normal().child("Loading files…")])));

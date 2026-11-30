@@ -22,6 +22,7 @@ import { historyCommitsMethods } from "./views/history-commits.js";
 import { commitDetailsMethods } from "./views/commit-details.js";
 import { rowActionMethods } from "./views/row-actions.js";
 import { diffMethods } from "./views/diff.js";
+import { diffConflictMethods } from "./views/diff-conflict.js";
 import { diffReviewMethods } from "./views/diff-review.js";
 import { reviewPopoverMethods } from "./views/review-popover.js";
 import { paneHeaderMethods } from "./views/pane-header.js";
@@ -385,6 +386,7 @@ Object.assign(
   commitDetailsMethods,
   rowActionMethods,
   diffMethods,
+  diffConflictMethods,
   diffReviewMethods,
   reviewPopoverMethods,
   paneHeaderMethods,
