@@ -56,6 +56,7 @@ export function changedFiles(status, numstats) {
         path,
         fresh,
         conflict,
+        conflictCode: conflict ? xy : null,
         conflictKind: conflict ? CONFLICT_KINDS[xy] : null,
         // `unstaged` stays true for a conflict; the sidebar lists conflicts apart.
         staged: !fresh && !conflict && xy[0] !== " " && xy[0] !== "?",
@@ -203,6 +204,7 @@ const CONTEXT_LINES = 3;
 // keeping its number in the file. A marker with no end stays plain text.
 function conflictParts(text) {
   const lines = text
+    .replace(/\r\n/g, "\n")
     .replace(/\n$/, "")
     .split("\n")
     .map((text, index) => ({ text, line: index + 1 }));
@@ -282,7 +284,7 @@ export function conflictRows(text) {
     const { open, yours, baseMarker, base, divider, incoming, close } = part.block;
     const before = parts[index - 1].plain;
     const after = parts[index + 1].plain;
-    const heading = { kind: "@", text: `Conflict ${number} of ${count} · line ${open.line}` };
+    const heading = { kind: "@", text: `Conflict ${number} of ${count} · line ${open.line}`, conflictIndex: number - 1 };
     inline.push(heading);
     split.push(heading);
     addContext(before.slice(-CONTEXT_LINES));

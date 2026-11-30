@@ -3,6 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, TextareaState, VirtualListScrollHandle } from "gpui-base";
 import { agents, theme } from "herdr";
 import { canAdd, newComment, sendState } from "../review.js";
+import { hitConflictButton } from "../git/conflict.js";
 import { GEOMETRY, extendDraft, formButtons, formHeight, hitButton, itemAt, sideLine, sideLines } from "../review-layout.js";
 import { addComment, codeForRange, deleteComment, pickReviewAgent, updateComment } from "../review-store.js";
 import { TEXT, codeFont, zoomScale } from "./ui.js";
@@ -76,6 +77,7 @@ export const diffReviewMethods = {
     this.diffScroll = VirtualListScrollHandle.new();
     this.diffViewportWidth = 600;
     this.hoverAnchor = null;
+    this.hoverConflictBtn = null;
     this.draft = null;
     this.dragAnchor = null;
     this.dragRange = null;
@@ -87,6 +89,7 @@ export const diffReviewMethods = {
 
   resetDiffReview() {
     this.hoverAnchor = null;
+    this.hoverConflictBtn = null;
     this.draft = null;
     this.dragAnchor = null;
     this.dragRange = null;
@@ -139,6 +142,19 @@ export const diffReviewMethods = {
       this.updateDragRange(item, coords.x, split, layoutWidth, cx);
       return;
     }
+    if (this.conflictCount && !this.on) {
+      const id =
+        item && item.type === "row" && item.row.conflictIndex !== undefined
+          ? hitConflictButton(coords.x, coords.listY - hit.top, layoutWidth, sizes[hit.index])
+          : null;
+      const nextBtn = id ? { index: item.row.conflictIndex, id } : null;
+      const changed = nextBtn?.index !== this.hoverConflictBtn?.index || nextBtn?.id !== this.hoverConflictBtn?.id;
+      if (changed) {
+        this.hoverConflictBtn = nextBtn;
+        cx.notify();
+      }
+      return;
+    }
     let nextHover = null;
     if (item && item.type === "row" && !this.conflictCount) {
       nextHover = rowAnchorAt(item.row, coords.x, split, layoutWidth);
@@ -150,8 +166,9 @@ export const diffReviewMethods = {
   },
 
   handleDiffHover(over, cx) {
-    if (!over && !this.dragAnchor && this.hoverAnchor !== null) {
+    if (!over && !this.dragAnchor && (this.hoverAnchor !== null || this.hoverConflictBtn !== null)) {
       this.hoverAnchor = null;
+      this.hoverConflictBtn = null;
       cx.notify();
     }
   },
@@ -200,6 +217,14 @@ export const diffReviewMethods = {
       return;
     }
     if (item.type === "row") {
+      if (this.conflictCount && !this.on && item.row.conflictIndex !== undefined) {
+        const btn = hitConflictButton(coords.x, localY, layoutWidth, sizes[hit.index]);
+        if (btn) {
+          cx.stop_propagation();
+          this.resolveConflictBlock(item.row.conflictIndex, btn, cx);
+          return;
+        }
+      }
       this.handleRowMouseDown(item, coords.x, event, cx, split, layoutWidth, codeX);
     }
   },

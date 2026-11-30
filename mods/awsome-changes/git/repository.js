@@ -3,6 +3,7 @@
 import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, notify } from "herdr";
 import { batchMatters } from "./watch-filter.js";
 import { readStatus, readFileStatus, readBranchAndRepo, readCommitted, readRemoteHead, readBehind, readLog, readCommitFiles, readRemotes } from "./reads.js";
+import { readInProgress } from "./conflict-ops.js";
 import { layoutLanes } from "./model.js";
 import { commitFailureNotification } from "./ops.js";
 
@@ -96,6 +97,8 @@ export const gitMethods = {
   startNewContext(context) {
     this.context = context;
     this.root = null;
+    this.gitDir = null;
+    this.inProgress = null;
     this.files = [];
     this.committed = null;
     this.path = null;
@@ -188,11 +191,18 @@ export const gitMethods = {
   },
 
   async readSidebarState(git, context, cx) {
+    if (!this.gitDir) {
+      const dir = await git(["rev-parse", "--absolute-git-dir"]);
+      if (!this.isCurrent(context)) return;
+      this.gitDir = dir.code === 0 ? dir.stdout.trim() : null;
+    }
+    const inProgress = await readInProgress(this.gitDir, this.on);
     const committed = await readCommitted(git, this.committed, this.settings.limits.files);
     const { branch, repo } = await readBranchAndRepo(git);
     // The remotes matter only when there is no upstream: whether Publish Branch can be offered.
     const remotes = this.branchInfo?.upstream ? null : await readRemotes(git);
     if (!this.isCurrent(context)) return;
+    this.inProgress = inProgress;
     this.remotes = remotes ?? this.remotes ?? [];
     this.committed = committed;
     this.branch = branch;

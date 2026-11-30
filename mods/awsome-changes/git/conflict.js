@@ -1,0 +1,241 @@
+// Pure conflict resolution and in-progress Git operation logic (docs/REQUIREMENTS.md §4.12).
+// No Herdr APIs or filesystem access belong here, so node can test every rule.
+
+const POSITIVE_INT = /^\d+$/;
+
+function positiveInt(text) {
+  if (typeof text !== "string") return null;
+  const trimmed = text.trim();
+  if (!POSITIVE_INT.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value > 0 ? value : null;
+}
+
+function cleanBranchRef(text) {
+  if (typeof text !== "string") return null;
+  const trimmed = text.trim().replace(/^refs\/heads\//, "");
+  return trimmed || null;
+}
+
+function parseRebaseState(files) {
+  const isMerge = files.rebaseMergeHead != null;
+  if (!isMerge && files.rebaseApplyApplying == null) return null;
+  const step = positiveInt(isMerge ? files.rebaseMergeNum : files.rebaseApplyNext);
+  const total = positiveInt(isMerge ? files.rebaseMergeEnd : files.rebaseApplyLast);
+  return {
+    kind: "rebase",
+    step,
+    total: step && total && total >= step ? total : null,
+    branch: isMerge ? cleanBranchRef(files.rebaseMergeHead) : null,
+  };
+}
+
+/**
+ * Determine the active in-progress Git operation from `.git` state files.
+ * Missing files must be passed as `null`. Priority: rebase > merge > cherry-pick > revert.
+ */
+export function parseInProgressState(files) {
+  const rebase = parseRebaseState(files);
+  if (rebase) return rebase;
+  if (files.mergeHead != null) return { kind: "merge", step: null, total: null, branch: null };
+  if (files.cherryPickHead != null) return { kind: "cherry-pick", step: null, total: null, branch: null };
+  if (files.revertHead != null) return { kind: "revert", step: null, total: null, branch: null };
+  return null;
+}
+
+const IN_PROGRESS_TITLE = {
+  merge: "Merging",
+  rebase: "Rebasing",
+  "cherry-pick": "Cherry-picking",
+  revert: "Reverting",
+};
+
+/** Short heading shown in the Changes sidebar banner. */
+export function inProgressLabel(state) {
+  if (!state) return "";
+  const base = IN_PROGRESS_TITLE[state.kind] ?? "";
+  if (state.kind === "rebase" && state.step && state.total) {
+    return `${base} (${state.step}/${state.total})`;
+  }
+  return base;
+}
+
+/** Git CLI arguments for continuing or aborting an in-progress operation. */
+export function inProgressCommands(kind, action) {
+  if (!IN_PROGRESS_TITLE[kind]) return null;
+  if (action === "continue") return ["-c", "core.editor=true", kind, "--continue"];
+  if (action === "abort") return [kind, "--abort"];
+  return null;
+}
+
+const ABORT_CONFIRM = {
+  merge: {
+    title: "Abort merge?",
+    note: "Merge resolution changes will be lost.",
+    action: "Abort merge",
+  },
+  rebase: {
+    title: "Abort rebase?",
+    note: "Rebase progress will be discarded.",
+    action: "Abort rebase",
+  },
+  "cherry-pick": {
+    title: "Abort cherry-pick?",
+    note: "Cherry-pick changes will be discarded.",
+    action: "Abort cherry-pick",
+  },
+  revert: {
+    title: "Abort revert?",
+    note: "Revert changes will be discarded.",
+    action: "Abort revert",
+  },
+};
+
+/** Confirmation dialog payload for `confirm.js`. */
+export function abortConfirmText(state) {
+  const copy = ABORT_CONFIRM[state?.kind] ?? ABORT_CONFIRM.merge;
+  return { ...copy, danger: true, dontAsk: null };
+}
+
+function readConflictBlock(lines, start, index) {
+  const openMatch = /^<{7}(?: (.*))?$/.exec(lines[start]);
+  const openLabel = openMatch?.[1] ?? "";
+  const yours = [];
+  const base = [];
+  const incoming = [];
+  let section = "yours";
+  let baseMarker = -1;
+  let divider = -1;
+
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (section === "yours" && /^\|{7}( |$)/.test(line)) {
+      baseMarker = i;
+      section = "base";
+    } else if (section !== "incoming" && line === "=======") {
+      divider = i;
+      section = "incoming";
+    } else if (section === "incoming" && /^>{7}(?: (.*))?$/.test(line)) {
+      const closeMatch = /^>{7}(?: (.*))?$/.exec(line);
+      return {
+        index,
+        start,
+        baseMarker,
+        divider,
+        end: i,
+        openLabel,
+        closeLabel: closeMatch?.[1] ?? "",
+        yours,
+        base,
+        incoming,
+      };
+    } else if (section === "yours") {
+      yours.push(line);
+    } else if (section === "base") {
+      base.push(line);
+    } else {
+      incoming.push(line);
+    }
+  }
+  return null;
+}
+
+/**
+ * Parse Git conflict markers from file text, preserving EOL and trailing newline info.
+ * Unclosed markers are left as plain text.
+ */
+export function parseConflictBlocks(text) {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const normalized = text.replace(/\r\n/g, "\n");
+  const trailingNewline = normalized.endsWith("\n");
+  const body = trailingNewline ? normalized.slice(0, -1) : normalized;
+  const lines = body === "" && !trailingNewline ? [] : body.split("\n");
+  const blocks = [];
+
+  for (let i = 0; i < lines.length;) {
+    const block = /^<{7}( |$)/.test(lines[i]) ? readConflictBlock(lines, i, blocks.length) : null;
+    if (!block) {
+      i++;
+      continue;
+    }
+    blocks.push(block);
+    i = block.end + 1;
+  }
+
+  return { eol, trailingNewline, lines, blocks };
+}
+
+function pickReplacement(block, choice) {
+  if (choice === "current") return block.yours;
+  if (choice === "incoming") return block.incoming;
+  return [...block.yours, ...block.incoming];
+}
+
+/**
+ * Replace one conflict block (`blockIndex`) with `"current"`, `"incoming"`, or `"both"`.
+ * Returns `null` when `blockIndex` or `choice` is invalid.
+ */
+export function resolveBlock(text, blockIndex, choice) {
+  if (!Number.isInteger(blockIndex) || blockIndex < 0) return null;
+  if (choice !== "current" && choice !== "incoming" && choice !== "both") return null;
+  const parsed = parseConflictBlocks(text);
+  const block = parsed.blocks[blockIndex];
+  if (!block) return null;
+
+  const replacement = pickReplacement(block, choice);
+  const nextLines = [...parsed.lines.slice(0, block.start), ...replacement, ...parsed.lines.slice(block.end + 1)];
+  if (!nextLines.length) return "";
+  return `${nextLines.join(parsed.eol)}${parsed.trailingNewline ? parsed.eol : ""}`;
+}
+
+/**
+ * Git commands to accept one whole side of a conflicted file and stage it.
+ * Handles delete/modify (`DU`/`UD`/`DD`) via `git rm -f`.
+ */
+export function wholeFileResolveCommands(conflictCode, side, path) {
+  if (side !== "current" && side !== "incoming") return [];
+  const remove =
+    (side === "current" && (conflictCode === "DU" || conflictCode === "DD")) || (side === "incoming" && (conflictCode === "UD" || conflictCode === "DD"));
+  if (remove) {
+    return [["--literal-pathspecs", "rm", "-f", "--", path]];
+  }
+  const flag = side === "current" ? "--ours" : "--theirs";
+  return [
+    ["--literal-pathspecs", "checkout", flag, "--", path],
+    ["--literal-pathspecs", "add", "--", path],
+  ];
+}
+
+const CONFLICT_BUTTONS = [
+  { id: "current", label: "Current", w: 58 },
+  { id: "incoming", label: "Incoming", w: 66 },
+  { id: "both", label: "Both", w: 42 },
+];
+const BTN_GAP = 6;
+const BTN_RIGHT_PAD = 12;
+
+/**
+ * Right-aligned compact button boxes inside a conflict heading row.
+ * Returns `[]` when the viewport is narrower than 360px.
+ */
+export function conflictHeaderButtons(layoutWidth, rowHeight) {
+  if (layoutWidth < 360) return [];
+  const h = Math.min(20, rowHeight - 2);
+  const y = Math.floor((rowHeight - h) / 2);
+  const boxes = [];
+  let x = layoutWidth - BTN_RIGHT_PAD;
+  for (let i = CONFLICT_BUTTONS.length - 1; i >= 0; i--) {
+    const btn = CONFLICT_BUTTONS[i];
+    x -= btn.w;
+    boxes.push({ id: btn.id, label: btn.label, x, y, w: btn.w, h });
+    x -= BTN_GAP;
+  }
+  boxes.reverse();
+  return boxes;
+}
+
+/** Hit-test (x, y) in conflict heading row coordinates; returns button id or null. */
+export function hitConflictButton(x, y, layoutWidth, rowHeight) {
+  const box = conflictHeaderButtons(layoutWidth, rowHeight).find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+  return box ? box.id : null;
+}

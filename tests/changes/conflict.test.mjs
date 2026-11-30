@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  parseInProgressState,
+  inProgressLabel,
+  inProgressCommands,
+  abortConfirmText,
+  parseConflictBlocks,
+  resolveBlock,
+  wholeFileResolveCommands,
+  conflictHeaderButtons,
+  hitConflictButton,
+} from "../../mods/awsome-changes/git/conflict.js";
+import { changedFiles, conflictRows } from "../../mods/awsome-changes/git/model.js";
+
+test("parseInProgressState detects priority and step counts", () => {
+  assert.equal(parseInProgressState({}), null);
+
+  assert.deepEqual(
+    parseInProgressState({
+      mergeHead: "abc123\n",
+      rebaseMergeHead: "refs/heads/feature\n",
+      rebaseMergeNum: "2\n",
+      rebaseMergeEnd: "5\n",
+    }),
+    { kind: "rebase", step: 2, total: 5, branch: "feature" },
+  );
+
+  assert.deepEqual(
+    parseInProgressState({
+      rebaseApplyApplying: "",
+      rebaseApplyNext: "1\n",
+      rebaseApplyLast: "3\n",
+    }),
+    { kind: "rebase", step: 1, total: 3, branch: null },
+  );
+
+  assert.deepEqual(parseInProgressState({ mergeHead: "abc\n" }), { kind: "merge", step: null, total: null, branch: null });
+  assert.deepEqual(parseInProgressState({ cherryPickHead: "abc\n" }), { kind: "cherry-pick", step: null, total: null, branch: null });
+  assert.deepEqual(parseInProgressState({ revertHead: "abc\n" }), { kind: "revert", step: null, total: null, branch: null });
+});
+
+test("inProgressLabel, inProgressCommands, and abortConfirmText", () => {
+  assert.equal(inProgressLabel(null), "");
+  assert.equal(inProgressLabel({ kind: "merge" }), "Merging");
+  assert.equal(inProgressLabel({ kind: "rebase", step: 2, total: 5 }), "Rebasing (2/5)");
+  assert.equal(inProgressLabel({ kind: "rebase", step: null, total: null }), "Rebasing");
+  assert.equal(inProgressLabel({ kind: "cherry-pick" }), "Cherry-picking");
+  assert.equal(inProgressLabel({ kind: "revert" }), "Reverting");
+
+  assert.deepEqual(inProgressCommands("merge", "continue"), ["-c", "core.editor=true", "merge", "--continue"]);
+  assert.deepEqual(inProgressCommands("rebase", "abort"), ["rebase", "--abort"]);
+  assert.equal(inProgressCommands("unknown", "continue"), null);
+
+  const confirm = abortConfirmText({ kind: "rebase" });
+  assert.equal(confirm.title, "Abort rebase?");
+  assert.equal(confirm.danger, true);
+  assert.equal(confirm.dontAsk, null);
+});
+
+test("parseConflictBlocks and resolveBlock handle LF, CRLF, diff3, and unclosed markers", () => {
+  const sample =
+    ["top", "<<<<<<< HEAD", "ours 1", "||||||| parent", "base 1", "=======", "theirs 1", ">>>>>>> branch", "bottom", "<<<<<<< HEAD", "unclosed"].join("\n") +
+    "\n";
+
+  const parsed = parseConflictBlocks(sample);
+  assert.equal(parsed.eol, "\n");
+  assert.equal(parsed.trailingNewline, true);
+  assert.equal(parsed.blocks.length, 1);
+  assert.deepEqual(parsed.blocks[0].yours, ["ours 1"]);
+  assert.deepEqual(parsed.blocks[0].base, ["base 1"]);
+
+  // Second well-formed block when unclosed marker is not present
+  const two = ["a", "<<<<<<< HEAD", "one", "=======", "two", ">>>>>>> b", "mid", "<<<<<<< HEAD", "three", "=======", "four", ">>>>>>> b", "z"].join("\r\n");
+
+  const parsedTwo = parseConflictBlocks(two);
+  assert.equal(parsedTwo.eol, "\r\n");
+  assert.equal(parsedTwo.trailingNewline, false);
+  assert.equal(parsedTwo.blocks.length, 2);
+
+  assert.equal(resolveBlock(two, 1, "both"), ["a", "<<<<<<< HEAD", "one", "=======", "two", ">>>>>>> b", "mid", "three", "four", "z"].join("\r\n"));
+  assert.equal(resolveBlock(two, 0, "current"), ["a", "one", "mid", "<<<<<<< HEAD", "three", "=======", "four", ">>>>>>> b", "z"].join("\r\n"));
+  assert.equal(resolveBlock(two, 0, "incoming"), ["a", "two", "mid", "<<<<<<< HEAD", "three", "=======", "four", ">>>>>>> b", "z"].join("\r\n"));
+  assert.equal(resolveBlock(two, 5, "current"), null);
+  assert.equal(resolveBlock(two, 0, "invalid"), null);
+});
+
+test("wholeFileResolveCommands handles content and delete/modify conflicts", () => {
+  assert.deepEqual(wholeFileResolveCommands("UU", "current", "a.js"), [
+    ["--literal-pathspecs", "checkout", "--ours", "--", "a.js"],
+    ["--literal-pathspecs", "add", "--", "a.js"],
+  ]);
+  assert.deepEqual(wholeFileResolveCommands("AA", "incoming", "a.js"), [
+    ["--literal-pathspecs", "checkout", "--theirs", "--", "a.js"],
+    ["--literal-pathspecs", "add", "--", "a.js"],
+  ]);
+  assert.deepEqual(wholeFileResolveCommands("DU", "current", "a.js"), [["--literal-pathspecs", "rm", "-f", "--", "a.js"]]);
+  assert.deepEqual(wholeFileResolveCommands("UD", "incoming", "a.js"), [["--literal-pathspecs", "rm", "-f", "--", "a.js"]]);
+  assert.deepEqual(wholeFileResolveCommands("DU", "incoming", "a.js"), [
+    ["--literal-pathspecs", "checkout", "--theirs", "--", "a.js"],
+    ["--literal-pathspecs", "add", "--", "a.js"],
+  ]);
+  assert.deepEqual(wholeFileResolveCommands("DD", "current", "a.js"), [["--literal-pathspecs", "rm", "-f", "--", "a.js"]]);
+});
+
+test("conflictHeaderButtons and hitConflictButton", () => {
+  assert.deepEqual(conflictHeaderButtons(340, 21), []);
+  const buttons = conflictHeaderButtons(600, 21);
+  assert.equal(buttons.length, 3);
+  assert.deepEqual(
+    buttons.map((b) => b.id),
+    ["current", "incoming", "both"],
+  );
+  for (const b of buttons) {
+    assert.equal(hitConflictButton(b.x + 2, b.y + 2, 600, 21), b.id);
+  }
+  assert.equal(hitConflictButton(10, 5, 600, 21), null);
+});
+
+test("model exposes conflictCode and conflictIndex", () => {
+  const [file] = changedFiles("DU deleted-by-us.txt\0", ["", ""]);
+  assert.equal(file.conflict, true);
+  assert.equal(file.conflictCode, "DU");
+
+  const rows = conflictRows("<<<<<<< HEAD\r\na\r\n=======\r\nb\r\n>>>>>>> c\r\n");
+  assert.equal(rows.count, 1);
+  assert.equal(rows.inline[0].conflictIndex, 0);
+  assert.equal(rows.split[0].conflictIndex, 0);
+});

@@ -3,6 +3,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { PANEL as P, PaneButton } from "./ui.js";
 import { Menu, MenuOption, TextBox, SplitButton, SplitTrigger, TextButton } from "./ui-controls.js";
+import { inProgressLabel } from "../git/conflict.js";
 import { primaryAction, syncLabel, syncTooltip } from "../git/ops.js";
 
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
@@ -18,6 +19,7 @@ export const commitBoxMethods = {
       .pt(P.px)
       .pb(8)
       .gap(8)
+      .when(Boolean(this.inProgress), (el) => el.child(this.renderInProgressBanner(t)))
       .when(Boolean(this.note), (el) => el.child(this.renderNote(t)))
       .child(
         h_flex()
@@ -39,6 +41,59 @@ export const commitBoxMethods = {
             .whitespace_normal()
             .child(hint ?? ""),
         ),
+      );
+  },
+
+  // In-progress merge / rebase / cherry-pick / revert banner (§4.12).
+  renderInProgressBanner(t) {
+    const count = this.conflictPaths?.length ?? 0;
+    const unit = count === 1 ? "conflict" : "conflicts";
+    const status = this.conflicts ? `${count} ${unit}` : "Ready to continue";
+    return v_flex()
+      .id("in-progress-banner")
+      .w_full()
+      .px(10)
+      .py(8)
+      .gap(6)
+      .rounded(8)
+      .border_1()
+      .border_color(t.border)
+      .bg(t.raised)
+      .child(
+        h_flex()
+          .w_full()
+          .items_center()
+          .justify_between()
+          .gap(8)
+          .child(div().text_size(P.text).font_medium().text_color(t.foreground).child(inProgressLabel(this.inProgress)))
+          .child(
+            div()
+              .text_size(P.secondary)
+              .text_color(this.conflicts ? t.ansi5 : t.done)
+              .child(status),
+          ),
+      )
+      .child(
+        h_flex()
+          .gap(8)
+          .items_center()
+          .child(
+            TextButton({
+              id: "in-progress-continue",
+              label: "Continue",
+              disabled: this.conflicts || Boolean(this.busy),
+              tip: this.conflicts ? "Resolve and stage all conflicts first" : null,
+              onClick: (cx) => this.continueInProgress(cx),
+            }),
+          )
+          .child(
+            TextButton({
+              id: "in-progress-abort",
+              label: "Abort…",
+              disabled: Boolean(this.busy),
+              onClick: (cx) => this.askAbortInProgress(cx),
+            }),
+          ),
       );
   },
 

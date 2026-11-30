@@ -19,6 +19,9 @@ const RUNNING = {
   checkout: "Switching…",
   stash: "Stashing…",
   undo: "Undoing…",
+  continue: "Continuing…",
+  abort: "Aborting…",
+  resolve: "Resolving…",
 };
 // The status bar's registry (§4.9): each mod writes only its own entry.
 const STATUS_ITEMS = "awsome-statusline.items";

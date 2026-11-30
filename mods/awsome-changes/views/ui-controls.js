@@ -6,7 +6,7 @@ import { TEXT, RADIUS, SIZE, SPIN_MS, PANEL as P, Icon, UiIcon } from "./ui.js";
 
 // The one text button (§2.2): raised background, 1px input border, foreground text, the hover
 // layer on top; 24 high in a panel (shadcn Button size sm), radius 6, text 12.
-export function TextButton({ id, label, onClick }) {
+export function TextButton({ id, label, onClick, disabled = false, tip = null }) {
   const t = theme();
   return h_flex()
     .id(id)
@@ -20,13 +20,17 @@ export function TextButton({ id, label, onClick }) {
     .border_1()
     .border_color(t.input ?? t.border)
     .text_size(P.text)
-    .text_color(t.foreground)
-    .cursor_pointer()
-    .hover((s) => s.bg(t.hover))
-    .on_click((_e, cx) => {
-      cx.stop_propagation();
-      onClick(cx);
-    })
+    .text_color(disabled ? t.dim : t.foreground)
+    .when(Boolean(tip), (el) => el.tooltip(tip))
+    .when(!disabled, (el) =>
+      el
+        .cursor_pointer()
+        .hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          onClick(cx);
+        }),
+    )
     .child(label);
 }
 

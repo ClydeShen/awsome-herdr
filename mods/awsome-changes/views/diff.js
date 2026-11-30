@@ -3,10 +3,12 @@ import { div } from "gpui-kit";
 import { h_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, readTextFile, theme, shared, setShared, run, layout } from "herdr";
 import { diffRows, splitDiffRows, conflictRows } from "../git/model.js";
+import { conflictHeaderButtons } from "../git/conflict.js";
 import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.js";
 import { commentsForFile } from "../review-store.js";
 import { WHOLE_FILE_LINES, languageOf, syntaxColors, tokenizeLine } from "../syntax.js";
 import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL, UiIcon, isLightTheme, zoomScale } from "./ui.js";
+import { TextButton } from "./ui-controls.js";
 import { fileIcon } from "../file-icons.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
@@ -399,7 +401,9 @@ export const diffMethods = {
       .on_key_down((e, cx) => this.diffKeyDown(e, cx))
       .on_window_mouse_up("left", (_e, cx) => this.handleDiffMouseUp(cx));
     const split = this.diffLayout === "split";
+    const file = this.diffFile();
     if (!this.layoutUsesOurHeader()) root.child(this.renderFileRow());
+    if (file?.conflict) root.child(this.renderConflictBar(file));
     if (this.error || this.note) root.child(Message(this.error || this.note, true));
     if (this.diffLoading && !this.rows.length) root.child(Message("Loading diff…"));
     if (split) root.child(this.renderColumnTitles());
@@ -409,6 +413,76 @@ export const diffMethods = {
       root.child(Message(`Showing the first ${limit} lines.`));
     }
     return root;
+  },
+
+  renderConflictBar(file) {
+    const t = theme();
+    const label = this.conflictCount ? this.conflictLabel() : file.conflictKind ? `Conflict: ${file.conflictKind}` : "Conflict";
+    const busy = Boolean(this.busy || this.resolvingConflict);
+    return h_flex()
+      .id("diff-conflict-bar")
+      .h(32)
+      .flex_none()
+      .px(12)
+      .gap(8)
+      .items_center()
+      .bg(t.raised)
+      .border_b(1)
+      .border_color(t.border)
+      .child(div().flex_1().min_w(0).truncate().text_size(TEXT.small).text_color(t.ansi5).child(label))
+      .child(
+        TextButton({
+          id: "conflict-accept-current",
+          label: "Accept current",
+          disabled: busy,
+          onClick: (cx) => this.resolveWholeFile(this.path, "current", cx),
+        }),
+      )
+      .child(
+        TextButton({
+          id: "conflict-accept-incoming",
+          label: "Accept incoming",
+          disabled: busy,
+          onClick: (cx) => this.resolveWholeFile(this.path, "incoming", cx),
+        }),
+      )
+      .child(TextButton({ id: "conflict-stage", label: "Stage", disabled: busy, onClick: (cx) => this.indexAction("stage", this.path, cx) }));
+  },
+
+  conflictHeadingRow(row, layoutWidth) {
+    const t = theme();
+    const h = rowHeight();
+    const buttons = !this.on && row.conflictIndex !== undefined ? conflictHeaderButtons(layoutWidth, h) : [];
+    return div()
+      .h(h)
+      .w_full()
+      .relative()
+      .px(12)
+      .bg(t.raised)
+      .text_color(t.accent)
+      .child(div().truncate().child(row.text))
+      .children(
+        buttons.map((b) => {
+          const hot = this.hoverConflictBtn?.index === row.conflictIndex && this.hoverConflictBtn?.id === b.id;
+          return div()
+            .absolute()
+            .left(b.x)
+            .top(b.y)
+            .w(b.w)
+            .h(b.h)
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(4)
+            .bg(hot ? t.hover : t.background)
+            .border_1()
+            .border_color(t.input)
+            .text_size(TEXT.caption)
+            .text_color(t.foreground)
+            .cursor_pointer()
+            .child(b.label);
+        }),
+      );
   },
 
   // For a layout that uses Herdr's own pane header.
@@ -483,7 +557,7 @@ export const diffMethods = {
         items.slice(range.start, range.end).map((item, offset) => {
           if (item.type === "form") return this.renderFormRow(item.draft, layoutWidth, codeX);
           if (item.type === "note") return this.renderNoteRow(item.comment, item.outdated, layoutWidth, codeX, sizes[range.start + offset]);
-          return split ? this.splitRow(item.row, markedLines) : this.inlineRow(item.row, markedLines);
+          return split ? this.splitRow(item.row, markedLines, layoutWidth) : this.inlineRow(item.row, markedLines, layoutWidth);
         }),
     )
       .track_scroll(this.diffScroll)
@@ -547,9 +621,9 @@ export const diffMethods = {
     return { color: t.foreground, background: null };
   },
 
-  inlineRow(row, markedLines) {
+  inlineRow(row, markedLines, layoutWidth) {
     const t = theme();
-    if (row.kind === "@") return div().h(rowHeight()).px(12).w_full().bg(t.raised).text_color(t.accent).child(row.text);
+    if (row.kind === "@") return this.conflictHeadingRow(row, layoutWidth);
     const { color, background } = this.rowLook(row.kind);
     const anchor = this.conflictCount ? null : sideLine(row);
     const range = this.dragRange ?? this.draft;
@@ -638,17 +712,10 @@ export const diffMethods = {
     );
   },
 
-  splitRow(row, markedLines) {
+  splitRow(row, markedLines, layoutWidth) {
     const t = theme();
-    if (row.kind !== "pair")
-      return div()
-        .h(rowHeight())
-        .px(12)
-        .w_full()
-        .bg(t.raised)
-        .text_color(row.kind === "@" ? t.accent : t.dim)
-        .truncate()
-        .child(row.text);
+    if (row.kind === "@") return this.conflictHeadingRow(row, layoutWidth);
+    if (row.kind !== "pair") return div().h(rowHeight()).px(12).w_full().bg(t.raised).text_color(t.dim).truncate().child(row.text);
     const range = this.dragRange ?? this.draft;
     const side = (entry, line, half, right) => {
       const { color, background } = this.rowLook(entry?.kind);

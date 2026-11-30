@@ -27,6 +27,13 @@ function rowMenuEntries(m, act) {
   return [
     { id: "diff", label: "Open diff", icon: UI("git-diff"), keys: "Enter", run: () => act("diff") },
     { id: "preview", label: "Preview", icon: UI("eye"), run: () => act("preview") },
+    ...(m.conflict
+      ? [
+          "-",
+          { id: "accept-current", label: "Accept current", run: () => act("accept-current") },
+          { id: "accept-incoming", label: "Accept incoming", run: () => act("accept-incoming") },
+        ]
+      : []),
     ...(stage
       ? [
           "-",
@@ -114,6 +121,8 @@ export const rowActionMethods = {
     const abs = `${this.root}/${path}`;
     if (action === "diff") this.pick(file, scope, cx);
     if (action === "preview") this.openFile(path, cx);
+    if (action === "accept-current") this.resolveWholeFile(path, "current", cx);
+    if (action === "accept-incoming") this.resolveWholeFile(path, "incoming", cx);
     if (action === "stage" || action === "unstage") this.indexAction(action, path, cx);
     if (action === "discard") this.askDiscard(path, cx);
     if (action === "reveal") revealExternal(abs).catch((e) => notify({ title: "Could not open the folder", body: String(e?.message ?? e), level: "error" }));

@@ -206,6 +206,7 @@ export const gitMenuMethods = {
       "checkout-force": () => this.checkoutDirty("checkout-force", a.paths, cx),
       "stage-all": () => this.stageAllAnswered(false, cx),
       "stage-all-always": () => this.stageAllAnswered(true, cx),
+      "abort-confirmed": () => this.abortInProgress(cx),
     };
     handlers[action.slice("git:".length)]?.();
   },

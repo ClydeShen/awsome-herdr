@@ -26,6 +26,7 @@ import { diffReviewMethods } from "./views/diff-review.js";
 import { reviewPopoverMethods } from "./views/review-popover.js";
 import { paneHeaderMethods } from "./views/pane-header.js";
 import { discardMethods } from "./git/discard.js";
+import { conflictOpsMethods } from "./git/conflict-ops.js";
 import { remoteOpsMethods } from "./git/remote-ops.js";
 import { gitMenuMethods } from "./views/git-menus.js";
 import { gitPickerMethods } from "./views/git-pickers.js";
@@ -385,6 +386,7 @@ Object.assign(
   reviewPopoverMethods,
   paneHeaderMethods,
   discardMethods,
+  conflictOpsMethods,
   remoteOpsMethods,
   gitMenuMethods,
   gitPickerMethods,

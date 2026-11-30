@@ -1670,6 +1670,34 @@ Comment: <body>
 
 ---
 
+### 4.12 冲突解决（P7）
+
+**边界**：本节只覆盖 `awsome-changes` 里的冲突解决与进行中操作控制：进行中的 `merge` / `rebase` / `cherry-pick` / `revert` 状态横幅（`Continue` 与二次确认 `Abort…`）、Diff 视图中对单个冲突块采用 `Current` / `Incoming` / `Both`（仅本机仓库，通过 `writeTextFile` 原子 compare-and-swap 写回工作区文件）、以及在 Diff 顶部冲突栏与 `Conflicts` 分组文件右键菜单中整文件采用 `Accept current` / `Accept incoming`（覆盖 `UU`/`AA`/`AU`/`UA`/`DU`/`UD`/`DD` 及二进制文件）与 `Stage`。**不做** VS Code 的三栏联动可编辑 Merge Editor（Herdr 的 `EditorState` 没有三方 diff 装饰或联动滚动）；需要手工编辑合并内容时通过现有 `Preview`（`awsome-viewer`）或外部编辑器修改后再点 `Stage`。远程 space 只读：Diff 里隐藏按块解决按钮，保留 `Accept current` / `Accept incoming` / `Stage` 与状态横幅。
+
+**1 进行中的 Git 操作横幅（Changes 面板提交框顶部）**
+- **状态检测**：在 `readSidebarState` 解析 `git rev-parse --absolute-git-dir`（每个仓库缓存一次），并行读取 `.git` 下的 `rebase-merge/head-name`、`rebase-merge/msgnum`、`rebase-merge/end`、`rebase-apply/applying`、`rebase-apply/next`、`rebase-apply/last`、`MERGE_HEAD`、`CHERRY_PICK_HEAD`、`REVERT_HEAD`（按 `rebase` > `merge` > `cherry-pick` > `revert` 优先判定）。
+- **卡片样式**：`rounded(8)`、`border_1()`、`border_color(t.border)`、`bg(t.raised)`、`px(10)`、`py(8)`、`gap(6)`。
+  - 顶行：左侧标题 `Merging` / `Rebasing` / `Rebasing (2/5)` / `Cherry-picking` / `Reverting`（`P.text`、`font_medium`、`t.foreground`）；右侧状态：`this.conflicts` 时显示 `${n} conflict` / `${n} conflicts`（`t.ansi5`），否则 `Ready to continue`（`t.done`）。
+  - 底行：两个 `TextButton`（高 `24px`、圆角 `6px`）：`Continue`（在 `this.conflicts || this.busy` 时禁用，`this.conflicts` 时 tooltip 为 `Resolve and stage all conflicts first`）和 `Abort…`。
+- **命令与确认**：
+  - `Continue`：运行 `git -c core.editor=true <kind> --continue`（非交互，避免弹出编辑器卡住）；若再次冲突或失败，通过 `classifyGitError("Continue", result)` 在错误行就地提示。
+  - `Abort…`：通过共享 `confirm.js` 弹出确认框（`Abort merge?` / `Abort rebase?` / `Abort cherry-pick?` / `Abort revert?`，红色危险按钮，无 `Don't ask again`），确认后运行 `git <kind> --abort`。
+
+**2 Diff 视图冲突栏与按块解决**
+- **顶部冲突栏**（仅 `this.diffFile()?.conflict` 时显示，高 `32px`、`px(12)`、`gap(8)`、`bg(t.raised)`、`border_b(1)`、`border_color(t.border)`）：
+  - 左侧显示冲突数或删除冲突说明；右侧为 `Accept current`、`Accept incoming`、`Stage` 三个 `TextButton`（高 `24px`，`this.busy` 时禁用）。
+- **按块操作按钮**（仅本机仓库 `!this.on`，`layoutWidth >= 360`）：
+  - 在 Inline 与 Split 视图的冲突块标题行（`Conflict N of M · line L`，`row.kind === "@"` 且带 `conflictIndex`）右侧绘制紧凑按钮：`Current`（宽 `58`）、`Incoming`（宽 `66`）、`Both`（宽 `42`），间距 `6px`，距右边 `12px`，高 `min(20, rowHeight - 2)`；遵循虚拟列表规则（C20），行内不注册事件处理器，由 `diff-viewport` 根据坐标命中测试处理悬停高亮（`t.hover`）与点击。
+  - 点击后读取工作区文件，调用纯函数 `resolveBlock(raw, blockIndex, choice)` 仅替换目标块（保留原换行符 `\r\n` / `\n`、末尾换行及未关闭标记），以 `writeTextFile(absPath, next, raw)` 原子写回，并广播 `awsome-changes.reload` 刷新视图；文件在外部变化或写入失败时提示错误并刷新。
+
+**3 整文件采用与右键菜单**
+- **`Conflicts` 行右键菜单**：在 `Open diff` / `Preview` 之后、`Stage changes` 之前增加 `Accept current` 与 `Accept incoming`。
+- **整文件命令（`wholeFileResolveCommands`）**：
+  - 己方删除冲突（`DU` / `DD`）选 `current`，或对方删除冲突（`UD` / `DD`）选 `incoming`：`git --literal-pathspecs rm -f -- <path>`；
+  - 其余冲突（`UU` / `AA` / `AU` / `UA` / 二进制）：`git --literal-pathspecs checkout --ours|--theirs -- <path>` 后接 `git --literal-pathspecs add -- <path>`。
+
+---
+
 ## 5. 执行计划
 
 ### 5.1 顺序和依赖
@@ -1836,7 +1864,7 @@ Comment: <body>
 - **§4.10（P5）** 规格 2026-11-29 按 GitHub 重写，预览未确认，四步都没做：① `review.js`（数据、格式、发送规则，纯函数 + 测试）；② diff 的 `+`、选行、评论框和评论块；③ Finish review 弹层和发送；④ Changes 文件行的评论数。发送规则还要真机确认：兜底回车在各 CLI 上都生效（Claude Code、Antigravity 已测，Codex 被启动对话框挡住没测成、oh-my-pi 没装；Cursor、Gemini、OpenCode、Copilot 未测）；`hc send` 走 `send_paste` 还是 `agent prompt` 的路径（有没有 300 ms 延迟），若没有可向 Herdr 提 issue；从 mod 发送时有没有 `<hc from>` 外层。
 - §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
 - `Show diff` 从未实现（§4.4 注明了归属）。
-- **冲突解决（P7，待规划）**：现在冲突只能看（`Conflicts` 分组、diff 的 Yours / Incoming、`Stage changes` 标为已解决）；没有"进行中的 merge / rebase"提示、`Continue` / `Abort`、按块采用一边。开工前先调研 VS Code（源代码管理的合并状态、行内 `Accept Current / Incoming / Both`、三方合并编辑器）和 Herdr 能做到的，写全规格。
+- **冲突解决（P7，见 §4.12，2026-12-01 已实现并装好，交互待你试）**：已补齐进行中的 merge / rebase / cherry-pick / revert 横幅与 `Continue` / `Abort…`、Diff 按块 `Current` / `Incoming` / `Both`、整文件 `Accept current` / `Accept incoming` / `Stage` 与 `Conflicts` 右键菜单；三栏联动可编辑 Merge Editor 因 Herdr `EditorState` 无三方 diff 装饰与滚动联动而按边界裁剪。
 - **Git 操作对齐 VS Code（P8；分档用户 2026-11-29 同意；第一批见 §4.11，2026-11-29 已实现并装好，交互待你试；`claude -p` 生成已真机验证，其它 agent 的命令行未实测）**：现在只有暂存、提交、amend、discard。分三档：
   - **第一批（必须有）**：① AI 生成 commit message + 说明文字 / 说明文件（画板 07）；② 同步状态 `↓N ↑N` 和 Sync / Pull / Push / Fetch，后台定时 Fetch；③ Publish Branch；④ Commit 下拉补 Commit & Push、Commit & Sync，没有可提交的改动时主按钮变 `Sync Changes ↓N ↑N` / `Publish Branch`；⑤ 切换分支、新建分支；⑥ Undo Last Commit（改动回到暂存区，提交说明放回输入框）；⑦ Stash（含未跟踪）、Pop / Apply 最近一个、从列表选一个 Apply / Pop / Drop、查看 stash 内容（diff，不应用）；⑧ 出错原因就地显示（push 被拒、要登录）。
   - **第二批（和 P7 冲突解决一起）**：Merge、Rebase Branch、Pull (Rebase)；Rename / Delete Branch；History 里对提交右键 Checkout、Create Branch from、Cherry Pick；Stash Staged、Drop All Stashes；Fetch (Prune)；Open File (HEAD)。
