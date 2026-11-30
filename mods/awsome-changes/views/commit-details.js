@@ -3,7 +3,10 @@ import { v_flex, h_flex, TextView } from "gpui-base";
 import { theme, notify, shared } from "herdr";
 import { grouped, stamp, stampFull, timeAgo } from "../git/model.js";
 import { gitColor, GIT_WORD } from "../git-status.js";
-import { codeFont, FileIcon, PANEL as P, PaneButton, RefLabel, TextButton, TreeRow, UiIcon } from "./ui.js";
+import { codeFont, FileIcon, PANEL as P, PaneButton, UiIcon } from "./ui.js";
+import { TextButton } from "./ui-controls.js";
+import { TreeRow } from "./ui-tree.js";
+import { RefLabel } from "./ui-history.js";
 import { capital, cutOff, tipFor } from "./sidebar-shared.js";
 
 // A commit message is plain text, not Markdown (§4.5b B1): every ASCII punctuation mark is
@@ -218,7 +221,7 @@ export const commitDetailsMethods = {
     return TreeRow({
       id: key,
       flat: true,
-      icon: FileIcon({ icons: this.fileIcons, path: `${this.root}/${file.path}`, color: t.muted, t, size: P.fileIcon }),
+      icon: FileIcon({ icons: this.fileIcons, path: `${this.root}/${file.path}`, color: t.muted, size: P.fileIcon }),
       name,
       color: gitColor(t, file.status),
       strike: file.status === "D",

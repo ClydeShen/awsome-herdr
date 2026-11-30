@@ -4,7 +4,8 @@ import { h_flex, v_flex, Popover, TextareaState } from "gpui-base";
 import { agents, hc, notify, shared, setShared, theme } from "herdr";
 import { formatReview, isLongReview, sendState, summaryText } from "../review.js";
 import { commentsForRepo, parseSavedComments, parseSendResult, pickReviewAgent, removeComments, sentToastTitle } from "../review-store.js";
-import { TEXT, SIZE, codeFont, TextBox, UiIcon } from "./ui.js";
+import { TEXT, SIZE, codeFont, UiIcon } from "./ui.js";
+import { TextBox } from "./ui-controls.js";
 
 function agentLabel(agent) {
   return agent ? agent.pane_name || agent.program?.name || agent.title || "Agent" : null;

@@ -4,7 +4,8 @@ import { theme, shared } from "herdr";
 import { fileTree, grouped } from "../git/model.js";
 import { gitColor, GIT_ORDER, GIT_WORD } from "../git-status.js";
 import { commentCountsByFile } from "../review-store.js";
-import { FileIcon, Message, PANEL as P, PaneButton, GroupTitle, TreeRow } from "./ui.js";
+import { FileIcon, Message, PANEL as P, PaneButton } from "./ui.js";
+import { GroupTitle, TreeRow } from "./ui-tree.js";
 import { capital, cutOff, tipFor } from "./sidebar-shared.js";
 
 const SCOPE_STATUS = {
@@ -113,7 +114,7 @@ export const changesListMethods = {
       id: `folder-${key}`,
       depth: row.depth,
       chevron: !closed,
-      icon: FileIcon({ icons: this.fileIcons, path: `${this.root}/${row.path}`, dir: true, open: !closed, t, size: P.fileIcon }),
+      icon: FileIcon({ icons: this.fileIcons, path: `${this.root}/${row.path}`, dir: true, open: !closed, size: P.fileIcon }),
       name: row.name,
       color: gitColor(t, row.status),
       actions,
@@ -170,7 +171,7 @@ export const changesListMethods = {
       id: key,
       depth,
       flat: this.view === "flat",
-      icon: FileIcon({ icons: this.fileIcons, path: `${this.root}/${file.path}`, color: t.muted, t, size: P.fileIcon }),
+      icon: FileIcon({ icons: this.fileIcons, path: `${this.root}/${file.path}`, color: t.muted, size: P.fileIcon }),
       name,
       color: gitColor(t, status),
       strike: status === "D",

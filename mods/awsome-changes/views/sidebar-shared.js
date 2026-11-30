@@ -14,3 +14,15 @@ export function cutOff(name, dir, room, nameMax = 220) {
   if (nameWidth > Math.min(nameMax, room)) return true;
   return Boolean(dir) && nameWidth + 4 + dir.length * MONO_11 > room;
 }
+
+// Compare two rendered-size probe payloads ignoring the timestamp `at`.
+export function sameRenderedProbe(prev, next) {
+  if (!prev || !next) return false;
+  return (
+    prev.scope === next.scope &&
+    prev.width === next.width &&
+    prev.height === next.height &&
+    prev.expected?.width === next.expected?.width &&
+    prev.expected?.height === next.expected?.height
+  );
+}

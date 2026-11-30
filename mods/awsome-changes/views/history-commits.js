@@ -2,7 +2,9 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, v_virtual_list, Scrollbar, v_resizable, resizable_panel } from "gpui-base";
 import { theme } from "herdr";
 import { grouped, shortAgo, stamp, timeAgo } from "../git/model.js";
-import { Message, GroupTitle, PaneButton, LaneCell, RefLabel, codeFont, PANEL as P, HISTORY as H } from "./ui.js";
+import { Message, PaneButton, codeFont, PANEL as P, HISTORY as H } from "./ui.js";
+import { GroupTitle } from "./ui-tree.js";
+import { LaneCell, RefLabel } from "./ui-history.js";
 import { MONO_11 } from "./sidebar-shared.js";
 
 // The graph's lane colors, one hue each, blue first like the current branch's label (§4.6a).

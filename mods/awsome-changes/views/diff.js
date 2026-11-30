@@ -6,8 +6,8 @@ import { diffRows, splitDiffRows, conflictRows } from "../git/model.js";
 import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.js";
 import { commentsForFile } from "../review-store.js";
 import { WHOLE_FILE_LINES, languageOf, syntaxColors, tokenizeLine } from "../syntax.js";
-import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL, UiIcon } from "./ui.js";
-import { fileIcon, isLight } from "../file-icons.js";
+import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL, UiIcon, isLightTheme, zoomScale } from "./ui.js";
+import { fileIcon } from "../file-icons.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
 const NO_PATCH = "No text diff: GitHub leaves out binary and very large files.";
@@ -348,7 +348,7 @@ export const diffMethods = {
       patch: this.commitRef?.short,
     };
     const scope = file?.conflict ? this.conflictLabel() : scopes[this.scope];
-    const picture = this.path && fileIcon(this.fileIcons, `${this.root}/${this.path}`, { light: isLight(theme().background) });
+    const picture = this.path && fileIcon(this.fileIcons, `${this.root}/${this.path}`, { light: isLightTheme() });
     return {
       title,
       detail: [parts.join("/"), scope].filter(Boolean).join(" · "),
@@ -417,7 +417,7 @@ export const diffMethods = {
     const head = this.head();
     const finish = this.renderFinishReview(this.diffSpace, this.root, this.on ?? null, "diff-bar");
     return PaneBar()
-      .child(FileIcon({ icons: this.path && this.fileIcons, path: `${this.root}/${this.path}`, color: t.dim, t }))
+      .child(FileIcon({ icons: this.path && this.fileIcons, path: `${this.root}/${this.path}`, color: t.dim }))
       .child(div().flex_none().truncate().max_w(260).font_medium().child(head.title))
       .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(head.detail))
       .child(DiffStat(head))
@@ -496,7 +496,7 @@ export const diffMethods = {
       .font_family(codeFont())
       .text_size(codeSize())
       .on_size_change((size, cx) => {
-        const width = size.width / this.zoomScale();
+        const width = size.width / zoomScale();
         if (Math.abs(width - this.diffViewportWidth) > 1) {
           this.diffViewportWidth = width;
           cx.notify();

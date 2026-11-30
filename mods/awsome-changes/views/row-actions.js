@@ -1,6 +1,7 @@
 import { div } from "gpui-kit";
 import { setShared, notify, openOverlay, closeOverlay, props, window, exec } from "herdr";
 import { menuView, menuHeight, menuWidth, menuKey } from "../menu.js";
+import { sameRenderedProbe } from "./sidebar-shared.js";
 
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 
@@ -82,14 +83,17 @@ export const rowActionMethods = {
           at: this.at,
           run: runEntry,
           // scripts/ui-open-check.py reads the size it was really laid out at (L7).
-          onSize: (size) =>
-            setShared("awsome-changes.rendered", {
+          onSize: (size) => {
+            const report = {
               scope: "row",
               width: Math.round(size.width),
               height: Math.round(size.height),
               expected: { width: menuWidth(entries), height: menuHeight(entries) },
-              at: Date.now(),
-            }),
+            };
+            if (sameRenderedProbe(this.lastRendered, report)) return;
+            this.lastRendered = report;
+            setShared("awsome-changes.rendered", { ...report, at: Date.now() });
+          },
         }),
       );
   },

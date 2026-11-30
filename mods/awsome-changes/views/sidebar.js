@@ -1,7 +1,7 @@
 // The sidebar: Files' frame (docs/REQUIREMENTS.md §2.9) around the Changes and History views.
 import { div } from "gpui-kit";
 import { setShared, shared, spaces, run } from "herdr";
-import { Panel } from "./ui.js";
+import { Panel, zoomScale } from "./ui.js";
 
 // A request to the viewer mod, which owns the preview column (docs/REQUIREMENTS.md 4.0). This mod
 // writes only its own entry of the request table.
@@ -74,10 +74,13 @@ export const sidebarMethods = {
     }
     return Panel({ id: "awsome-changes" })
       .on_size_change((size, cx) => {
+        const zoom = zoomScale();
+        const height = size.height / zoom;
+        const width = size.width / zoom;
         // The width tells a tooltip whether a name is cut off (tipFor).
-        if (Math.abs(size.height - (this.panelHeight ?? 0)) > 4 || Math.abs(size.width - (this.panelWidth ?? 0)) > 4) {
-          this.panelHeight = size.height;
-          this.panelWidth = size.width;
+        if (Math.abs(height - (this.panelHeight ?? 0)) > 4 || Math.abs(width - (this.panelWidth ?? 0)) > 4) {
+          this.panelHeight = height;
+          this.panelWidth = width;
           cx.notify();
         }
       })

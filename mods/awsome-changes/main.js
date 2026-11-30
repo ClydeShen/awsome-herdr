@@ -120,7 +120,9 @@ class AwsomeChanges extends View {
     this.tab = localStorage.getItem("tab") === "commit" ? "commit" : "changes";
     this.view = localStorage.getItem("view") === "flat" ? "flat" : "tree";
     this.diffLayout = shared("awsome-changes.diff-layout") ?? (localStorage.getItem("diff-layout") === "split" ? "split" : "inline");
-    if (this.mode === "sidebar") setShared("awsome-changes.diff-layout", this.diffLayout);
+    if (this.mode === "sidebar" && shared("awsome-changes.diff-layout") !== this.diffLayout) {
+      setShared("awsome-changes.diff-layout", this.diffLayout);
+    }
     // The panel's keyboard, for Esc on a commit's details (§4.6a).
     this.focus = cx.focus_handle();
     this.historyView = localStorage.getItem("commit-view") === "graph" ? "graph" : "list";
@@ -149,10 +151,13 @@ class AwsomeChanges extends View {
     if (this.mode === "sidebar" || this.mode === "diff") this.hydrateComments();
     this.restoreDiffSelection(p);
     // Awsome Tabs draws this on the diff tab.
-    setShared("mod-icons", {
-      ...shared("mod-icons"),
-      "awsome-changes": "mods/awsome-changes/icons/file.svg",
-    });
+    const modIcons = shared("mod-icons");
+    if (modIcons?.["awsome-changes"] !== "mods/awsome-changes/icons/file.svg") {
+      setShared("mod-icons", {
+        ...modIcons,
+        "awsome-changes": "mods/awsome-changes/icons/file.svg",
+      });
+    }
     followFileIcons(this, cx);
     this.applySettings(cx);
     cx.spawn(async (cx) => {

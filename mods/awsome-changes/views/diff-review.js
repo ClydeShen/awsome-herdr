@@ -1,11 +1,12 @@
 // Inline diff review interactions, draft comment box, and pending-comment notes (docs/REQUIREMENTS.md 4.10).
 import { div } from "gpui-kit";
 import { h_flex, v_flex, TextareaState, VirtualListScrollHandle } from "gpui-base";
-import { agents, settings, theme } from "herdr";
+import { agents, theme } from "herdr";
 import { canAdd, newComment, sendState } from "../review.js";
 import { GEOMETRY, extendDraft, formButtons, formHeight, hitButton, itemAt, sideLine, sideLines } from "../review-layout.js";
 import { addComment, codeForRange, commentsForRepo, deleteComment, pickReviewAgent, updateComment } from "../review-store.js";
-import { TEXT, TextBox, codeFont } from "./ui.js";
+import { TEXT, codeFont, zoomScale } from "./ui.js";
+import { TextBox } from "./ui-controls.js";
 
 function agentLabel(agent) {
   return agent ? agent.pane_name || agent.program?.name || agent.title || "Agent" : null;
@@ -99,14 +100,10 @@ export const diffReviewMethods = {
     }
   },
 
-  zoomScale() {
-    return settings().zoom || 1;
-  },
-
   pointerCoords(event) {
     const pos = event.local_position;
     if (!pos) return null;
-    const zoom = this.zoomScale();
+    const zoom = zoomScale();
     return {
       x: pos.x / zoom,
       listY: pos.y / zoom + this.diffScroll.offset().y,

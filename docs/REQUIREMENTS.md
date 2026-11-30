@@ -1842,8 +1842,7 @@ Comment: <body>
   - **第二批（和 P7 冲突解决一起）**：Merge、Rebase Branch、Pull (Rebase)；Rename / Delete Branch；History 里对提交右键 Checkout、Create Branch from、Cherry Pick；Stash Staged、Drop All Stashes；Fetch (Prune)；Open File (HEAD)。
   - **以后再说**：Commit Staged / All 及 Amend、Signed Off 变体；Pull from / Push to 指定远端、Fetch From All Remotes、Delete Remote Branch；Remote、Tags；Worktrees（先按 §4.0 定归属）；Clone、Init、Open Repository（和 space 管理重叠）；Stage / Revert Selected Ranges（P5 选行之后）；Checkout (Detached)、Show Git Output。
 - §4.3a 标着 ✅，但设置项只做了 `row.statusLetter` 和 `row.column`（`time` / `size`）：`row.column` 的 `none`、`row.detail`、`row.lineDelta`、`row.recentMinutes`、`row.detailMinWidth` 代码里没有。
-- 还没拆的大文件：`awsome-changes` 的 `views/ui.js`（734 行）；以后改到它时顺手按职责拆。`awsome-changes` 的 `views/ui.js` 里没用的导出（`BranchLine`、`GroupHeader`、`HeaderTab`、`IconButton`、`MenuDivider`、`MenuLabel`、`PanelHeader`、`Row`）删掉。
-- `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）；颜色明暗改读 `settings().dark`；`sidebar.js` 里 `cutOff()` 的窗口像素和设计像素要除以 `settings().zoom`；`awsome-changes.rendered` 这类给 `ui-open-check` 用的探针每次尺寸变化都写共享状态，改成先比较再写。
+- `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）。
 - `awsome-statusline`：agent 项的图标宽度与 6 px 圆点不符；三个 mod 各有一份 `keyFor` / `keyCaps`，合并成一份。
 - `awsome-icons`：消费者（changes、filetree、viewer）各自对同一个文件夹跑一个监视循环，量过再决定是否合并。
 - `awsome-viewer`：确认后再核对"viewer 写 `awsome-changes.selection` / `diff-tabs`"是否已改为请求。

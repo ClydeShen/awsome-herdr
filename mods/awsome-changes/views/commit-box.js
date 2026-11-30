@@ -1,7 +1,8 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
-import { PANEL as P, Menu, MenuOption, TextBox, SplitButton, SplitTrigger, TextButton, PaneButton } from "./ui.js";
+import { PANEL as P, PaneButton } from "./ui.js";
+import { Menu, MenuOption, TextBox, SplitButton, SplitTrigger, TextButton } from "./ui-controls.js";
 import { primaryAction, syncLabel, syncTooltip } from "../git/ops.js";
 
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
