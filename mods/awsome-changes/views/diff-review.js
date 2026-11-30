@@ -78,6 +78,8 @@ export const diffReviewMethods = {
     this.diffViewportWidth = 600;
     this.hoverAnchor = null;
     this.hoverConflictBtn = null;
+    this.conflictUndoStack = [];
+    this.activeConflict = -1;
     this.draft = null;
     this.dragAnchor = null;
     this.dragRange = null;
@@ -90,6 +92,8 @@ export const diffReviewMethods = {
   resetDiffReview() {
     this.hoverAnchor = null;
     this.hoverConflictBtn = null;
+    this.conflictUndoStack = [];
+    this.activeConflict = -1;
     this.draft = null;
     this.dragAnchor = null;
     this.dragRange = null;
@@ -355,6 +359,14 @@ export const diffReviewMethods = {
   },
 
   diffKeyDown(event, cx) {
+    if (!this.draft && this.diffFile()?.conflict && !this.on) {
+      const mod = event.modifiers.control || event.modifiers.platform;
+      if (mod && event.key === "z" && !event.modifiers.shift && this.conflictUndoStack?.length > 0) {
+        cx.stop_propagation();
+        this.undoConflictBlock(cx);
+      }
+      return;
+    }
     if (!this.draft) return;
     if (event.key === "escape") {
       cx.stop_propagation();

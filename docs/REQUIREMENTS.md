@@ -1675,20 +1675,22 @@ Comment: <body>
 **边界**：本节只覆盖 `awsome-changes` 里的冲突解决与进行中操作控制：进行中的 `merge` / `rebase` / `cherry-pick` / `revert` 状态横幅（`Continue` 与二次确认 `Abort…`）、Diff 视图中对单个冲突块采用 `Current` / `Incoming` / `Both`（仅本机仓库，通过 `writeTextFile` 原子 compare-and-swap 写回工作区文件）、以及在 Diff 顶部冲突栏与 `Conflicts` 分组文件右键菜单中整文件采用 `Accept current` / `Accept incoming`（覆盖 `UU`/`AA`/`AU`/`UA`/`DU`/`UD`/`DD` 及二进制文件）与 `Stage`。**不做** VS Code 的三栏联动可编辑 Merge Editor（Herdr 的 `EditorState` 没有三方 diff 装饰或联动滚动）；需要手工编辑合并内容时通过现有 `Preview`（`awsome-viewer`）或外部编辑器修改后再点 `Stage`。远程 space 只读：Diff 里隐藏按块解决按钮，保留 `Accept current` / `Accept incoming` / `Stage` 与状态横幅。
 
 **1 进行中的 Git 操作横幅（Changes 面板提交框顶部）**
-- **状态检测**：在 `readSidebarState` 解析 `git rev-parse --absolute-git-dir`（每个仓库缓存一次），并行读取 `.git` 下的 `rebase-merge/head-name`、`rebase-merge/msgnum`、`rebase-merge/end`、`rebase-apply/applying`、`rebase-apply/next`、`rebase-apply/last`、`MERGE_HEAD`、`CHERRY_PICK_HEAD`、`REVERT_HEAD`（按 `rebase` > `merge` > `cherry-pick` > `revert` 优先判定）。
+- **状态检测**：在 `readSidebarState` 解析 `git rev-parse --absolute-git-dir`（每个仓库缓存一次），并行读取 `.git` 下的 `rebase-merge/head-name`、`rebase-merge/msgnum`、`rebase-merge/end`、`rebase-apply/applying`、`rebase-apply/next`、`rebase-apply/last`、`MERGE_HEAD`、`MERGE_MSG`、`CHERRY_PICK_HEAD`、`REVERT_HEAD`（按 `rebase` > `merge` > `cherry-pick` > `revert` 优先判定）。进行 `merge` 时若提交框为空且存在 `.git/MERGE_MSG`，自动剥离 `#` 注释行并预填一次（不覆盖用户已输入的草稿）。
 - **卡片样式**：`rounded(8)`、`border_1()`、`border_color(t.border)`、`bg(t.raised)`、`px(10)`、`py(8)`、`gap(6)`。
   - 顶行：左侧标题 `Merging` / `Rebasing` / `Rebasing (2/5)` / `Cherry-picking` / `Reverting`（`P.text`、`font_medium`、`t.foreground`）；右侧状态：`this.conflicts` 时显示 `${n} conflict` / `${n} conflicts`（`t.ansi5`），否则 `Ready to continue`（`t.done`）。
-  - 底行：两个 `TextButton`（高 `24px`、圆角 `6px`）：`Continue`（在 `this.conflicts || this.busy` 时禁用，`this.conflicts` 时 tooltip 为 `Resolve and stage all conflicts first`）和 `Abort…`。
+  - 底行：两个 `TextButton`（高 `24px`、圆角 `6px`）：`Continue`（在 `this.conflicts || this.busy` 时禁用，`this.conflicts` 时 tooltip 为 `Resolve and stage all conflicts first`；无冲突且空闲时升为主色 `t.accent` / `t.accent_foreground`）和 `Abort…`。
 - **命令与确认**：
   - `Continue`：运行 `git -c core.editor=true <kind> --continue`（非交互，避免弹出编辑器卡住）；若再次冲突或失败，通过 `classifyGitError("Continue", result)` 在错误行就地提示。
   - `Abort…`：通过共享 `confirm.js` 弹出确认框（`Abort merge?` / `Abort rebase?` / `Abort cherry-pick?` / `Abort revert?`，红色危险按钮，无 `Don't ask again`），确认后运行 `git <kind> --abort`。
 
-**2 Diff 视图冲突栏与按块解决**
+**2 Diff 视图冲突栏、跳转、撤销与按块解决**
 - **顶部冲突栏**（仅 `this.diffFile()?.conflict` 时显示，高 `32px`、`px(12)`、`gap(8)`、`bg(t.raised)`、`border_b(1)`、`border_color(t.border)`）：
-  - 左侧显示冲突数或删除冲突说明；右侧为 `Accept current`、`Accept incoming`、`Stage` 三个 `TextButton`（高 `24px`，`this.busy` 时禁用）。
-- **按块操作按钮**（仅本机仓库 `!this.on`，`layoutWidth >= 360`）：
-  - 在 Inline 与 Split 视图的冲突块标题行（`Conflict N of M · line L`，`row.kind === "@"` 且带 `conflictIndex`）右侧绘制紧凑按钮：`Current`（宽 `58`）、`Incoming`（宽 `66`）、`Both`（宽 `42`），间距 `6px`，距右边 `12px`，高 `min(20, rowHeight - 2)`；遵循虚拟列表规则（C20），行内不注册事件处理器，由 `diff-viewport` 根据坐标命中测试处理悬停高亮（`t.hover`）与点击。
-  - 点击后读取工作区文件，调用纯函数 `resolveBlock(raw, blockIndex, choice)` 仅替换目标块（保留原换行符 `\r\n` / `\n`、末尾换行及未关闭标记），以 `writeTextFile(absPath, next, raw)` 原子写回，并广播 `awsome-changes.reload` 刷新视图；文件在外部变化或写入失败时提示错误并刷新。
+  - 左侧显示当前冲突位置（`Conflict i of N` / `N conflicts` / `All conflicts resolved` / 删除冲突说明）；
+  - 右侧按钮：多于 1 个冲突时显示 `Prev` / `Next`（通过 `scroll_to_item(..., "center")` 居中跳转）；本机有按块撤销栈时显示 `Undo`（同步支持 `Ctrl+Z` / `Cmd+Z` 撤销）；之后为 `Accept current`、`Accept incoming`、`Stage`。
+  - **Stage 防误触与主按钮提升**：仍有冲突标记（`conflictCount > 0`）时点击 `Stage` 弹出 `confirm.js` 二次确认（`Stage <file> with unresolved conflicts?`，红色 `Stage anyway`）；全部冲突块已解决（`conflictCount === 0`）时 `Stage` 升为主色（`t.accent` / `t.accent_foreground`）并直接暂存。
+- **按块操作按钮**（仅本机仓库 `!this.on`，`layoutWidth >= 380`）：
+  - Inline 与 Split 视图的冲突块标题行高度固定为 `28px`（`CONFLICT_HEADER_HEIGHT = 28`），右侧绘制带 `8px` 间距的紧凑按钮：`Current`（宽 `70`，附 `6px` `t.accent` 圆点）、`Incoming`（宽 `78`，附 `6px` `t.ansi2` 圆点）、`Both`（宽 `46`），距右边 `12px`，高 `min(20, rowHeight - 6)`；遵循虚拟列表规则（C20），行内不注册事件处理器，由 `diff-viewport` 根据坐标命中测试处理悬停高亮（`t.hover`）与点击。
+  - 点击后读取工作区文件，调用纯函数 `resolveBlock(raw, blockIndex, choice)` 仅替换目标块（保留原换行符 `\r\n` / `\n`、末尾换行及未关闭标记），以 `writeTextFile(absPath, next, raw)` 原子写回，压入内存撤销栈（最多 20 步）并广播 `awsome-changes.reload` 刷新视图；文件在外部变化或写入失败时提示错误并刷新。
 
 **3 整文件采用与右键菜单**
 - **`Conflicts` 行右键菜单**：在 `Open diff` / `Preview` 之后、`Stage changes` 之前增加 `Accept current` 与 `Accept incoming`。

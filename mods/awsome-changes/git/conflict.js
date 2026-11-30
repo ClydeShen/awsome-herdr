@@ -30,6 +30,17 @@ function parseRebaseState(files) {
   };
 }
 
+/** Strip `#` comment lines and surrounding blank lines from `.git/MERGE_MSG`. */
+export function cleanMergeMessage(raw) {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((line) => !line.startsWith("#"))
+    .join("\n")
+    .trim();
+}
+
 /**
  * Determine the active in-progress Git operation from `.git` state files.
  * Missing files must be passed as `null`. Priority: rebase > merge > cherry-pick > revert.
@@ -37,7 +48,11 @@ function parseRebaseState(files) {
 export function parseInProgressState(files) {
   const rebase = parseRebaseState(files);
   if (rebase) return rebase;
-  if (files.mergeHead != null) return { kind: "merge", step: null, total: null, branch: null };
+  if (files.mergeHead != null) {
+    const mergeHead = typeof files.mergeHead === "string" ? files.mergeHead.trim() || null : null;
+    const mergeMessage = cleanMergeMessage(files.mergeMsg);
+    return { kind: "merge", step: null, total: null, branch: null, mergeHead, mergeMessage: mergeMessage || null };
+  }
   if (files.cherryPickHead != null) return { kind: "cherry-pick", step: null, total: null, branch: null };
   if (files.revertHead != null) return { kind: "revert", step: null, total: null, branch: null };
   return null;
@@ -95,6 +110,18 @@ const ABORT_CONFIRM = {
 export function abortConfirmText(state) {
   const copy = ABORT_CONFIRM[state?.kind] ?? ABORT_CONFIRM.merge;
   return { ...copy, danger: true, dontAsk: null };
+}
+
+/** Confirmation dialog when staging a file that still has conflict markers. */
+export function stageConflictConfirmText(path) {
+  const name = (path ?? "").split("/").pop() || "file";
+  return {
+    title: `Stage ${name} with unresolved conflicts?`,
+    note: "Conflict markers remain.",
+    action: "Stage anyway",
+    danger: true,
+    dontAsk: null,
+  };
 }
 
 function readConflictBlock(lines, start, index) {
@@ -206,21 +233,23 @@ export function wholeFileResolveCommands(conflictCode, side, path) {
   ];
 }
 
+export const CONFLICT_HEADER_HEIGHT = 28;
+
 const CONFLICT_BUTTONS = [
-  { id: "current", label: "Current", w: 58 },
-  { id: "incoming", label: "Incoming", w: 66 },
-  { id: "both", label: "Both", w: 42 },
+  { id: "current", label: "Current", w: 70 },
+  { id: "incoming", label: "Incoming", w: 78 },
+  { id: "both", label: "Both", w: 46 },
 ];
-const BTN_GAP = 6;
+const BTN_GAP = 8;
 const BTN_RIGHT_PAD = 12;
 
 /**
  * Right-aligned compact button boxes inside a conflict heading row.
- * Returns `[]` when the viewport is narrower than 360px.
+ * Returns `[]` when the viewport is narrower than 380px.
  */
 export function conflictHeaderButtons(layoutWidth, rowHeight) {
-  if (layoutWidth < 360) return [];
-  const h = Math.min(20, rowHeight - 2);
+  if (layoutWidth < 380) return [];
+  const h = Math.min(20, rowHeight - 6);
   const y = Math.floor((rowHeight - h) / 2);
   const boxes = [];
   let x = layoutWidth - BTN_RIGHT_PAD;
@@ -238,4 +267,11 @@ export function conflictHeaderButtons(layoutWidth, rowHeight) {
 export function hitConflictButton(x, y, layoutWidth, rowHeight) {
   const box = conflictHeaderButtons(layoutWidth, rowHeight).find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
   return box ? box.id : null;
+}
+
+/** Wrapped 0-based conflict index for Prev/Next navigation, or -1 when `count <= 0`. */
+export function nextConflictIndex(current, count, delta) {
+  if (count <= 0) return -1;
+  if (current < 0 || current >= count) return delta >= 0 ? 0 : count - 1;
+  return (((current + delta) % count) + count) % count;
 }

@@ -94,7 +94,7 @@ function lastRowAbove(anchors, comment) {
 // The drawn list: each row, with the comment box and the notes placed after their rows, and the size of
 // every item. `draft` is the open comment box, or null. `lineRows` is the inline rows, used for the
 // outdated check; in split mode the split rows have no plain lines, so pass the inline rows there.
-export function layoutRows({ rows, split, comments, draft, rowHeight, width, codeX, charWidth, lineRows = rows }) {
+export function layoutRows({ rows, split, comments, draft, rowHeight, conflictHeaderHeight = 28, width, codeX, charWidth, lineRows = rows }) {
   const lines = sideLines(lineRows);
   const anchors = rows.map((row) => anchorsOf(row, split));
   const rowOf = new Map();
@@ -131,7 +131,7 @@ export function layoutRows({ rows, split, comments, draft, rowHeight, width, cod
   });
 
   const sizes = items.map((item) => {
-    if (item.type === "row") return rowHeight;
+    if (item.type === "row") return item.row.conflictIndex !== undefined ? conflictHeaderHeight : rowHeight;
     if (item.type === "form") return formHeight();
     return noteHeight(item.comment.body, width - codeX - GEOMETRY.padRight, charWidth);
   });

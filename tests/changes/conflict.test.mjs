@@ -1,15 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  CONFLICT_HEADER_HEIGHT,
+  cleanMergeMessage,
   parseInProgressState,
   inProgressLabel,
   inProgressCommands,
   abortConfirmText,
+  stageConflictConfirmText,
   parseConflictBlocks,
   resolveBlock,
   wholeFileResolveCommands,
   conflictHeaderButtons,
   hitConflictButton,
+  nextConflictIndex,
 } from "../../mods/awsome-changes/git/conflict.js";
 import { changedFiles, conflictRows } from "../../mods/awsome-changes/git/model.js";
 
@@ -35,9 +39,17 @@ test("parseInProgressState detects priority and step counts", () => {
     { kind: "rebase", step: 1, total: 3, branch: null },
   );
 
-  assert.deepEqual(parseInProgressState({ mergeHead: "abc\n" }), { kind: "merge", step: null, total: null, branch: null });
+  assert.deepEqual(parseInProgressState({ mergeHead: "abc\n", mergeMsg: "Merge branch 'main'\n# Conflicts:\n#\ta.js\n" }), {
+    kind: "merge",
+    step: null,
+    total: null,
+    branch: null,
+    mergeHead: "abc",
+    mergeMessage: "Merge branch 'main'",
+  });
   assert.deepEqual(parseInProgressState({ cherryPickHead: "abc\n" }), { kind: "cherry-pick", step: null, total: null, branch: null });
   assert.deepEqual(parseInProgressState({ revertHead: "abc\n" }), { kind: "revert", step: null, total: null, branch: null });
+  assert.equal(cleanMergeMessage("# comment only\n"), "");
 });
 
 test("inProgressLabel, inProgressCommands, and abortConfirmText", () => {
@@ -56,6 +68,12 @@ test("inProgressLabel, inProgressCommands, and abortConfirmText", () => {
   assert.equal(confirm.title, "Abort rebase?");
   assert.equal(confirm.danger, true);
   assert.equal(confirm.dontAsk, null);
+
+  const stageConfirm = stageConflictConfirmText("src/app.js");
+  assert.equal(stageConfirm.title, "Stage app.js with unresolved conflicts?");
+  assert.equal(stageConfirm.action, "Stage anyway");
+  assert.equal(stageConfirm.danger, true);
+  assert.equal(stageConfirm.dontAsk, null);
 });
 
 test("parseConflictBlocks and resolveBlock handle LF, CRLF, diff3, and unclosed markers", () => {
@@ -103,18 +121,27 @@ test("wholeFileResolveCommands handles content and delete/modify conflicts", () 
   assert.deepEqual(wholeFileResolveCommands("DD", "current", "a.js"), [["--literal-pathspecs", "rm", "-f", "--", "a.js"]]);
 });
 
-test("conflictHeaderButtons and hitConflictButton", () => {
-  assert.deepEqual(conflictHeaderButtons(340, 21), []);
-  const buttons = conflictHeaderButtons(600, 21);
+test("conflictHeaderButtons, hitConflictButton, and nextConflictIndex", () => {
+  assert.equal(CONFLICT_HEADER_HEIGHT, 28);
+  assert.deepEqual(conflictHeaderButtons(360, 28), []);
+  const buttons = conflictHeaderButtons(600, 28);
   assert.equal(buttons.length, 3);
   assert.deepEqual(
     buttons.map((b) => b.id),
     ["current", "incoming", "both"],
   );
+  assert.equal(buttons[1].x - (buttons[0].x + buttons[0].w), 8);
   for (const b of buttons) {
-    assert.equal(hitConflictButton(b.x + 2, b.y + 2, 600, 21), b.id);
+    assert.equal(hitConflictButton(b.x + 2, b.y + 2, 600, 28), b.id);
   }
-  assert.equal(hitConflictButton(10, 5, 600, 21), null);
+  assert.equal(hitConflictButton(10, 5, 600, 28), null);
+
+  assert.equal(nextConflictIndex(-1, 0, 1), -1);
+  assert.equal(nextConflictIndex(-1, 3, 1), 0);
+  assert.equal(nextConflictIndex(-1, 3, -1), 2);
+  assert.equal(nextConflictIndex(0, 3, -1), 2);
+  assert.equal(nextConflictIndex(2, 3, 1), 0);
+  assert.equal(nextConflictIndex(1, 3, 1), 2);
 });
 
 test("model exposes conflictCode and conflictIndex", () => {

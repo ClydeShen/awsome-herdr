@@ -82,6 +82,7 @@ export const commitBoxMethods = {
               id: "in-progress-continue",
               label: "Continue",
               disabled: this.conflicts || Boolean(this.busy),
+              primary: !this.conflicts && !this.busy,
               tip: this.conflicts ? "Resolve and stage all conflicts first" : null,
               onClick: (cx) => this.continueInProgress(cx),
             }),

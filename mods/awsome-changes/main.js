@@ -322,6 +322,9 @@ class AwsomeChanges extends View {
       if (this.mode === "diff" && action.action === "review-discard-confirmed" && fresh) {
         this.later(cx, (cx) => this.handleReviewDiscardConfirm(cx), "rowPending");
       }
+      if (this.mode === "diff" && action.action === "conflict-stage-confirmed" && fresh) {
+        this.later(cx, (cx) => this.indexAction("stage", this.path, cx), "rowPending");
+      }
     }
     const reload = shared("awsome-changes.reload");
     if (

@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, readTextFile, theme, shared, setShared, run, layout } from "herdr";
 import { diffRows, splitDiffRows, conflictRows } from "../git/model.js";
-import { conflictHeaderButtons } from "../git/conflict.js";
+import { CONFLICT_HEADER_HEIGHT, conflictHeaderButtons, nextConflictIndex } from "../git/conflict.js";
 import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.js";
 import { commentsForFile } from "../review-store.js";
 import { WHOLE_FILE_LINES, languageOf, syntaxColors, tokenizeLine } from "../syntax.js";
@@ -415,10 +415,32 @@ export const diffMethods = {
     return root;
   },
 
+  conflictStatus(file, t) {
+    if (this.conflictCount > 0) {
+      const active = this.activeConflict >= 0 && this.activeConflict < this.conflictCount;
+      const text = active ? `Conflict ${this.activeConflict + 1} of ${this.conflictCount}` : this.conflictLabel();
+      return { text, color: t.ansi5 };
+    }
+    if (!file.conflictKind?.includes("deleted")) return { text: "All conflicts resolved", color: t.done };
+    return { text: `Conflict: ${file.conflictKind}`, color: t.ansi5 };
+  },
+
+  jumpConflict(delta, cx) {
+    const next = nextConflictIndex(this.activeConflict ?? -1, this.conflictCount, delta);
+    if (next < 0) return;
+    const rows = this.diffLayout === "split" ? (this.pairedRows ?? []) : this.rows;
+    const rowIndex = rows.findIndex((r) => r.conflictIndex === next);
+    if (rowIndex < 0) return;
+    this.activeConflict = next;
+    this.diffScroll.scroll_to_item(rowIndex, "center");
+    cx.notify();
+  },
+
   renderConflictBar(file) {
     const t = theme();
-    const label = this.conflictCount ? this.conflictLabel() : file.conflictKind ? `Conflict: ${file.conflictKind}` : "Conflict";
+    const status = this.conflictStatus(file, t);
     const busy = Boolean(this.busy || this.resolvingConflict);
+    const canUndo = !this.on && (this.conflictUndoStack?.length ?? 0) > 0;
     return h_flex()
       .id("diff-conflict-bar")
       .h(32)
@@ -429,7 +451,17 @@ export const diffMethods = {
       .bg(t.raised)
       .border_b(1)
       .border_color(t.border)
-      .child(div().flex_1().min_w(0).truncate().text_size(TEXT.small).text_color(t.ansi5).child(label))
+      .child(div().flex_1().min_w(0).truncate().text_size(TEXT.small).text_color(status.color).child(status.text))
+      .when(this.conflictCount > 1, (el) =>
+        el
+          .child(TextButton({ id: "conflict-prev", label: "Prev", disabled: busy, tip: "Previous conflict", onClick: (cx) => this.jumpConflict(-1, cx) }))
+          .child(TextButton({ id: "conflict-next", label: "Next", disabled: busy, tip: "Next conflict", onClick: (cx) => this.jumpConflict(1, cx) })),
+      )
+      .when(canUndo, (el) =>
+        el.child(
+          TextButton({ id: "conflict-undo", label: "Undo", disabled: busy, tip: "Undo last conflict resolution", onClick: (cx) => this.undoConflictBlock(cx) }),
+        ),
+      )
       .child(
         TextButton({
           id: "conflict-accept-current",
@@ -446,33 +478,50 @@ export const diffMethods = {
           onClick: (cx) => this.resolveWholeFile(this.path, "incoming", cx),
         }),
       )
-      .child(TextButton({ id: "conflict-stage", label: "Stage", disabled: busy, onClick: (cx) => this.indexAction("stage", this.path, cx) }));
+      .child(
+        TextButton({
+          id: "conflict-stage",
+          label: "Stage",
+          disabled: busy,
+          primary: this.conflictCount === 0 && !busy,
+          onClick: (cx) => this.askStageConflict(cx),
+        }),
+      );
   },
 
   conflictHeadingRow(row, layoutWidth) {
     const t = theme();
-    const h = rowHeight();
-    const buttons = !this.on && row.conflictIndex !== undefined ? conflictHeaderButtons(layoutWidth, h) : [];
-    return div()
+    const isConflict = row.conflictIndex !== undefined;
+    const h = isConflict ? CONFLICT_HEADER_HEIGHT : rowHeight();
+    const buttons = !this.on && isConflict ? conflictHeaderButtons(layoutWidth, h) : [];
+    return h_flex()
       .h(h)
       .w_full()
       .relative()
       .px(12)
+      .items_center()
       .bg(t.raised)
-      .text_color(t.accent)
-      .child(div().truncate().child(row.text))
+      .child(
+        div()
+          .truncate()
+          .text_size(TEXT.caption)
+          .font_medium()
+          .text_color(isConflict ? t.foreground : t.accent)
+          .child(row.text),
+      )
       .children(
         buttons.map((b) => {
           const hot = this.hoverConflictBtn?.index === row.conflictIndex && this.hoverConflictBtn?.id === b.id;
-          return div()
+          const dotColor = b.id === "current" ? t.accent : b.id === "incoming" ? t.ansi2 : null;
+          return h_flex()
             .absolute()
             .left(b.x)
             .top(b.y)
             .w(b.w)
             .h(b.h)
-            .flex()
             .items_center()
             .justify_center()
+            .gap(5)
             .rounded(4)
             .bg(hot ? t.hover : t.background)
             .border_1()
@@ -480,6 +529,7 @@ export const diffMethods = {
             .text_size(TEXT.caption)
             .text_color(t.foreground)
             .cursor_pointer()
+            .when(Boolean(dotColor), (el) => el.child(div().size(6).flex_none().rounded_full().bg(dotColor)))
             .child(b.label);
         }),
       );
@@ -543,6 +593,7 @@ export const diffMethods = {
       comments: fileComments,
       draft: this.draft,
       rowHeight: rowHeight(),
+      conflictHeaderHeight: CONFLICT_HEADER_HEIGHT,
       width: layoutWidth,
       codeX,
       charWidth: codeSize() * CHAR_WIDTH,

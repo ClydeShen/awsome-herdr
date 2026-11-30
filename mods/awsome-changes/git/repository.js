@@ -99,6 +99,7 @@ export const gitMethods = {
     this.root = null;
     this.gitDir = null;
     this.inProgress = null;
+    this.mergePrefilled = null;
     this.files = [];
     this.committed = null;
     this.path = null;
@@ -203,6 +204,13 @@ export const gitMethods = {
     const remotes = this.branchInfo?.upstream ? null : await readRemotes(git);
     if (!this.isCurrent(context)) return;
     this.inProgress = inProgress;
+    if (inProgress?.kind === "merge" && inProgress.mergeMessage && this.input && !this.message.trim() && this.mergePrefilled !== inProgress.mergeHead) {
+      this.mergePrefilled = inProgress.mergeHead;
+      this.message = inProgress.mergeMessage;
+      this.input.set_value(this.message);
+    } else if (!inProgress || inProgress.kind !== "merge") {
+      this.mergePrefilled = null;
+    }
     this.remotes = remotes ?? this.remotes ?? [];
     this.committed = committed;
     this.branch = branch;
