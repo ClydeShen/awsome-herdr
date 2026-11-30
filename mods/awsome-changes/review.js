@@ -145,6 +145,9 @@ export function isOutdated(c, lines) {
   if (!lines) return true;
   if (c.line > lines.length) return true;
   const first = c.start_line ?? c.line;
+  for (let i = first - 1; i < c.line; i++) {
+    if (typeof lines[i] !== "string") return true;
+  }
   return lines.slice(first - 1, c.line).join("\n") !== c.code;
 }
 

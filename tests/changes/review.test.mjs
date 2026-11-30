@@ -317,6 +317,13 @@ test("a file no longer in the diff makes every comment outdated", () => {
   assert.equal(isOutdated({ line: 1, code: "a" }, null), true);
 });
 
+test("a comment on an empty-slot gap in a sparse lines array is outdated even when code is empty", () => {
+  const lines = [];
+  lines[2] = "z";
+  assert.equal(isOutdated({ line: 1, code: "" }, lines), true);
+  assert.equal(isOutdated({ start_line: 1, line: 3, code: "\n\nz" }, lines), true);
+});
+
 test("a new comment takes the time as its id prefix and at, and a trimmed body", () => {
   const c = newComment({ root: "/r", on: 2, path: "p.ts", side: "RIGHT", line: 4, body: "  hi  ", code: "x" }, 1800000000000);
   assert.match(c.id, /^1800000000000-[a-z0-9]+$/);

@@ -22,6 +22,8 @@ import { historyCommitsMethods } from "./views/history-commits.js";
 import { commitDetailsMethods } from "./views/commit-details.js";
 import { rowActionMethods } from "./views/row-actions.js";
 import { diffMethods } from "./views/diff.js";
+import { diffReviewMethods } from "./views/diff-review.js";
+import { reviewPopoverMethods } from "./views/review-popover.js";
 import { paneHeaderMethods } from "./views/pane-header.js";
 import { discardMethods } from "./git/discard.js";
 import { remoteOpsMethods } from "./git/remote-ops.js";
@@ -62,6 +64,8 @@ class AwsomeChanges extends View {
     if (p.pane) {
       this.mode = "pane-header";
       this.hovered = false;
+      this.initReviewPopover(cx);
+      if (!checking()) this.hydrateComments();
       return;
     }
     // A confirmation (discard, sync, publish, …): this mod opened again as a dialog (the shared confirm.js).
@@ -136,8 +140,13 @@ class AwsomeChanges extends View {
     this.pollBase = this.pollEvery = STATUS_POLL_MS;
     this.resetCommits();
     if (this.mode === "sidebar") this.initCommitBox(cx);
+    if (this.mode === "diff") {
+      this.initDiffReview();
+      this.initReviewPopover(cx);
+    }
 
     if (checking()) return;
+    if (this.mode === "sidebar" || this.mode === "diff") this.hydrateComments();
     this.restoreDiffSelection(p);
     // Awsome Tabs draws this on the diff tab.
     setShared("mod-icons", {
@@ -300,9 +309,13 @@ class AwsomeChanges extends View {
     if (this.contextKey() !== this.context) this.later(cx, (cx) => this.refresh(cx), "refreshPending");
     // A row menu's choice, made in the popup copy, runs where the repository is.
     const action = shared("awsome-changes.row-action");
-    if (action && action.at !== this.rowActionAt && this.mode === "sidebar" && !this.rowPending) {
+    if (action && action.at !== this.rowActionAt && !this.rowPending) {
       this.rowActionAt = action.at;
-      if (action.context === this.context && Date.now() - action.at < 10000) this.later(cx, (cx) => this.rowAction(action, cx), "rowPending");
+      const fresh = action.context === this.context && Date.now() - action.at < 10000;
+      if (this.mode === "sidebar" && fresh) this.later(cx, (cx) => this.rowAction(action, cx), "rowPending");
+      if (this.mode === "diff" && action.action === "review-discard-confirmed" && fresh) {
+        this.later(cx, (cx) => this.handleReviewDiscardConfirm(cx), "rowPending");
+      }
     }
     const reload = shared("awsome-changes.reload");
     if (
@@ -363,6 +376,8 @@ Object.assign(
   commitDetailsMethods,
   rowActionMethods,
   diffMethods,
+  diffReviewMethods,
+  reviewPopoverMethods,
   paneHeaderMethods,
   discardMethods,
   remoteOpsMethods,

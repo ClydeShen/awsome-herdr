@@ -3,8 +3,10 @@ import { div } from "gpui-kit";
 import { h_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, readTextFile, theme, shared, setShared, run, layout } from "herdr";
 import { diffRows, splitDiffRows, conflictRows } from "../git/model.js";
+import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.js";
+import { commentsForFile } from "../review-store.js";
 import { WHOLE_FILE_LINES, languageOf, syntaxColors, tokenizeLine } from "../syntax.js";
-import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL } from "./ui.js";
+import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL, UiIcon } from "./ui.js";
 import { fileIcon, isLight } from "../file-icons.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
@@ -12,8 +14,30 @@ const NO_PATCH = "No text diff: GitHub leaves out binary and very large files.";
 // In widths of the code font's size, so a diff looks the same at any terminal size.
 const CHAR_WIDTH = 0.62;
 const GUTTERS = 10;
+const GUTTER_PLUS = 20;
 const rowHeight = () => Math.round(codeSize() * 1.5);
 const scrollWidth = (lengths) => Math.max(300, ...lengths.map((length) => (length * CHAR_WIDTH + GUTTERS) * codeSize()));
+
+function itemKey(item) {
+  if (item.type === "row") return `row-${item.index}`;
+  if (item.type === "note") return `note-${item.comment.id}`;
+  return `form-${item.draft.editing ?? "new"}`;
+}
+
+function plusGutter(anchor, hoverAnchor, markedLines, t) {
+  const hovered = Boolean(anchor && hoverAnchor && hoverAnchor.side === anchor.side && hoverAnchor.line === anchor.line);
+  const marked = Boolean(anchor && markedLines.has(`${anchor.side}:${anchor.line}`));
+  return h_flex()
+    .w(GUTTER_PLUS)
+    .h_full()
+    .flex_none()
+    .items_center()
+    .justify_center()
+    .when(hovered, (el) =>
+      el.child(div().size(16).rounded(4).bg(t.accent).flex().items_center().justify_center().child(UiIcon("plus", 12).text_color(t.accent_foreground))),
+    )
+    .when(!hovered && marked, (el) => el.child(div().w(2).h_full().bg(t.accent)));
+}
 
 export const diffMethods = {
   // A reopened tab shows the file it last showed. Never replaces a live entry,
@@ -106,6 +130,7 @@ export const diffMethods = {
         [this.diffSpace]: { ...entry, pending: null },
       });
     localStorage.setItem("diff.selection", JSON.stringify(selected));
+    this.resetDiffReview();
     this.selection = id;
     this.freshLines = null;
     this.conflictCount = 0;
@@ -331,6 +356,9 @@ export const diffMethods = {
       ...(picture ? { icon: picture, color: true } : { icon: "mods/awsome-changes/icons/file.svg" }),
       add: file?.add ?? 0,
       del: file?.del ?? 0,
+      root: this.root,
+      on: this.on ?? null,
+      space: this.diffSpace,
     };
   },
 
@@ -366,7 +394,10 @@ export const diffMethods = {
   },
 
   renderDiff() {
-    const root = Panel({ id: "awsome-changes-diff", framed: false });
+    const root = Panel({ id: "awsome-changes-diff", framed: false })
+      .track_focus(this.focus)
+      .on_key_down((e, cx) => this.diffKeyDown(e, cx))
+      .on_window_mouse_up("left", (_e, cx) => this.handleDiffMouseUp(cx));
     const split = this.diffLayout === "split";
     if (!this.layoutUsesOurHeader()) root.child(this.renderFileRow());
     if (this.error || this.note) root.child(Message(this.error || this.note, true));
@@ -384,11 +415,13 @@ export const diffMethods = {
   renderFileRow() {
     const t = theme();
     const head = this.head();
+    const finish = this.renderFinishReview(this.diffSpace, this.root, this.on ?? null, "diff-bar");
     return PaneBar()
       .child(FileIcon({ icons: this.path && this.fileIcons, path: `${this.root}/${this.path}`, color: t.dim, t }))
       .child(div().flex_none().truncate().max_w(260).font_medium().child(head.title))
       .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(head.detail))
       .child(DiffStat(head))
+      .when(Boolean(finish), (el) => el.child(finish))
       .child(this.diffViewButtons());
   },
 
@@ -425,19 +458,53 @@ export const diffMethods = {
   renderDiffRows(split) {
     const rows = split ? (this.pairedRows ?? []) : this.rows;
     const listId = `diff-${this.context}-${this.path}-${this.scope}-${this.diffLayout}`;
+    const fileComments = this.path ? commentsForFile(this.allComments(), this.root, this.on, this.path) : [];
+    const markedLines = commentedLines(fileComments);
+    const numW = Math.round(codeSize() * 3.5);
+    const codeX = split ? GUTTER_PLUS + numW + codeSize() + 12 : GUTTER_PLUS + (this.conflictCount ? 1 : 2) * numW + codeSize() + 24;
+    const layoutWidth = Math.max(320, this.diffViewportWidth || 600);
+    const { items, sizes } = layoutRows({
+      rows,
+      split,
+      comments: fileComments,
+      draft: this.draft,
+      rowHeight: rowHeight(),
+      width: layoutWidth,
+      codeX,
+      charWidth: codeSize() * CHAR_WIDTH,
+      lineRows: this.rows,
+    });
     const list = v_virtual_list(
       listId,
-      rows.length,
-      rowHeight(),
-      (i) => String(i),
-      (range) => rows.slice(range.start, range.end).map((row) => (split ? this.splitRow(row) : this.inlineRow(row))),
-    ).size_full();
+      items.length,
+      sizes,
+      (i) => itemKey(items[i]),
+      (range) =>
+        items.slice(range.start, range.end).map((item, offset) => {
+          if (item.type === "form") return this.renderFormRow(item.draft, layoutWidth, codeX);
+          if (item.type === "note") return this.renderNoteRow(item.comment, item.outdated, layoutWidth, codeX, sizes[range.start + offset]);
+          return split ? this.splitRow(item.row, markedLines) : this.inlineRow(item.row, markedLines);
+        }),
+    )
+      .track_scroll(this.diffScroll)
+      .size_full();
     return div()
+      .id("diff-viewport")
       .flex_1()
       .min_h(0)
       .relative()
       .font_family(codeFont())
       .text_size(codeSize())
+      .on_size_change((size, cx) => {
+        const width = size.width / this.zoomScale();
+        if (Math.abs(width - this.diffViewportWidth) > 1) {
+          this.diffViewportWidth = width;
+          cx.notify();
+        }
+      })
+      .on_mouse_move((e, cx) => this.handleDiffMouseMove(e, cx, sizes, items, split, layoutWidth, codeX))
+      .on_mouse_down("left", (e, cx) => this.handleDiffMouseDown(e, cx, sizes, items, split, layoutWidth, codeX))
+      .on_hover((over, cx) => this.handleDiffHover(over, cx))
       .child(split ? this.scrollsTogether(list) : this.scrollsSideways(list))
       .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0());
   },
@@ -480,10 +547,13 @@ export const diffMethods = {
     return { color: t.foreground, background: null };
   },
 
-  inlineRow(row) {
+  inlineRow(row, markedLines) {
     const t = theme();
     if (row.kind === "@") return div().h(rowHeight()).px(12).w_full().bg(t.raised).text_color(t.accent).child(row.text);
     const { color, background } = this.rowLook(row.kind);
+    const anchor = this.conflictCount ? null : sideLine(row);
+    const range = this.dragRange ?? this.draft;
+    const selected = Boolean(anchor && range && inDraft(range, anchor.side, anchor.line));
     const gutter = (value) =>
       div()
         .w(codeSize() * 3.5)
@@ -498,7 +568,8 @@ export const diffMethods = {
       .gap(8)
       .items_center()
       .when(Boolean(background), (el) => el.bg(background))
-      .when(!this.conflictCount, (el) => el.child(gutter(row.old)))
+      .when(selected, (el) => el.bg(t.selection))
+      .when(!this.conflictCount, (el) => el.child(plusGutter(anchor, this.hoverAnchor, markedLines, t)).child(gutter(row.old)))
       .child(gutter(row.next))
       .child(div().w(codeSize()).flex_none().text_color(color).child(sign))
       .child(div().flex_1().min_w(0).whitespace_nowrap().child(this.codeText(row, color)));
@@ -567,7 +638,7 @@ export const diffMethods = {
     );
   },
 
-  splitRow(row) {
+  splitRow(row, markedLines) {
     const t = theme();
     if (row.kind !== "pair")
       return div()
@@ -578,9 +649,12 @@ export const diffMethods = {
         .text_color(row.kind === "@" ? t.accent : t.dim)
         .truncate()
         .child(row.text);
-    const side = (entry, line, right) => {
+    const range = this.dragRange ?? this.draft;
+    const side = (entry, line, half, right) => {
       const { color, background } = this.rowLook(entry?.kind);
       const sign = entry?.kind === "+" || entry?.kind === "-" ? entry.kind : "";
+      const anchor = this.conflictCount ? null : sideLine(row, half);
+      const selected = Boolean(anchor && range && inDraft(range, anchor.side, anchor.line));
       return h_flex()
         .flex_1()
         .min_w(0)
@@ -591,6 +665,8 @@ export const diffMethods = {
         .when(right, (el) => el.border_l(1).border_color(t.border))
         .when(Boolean(background), (el) => el.bg(background))
         .when(!entry, (el) => el.bg(t.raised))
+        .when(selected, (el) => el.bg(t.selection))
+        .when(!this.conflictCount, (el) => el.child(plusGutter(anchor, this.hoverAnchor, markedLines, t)))
         .child(
           div()
             .w(codeSize() * 3.5)
@@ -618,7 +694,7 @@ export const diffMethods = {
     return h_flex()
       .h(rowHeight())
       .w_full()
-      .child(side(row.left, row.left?.old, false))
-      .child(side(row.right, row.right?.next, true));
+      .child(side(row.left, row.left?.old, "left", false))
+      .child(side(row.right, row.right?.next, "right", true));
   },
 };

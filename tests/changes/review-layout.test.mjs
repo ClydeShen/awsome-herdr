@@ -184,6 +184,12 @@ test("a form with no matching row goes first", () => {
   assert.deepEqual(kinds(items), ["form", "row0", "row1", "row2", "row3"]);
 });
 
+test("a draft with start greater than end is anchored after Math.max(start, end)", () => {
+  const draft = { side: "RIGHT", start: 2, end: 1, editing: null };
+  const { items } = layoutRows({ ...base, rows: inline, draft });
+  assert.deepEqual(kinds(items), ["row0", "row1", "row2", "row3", "form"]);
+});
+
 test("a note goes after its row and says whether it is outdated", () => {
   const fresh = comment({ id: "fresh", code: "c", line: 2, start_line: 2, side: "RIGHT", at: 1 });
   const stale = comment({ id: "stale", code: "zzz", line: 2, start_line: 2, side: "RIGHT", at: 2 });

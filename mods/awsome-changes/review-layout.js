@@ -120,7 +120,7 @@ export function layoutRows({ rows, split, comments, draft, rowHeight, width, cod
 
   // The form goes after the notes of its row. No matching row puts it first.
   if (draft) {
-    const slot = rowOf.get(keyOf({ side: draft.side, line: draft.end })) ?? -1;
+    const slot = rowOf.get(keyOf({ side: draft.side, line: Math.max(draft.start, draft.end) })) ?? -1;
     slotItems(slot).push({ type: "form", draft });
   }
 

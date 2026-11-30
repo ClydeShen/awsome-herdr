@@ -3,6 +3,7 @@ import { v_flex } from "gpui-base";
 import { theme, shared } from "herdr";
 import { fileTree, grouped } from "../git/model.js";
 import { gitColor, GIT_ORDER, GIT_WORD } from "../git-status.js";
+import { commentCountsByFile } from "../review-store.js";
 import { FileIcon, Message, PANEL as P, PaneButton, GroupTitle, TreeRow } from "./ui.js";
 import { capital, cutOff, tipFor } from "./sidebar-shared.js";
 
@@ -17,6 +18,7 @@ export const changesListMethods = {
   // The commit box on top, then the groups.
   renderChanges() {
     this.navRows = [];
+    this.commentCounts = this.root ? commentCountsByFile(this.allComments(), this.root, this.on) : new Map();
     // The list ends with panel.end of space, so its end reads as the end (§4.5b B4).
     const list = v_flex().id("changes-list").flex_1().min_h(0).overflow_y_scrollbar().pb(P.end);
     if (this.error) return v_flex().flex_1().min_h(0).child(Message(this.error, true));
@@ -174,6 +176,7 @@ export const changesListMethods = {
       strike: status === "D",
       dir: this.view === "flat" ? parts.join("/") : "",
       delta: file.conflict ? null : { add: stats.add ? grouped(stats.add) : "", del: stats.del ? grouped(stats.del) : "" },
+      comments: this.commentCounts?.get(file.path) ?? 0,
       actions,
       selected: open?.path === file.path && open?.scope === scope,
       // The status in words, the other half of a partly staged file, binary; the path only if

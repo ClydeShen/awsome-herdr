@@ -417,6 +417,7 @@ export function TreeRow({
   strike = false,
   dir,
   delta,
+  comments = 0,
   actions,
   selected,
   ringed = false,
@@ -481,6 +482,19 @@ export function TreeRow({
           .text_size(P.secondary)
           .text_color(t.muted)
           .child(dir ?? ""),
+      )
+      .when(comments > 0, (el) =>
+        el.child(
+          h_flex()
+            .flex_none()
+            .gap(3)
+            .items_center()
+            .text_size(P.secondary)
+            .font_family(codeFont())
+            .text_color(t.muted)
+            .child(UiIcon("chat-circle", 12).text_color(t.dim))
+            .child(String(comments)),
+        ),
       )
       .when(Boolean(actions), (el) => el.child(h_flex().w(P.delta).flex_none().justify_end().gap(P.groupGap).children(actions)))
       .when(!actions && Boolean(delta), (el) =>

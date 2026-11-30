@@ -437,6 +437,51 @@
       }
     },
     {
+      "id": "diff-review-box",
+      "mod": "awsome-changes",
+      "to": "an inline review comment draft box on a diff line or range",
+      "forward": {
+        "mouse": "click the + gutter button, click a line number, or drag across lines",
+        "keys": "",
+        "code": ["openDraft(", "handleDiffMouseDown("]
+      },
+      "back": {
+        "mouse": "Cancel, or submit the comment",
+        "keys": "Esc, or Ctrl+Enter / Cmd+Enter to submit",
+        "code": ["requestCloseDraft(", "diffKeyDown("]
+      }
+    },
+    {
+      "id": "diff-review-edit",
+      "mod": "awsome-changes",
+      "to": "editing or deleting a pending inline review comment",
+      "forward": {
+        "mouse": "click a pending comment block in the diff",
+        "keys": "",
+        "code": ["renderNoteRow(", "requestOpenDraft("]
+      },
+      "back": {
+        "mouse": "Cancel, Update comment, or Delete",
+        "keys": "Esc",
+        "code": ["requestCloseDraft(", "deleteEditingComment("]
+      }
+    },
+    {
+      "id": "diff-review-finish",
+      "mod": "awsome-changes",
+      "to": "the Finish review popover to send pending comments to an agent",
+      "forward": {
+        "mouse": "the Finish review button on the diff header",
+        "keys": "",
+        "code": ["renderFinishReview("]
+      },
+      "back": {
+        "mouse": "Cancel, click outside, or Submit review",
+        "keys": "Esc",
+        "code": ["sendReviewComments(", "reviewPopoverOpen"]
+      }
+    },
+    {
       "id": "editor-go-to-line",
       "mod": "awsome-viewer",
       "to": "the Go to line bar under the header",
