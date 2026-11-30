@@ -29,6 +29,7 @@
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrors": "none" }],
     "eqeqeq": ["error", "always", { "null": "ignore" }],
     "require-await": "error",
+    "complexity": ["error", { "max": 20 }],
     "max-lines": ["error", { "max": 800, "skipBlankLines": true, "skipComments": true }],
     "import/named": "error",
     // Cycles are dependency-cruiser's job (.dependency-cruiser.cjs, rule no-circular): it sees the whole module graph and reports the cycle path.
@@ -366,6 +367,40 @@
         "mods/awsome-viewer/views/viewer-status.js"
       ],
       "rules": { "sonarjs/no-nested-template-literals": "off" }
+    },
+    // baseline: only shrinks. complexity (max 20), 28 files.
+    {
+      "files": [
+        "mods/awsome-changes/main.js",
+        "mods/awsome-changes/menu.js",
+        "mods/awsome-changes/syntax.js",
+        "mods/awsome-changes/views/changes-list.js",
+        "mods/awsome-config/main.js",
+        "mods/awsome-config/model.js",
+        "mods/awsome-filetree/draw.js",
+        "mods/awsome-filetree/editcommit.js",
+        "mods/awsome-filetree/editundo.js",
+        "mods/awsome-filetree/keys.js",
+        "mods/awsome-filetree/main.js",
+        "mods/awsome-filetree/menu.js",
+        "mods/awsome-filetree/menu-entries.js",
+        "mods/awsome-filetree/search-view.js",
+        "mods/awsome-filetree/trash-edit.js",
+        "mods/awsome-menu/main.js",
+        "mods/awsome-menu/menu.js",
+        "mods/awsome-sidebar/git/pr-status.js",
+        "mods/awsome-sidebar/views/groups.js",
+        "mods/awsome-statusline/menu.js",
+        "mods/awsome-tabs/actions/names.js",
+        "mods/awsome-viewer/files/model.js",
+        "mods/awsome-viewer/main.js",
+        "mods/awsome-viewer/syntax.js",
+        "mods/awsome-viewer/views/viewer.js",
+        "mods/awsome-viewer/views/viewer-editor.js",
+        "mods/awsome-viewer/views/viewer-file.js",
+        "mods/awsome-viewer/views/viewer-preview.js"
+      ],
+      "rules": { "complexity": "off" }
     },
     {
       "files": ["**/*.cjs"],

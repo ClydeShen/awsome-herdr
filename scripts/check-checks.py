@@ -101,6 +101,12 @@ PROBE_COGNITIVE = b"""export function probeDeep(items) {
   return total;
 }
 """
+# Flat branches (not deeply nested) so cyclomatic complexity > 20 triggers independently of cognitive-complexity.
+PROBE_COMPLEXITY = (
+    "export function probeManyBranches(x) {\n"
+    + "".join(f"  if (x === {i}) return {i};\n" for i in range(21))
+    + "  return -1;\n}\n"
+).encode("utf-8")
 CASES = [
     dict(id="C5", tool="ui", expect="[C5]", what="one copy of a shared file changed",
          edits={"mods/awsome-menu/menu.js": append("\n// probe: this copy only\n")}),
@@ -136,6 +142,9 @@ CASES = [
     dict(id="sonarjs cognitive-complexity", tool="lint", expect=("scripts/probe-cognitive.js", "cognitive-complexity"),
          what="a function nested five loops and ifs deep, in a file that is not in the baseline",
          edits={"scripts/probe-cognitive.js": create(PROBE_COGNITIVE)}),
+    dict(id="oxlint complexity", tool="lint", expect=("scripts/probe-complexity.js", "complexity"),
+         what="a function with cyclomatic complexity over 20, in a file that is not in the baseline",
+         edits={"scripts/probe-complexity.js": create(PROBE_COMPLEXITY)}),
     dict(id="knip unused export", tool="cmd", cmd="npm run --silent unused", expect="probeUnusedExport",
          what="an exported function nobody imports, in a non-shared mod file",
          edits={"mods/awsome-filetree/util.js": append("\nexport function probeUnusedExport() {\n  return 1;\n}\n")}),
