@@ -350,7 +350,6 @@ export default class AwsomeMenu extends View {
           openOverlay({
             mod: NAME,
             kind: "dialog",
-            frame: "none",
             width: CONFIRM.width,
             height: confirmHeight(this.closeText(list)),
             props: { scope: "close", spaces: list.map((s) => s.id) },
@@ -394,7 +393,6 @@ export default class AwsomeMenu extends View {
         openOverlay({
           mod: NAME,
           kind: "dialog",
-          frame: "none",
           width: CONFIRM.width,
           height: confirmHeight(killText(r.status)),
           props: { scope: "killagent", terminal },

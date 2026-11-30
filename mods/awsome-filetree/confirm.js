@@ -19,10 +19,10 @@ export const CONFIRM = { width: 420, pad: 18, gap: 12, title: 15, text: 13, name
 // The dialog's height for this content, so openOverlay can size it exactly.
 export function confirmHeight({ names = [], note, dontAsk = null }) {
   const lines = Math.min(names.length, CONFIRM.shown) + (names.length > CONFIRM.shown ? 1 : 0);
-  let h = CONFIRM.pad * 2 + 22 + CONFIRM.gap + CONFIRM.button;
+  let h = CONFIRM.pad * 2 + 24 + CONFIRM.gap + CONFIRM.button;
   if (lines) h += CONFIRM.gap + lines * CONFIRM.name + 12;
-  if (note) h += CONFIRM.gap + 36;
-  if (dontAsk !== null) h += CONFIRM.gap + 18;
+  if (note) h += CONFIRM.gap + 44;
+  if (dontAsk !== null) h += CONFIRM.gap + 24;
   return h;
 }
 
@@ -121,27 +121,28 @@ export function confirmView({
               .when(more > 0, (l) => l.child(div().h(CONFIRM.name).flex().items_center().px(4).text_color(t.muted).child(`+${more} more`))),
           ),
         )
-        .when(Boolean(note), (el) => el.child(div().text_color(t.muted).child(note)))
-        .when(dontAsk !== null, (el) =>
-          el.child(
-            h_flex()
-              .id(`${id}-ask`)
-              .gap(8)
-              .items_center()
-              .cursor_pointer()
-              .text_color(t.muted)
-              .on_click((_e, cx) => onToggle?.(cx))
-              .child(
-                div()
-                  .size(14)
-                  .rounded(3)
-                  .border_1()
-                  .border_color(dontAsk ? t.accent : t.input)
-                  .bg(dontAsk ? t.accent : t.popover),
-              )
-              .child("Don’t ask again"),
-          ),
-        ),
+        .when(Boolean(note), (el) => el.child(div().text_color(t.muted).child(note))),
+    )
+    .when(dontAsk !== null, (el) =>
+      el.child(
+        h_flex()
+          .id(`${id}-ask`)
+          .flex_none()
+          .gap(8)
+          .items_center()
+          .cursor_pointer()
+          .text_color(t.muted)
+          .on_click((_e, cx) => onToggle?.(cx))
+          .child(
+            div()
+              .size(14)
+              .rounded(3)
+              .border_1()
+              .border_color(dontAsk ? t.accent : t.input)
+              .bg(dontAsk ? t.accent : t.popover),
+          )
+          .child("Don’t ask again"),
+      ),
     )
     .child(
       h_flex()

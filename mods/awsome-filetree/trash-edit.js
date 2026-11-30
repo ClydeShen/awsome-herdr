@@ -112,7 +112,6 @@ export const trashEditMethods = {
     openOverlay({
       mod: NAME,
       kind: "dialog",
-      frame: "none",
       width: CONFIRM.width,
       height: confirmHeight(trashAsk(rels)),
       props: { trash: { root: this.root, rels } },

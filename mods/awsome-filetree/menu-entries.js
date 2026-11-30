@@ -190,5 +190,5 @@ export function askSend(cx, abs) {
     return;
   }
   const text = sendAsk(abs);
-  openOverlay({ mod: NAME, kind: "dialog", frame: "none", width: CONFIRM.width, height: confirmHeight(text), props: { ask: { abs } } });
+  openOverlay({ mod: NAME, kind: "dialog", width: CONFIRM.width, height: confirmHeight(text), props: { ask: { abs } } });
 }

@@ -133,7 +133,6 @@ export const gitMenuMethods = {
     openOverlay({
       mod: "awsome-changes",
       kind: "dialog",
-      frame: "none",
       width: CONFIRM.width + (extra ? 100 : 0),
       height: confirmHeight(text),
       props: { ask: { context: this.context, paths, text, reply, extra } },

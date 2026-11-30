@@ -37,7 +37,6 @@ export const askMethods = {
       mod: "awsome-viewer",
       kind: "dialog",
       modal: true,
-      frame: "none",
       width: CONFIRM.width,
       height: confirmHeight(question),
       props: { mode: "ask", ask: { kind, name, viewer: this.viewerId, at } },
