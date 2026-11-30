@@ -4,7 +4,7 @@ import { h_flex, v_flex, TextareaState, VirtualListScrollHandle } from "gpui-bas
 import { agents, theme } from "herdr";
 import { canAdd, newComment, sendState } from "../review.js";
 import { GEOMETRY, extendDraft, formButtons, formHeight, hitButton, itemAt, sideLine, sideLines } from "../review-layout.js";
-import { addComment, codeForRange, commentsForRepo, deleteComment, pickReviewAgent, updateComment } from "../review-store.js";
+import { addComment, codeForRange, deleteComment, pickReviewAgent, updateComment } from "../review-store.js";
 import { TEXT, codeFont, zoomScale } from "./ui.js";
 import { TextBox } from "./ui-controls.js";
 
@@ -30,12 +30,12 @@ function sameAnchor(a, b) {
   return a.side === b.side && a.line === b.line;
 }
 
-function buttonLabel(id, hasPending) {
+function buttonLabel(id, anyway) {
   if (id === "cancel") return "Cancel";
-  if (id === "single") return "Add single comment";
-  if (id === "review") return hasPending ? "Add review comment" : "Start a review";
+  if (id === "single") return anyway ? "Send anyway" : "Send now";
+  if (id === "review") return "Add to review";
   if (id === "delete") return "Delete";
-  return "Update comment";
+  return "Save";
 }
 
 function isButtonDisabled(id, hasBody, canSendSingle) {
@@ -49,10 +49,10 @@ function buttonTextColor(t, isDelete, disabled) {
   return disabled ? t.dim : t.foreground;
 }
 
-function renderFormButton(b, { t, hasBody, canSendSingle, hasPending }) {
+function renderFormButton(b, { t, hasBody, canSendSingle, anyway }) {
   const isDelete = b.id === "delete";
   const disabled = isButtonDisabled(b.id, hasBody, canSendSingle);
-  const label = buttonLabel(b.id, hasPending);
+  const label = buttonLabel(b.id, anyway);
   return h_flex()
     .absolute()
     .left(b.x)
@@ -61,7 +61,7 @@ function renderFormButton(b, { t, hasBody, canSendSingle, hasPending }) {
     .h(b.h)
     .items_center()
     .justify_center()
-    .rounded(8)
+    .rounded(6)
     .bg(isDelete ? t.blocked : t.raised)
     .when(!isDelete, (el) => el.border_1().border_color(t.input))
     .text_size(TEXT.small)
@@ -369,7 +369,6 @@ export const diffReviewMethods = {
     const agent = pickReviewAgent(agents(), this.diffSpace, this.reviewAgentAddress);
     const agentName = agentLabel(agent);
     const st = sendState(agent ? agent.status : null, agentName);
-    const repoComments = commentsForRepo(this.allComments(), this.root, this.on ?? null);
     const buttons = formButtons(layoutWidth, codeX, editing);
     const hasBody = canAdd(this.reviewBody);
     const statusNote = this.formStatusNote(t, st, agent, agentName, buttons, editing, codeX);
@@ -394,7 +393,7 @@ export const diffReviewMethods = {
             t,
             hasBody,
             canSendSingle: st.can && !this.reviewSending,
-            hasPending: repoComments.length > 0,
+            anyway: st.anyway,
           }),
         ),
       );

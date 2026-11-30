@@ -1470,7 +1470,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 
 **边界**（§4.0）：评论归 `awsome-changes`，只写 `shared("awsome-changes.comments")`。发送用 Herdr 的 `hc send`，mod 不认识任何 agent CLI。
 
-**GitHub 的做法（照搬的部分）**：悬停一行，行号旁出现 `+`；点 `+` 在这一行下面展开评论框；拖 `+` 或 Shift+点行号选一段；框里 `Cancel` / `Add single comment` / `Start a review`（开始后变 `Add review comment`）；攒起来的评论留在行下、带 `Pending`；顶部 `Finish your review` 带计数，点开是贴着按钮的弹层，写总结后 `Submit review`；文件列表显示评论数；代码变了的评论标 `Outdated`。**不照搬**：Write / Preview 两个页签（agent 读纯文本，不需要预览）、Approve / Request changes（对 agent 没有意义）、讨论串和回复。
+**GitHub 的做法（照搬与调整）**：悬停一行，行号旁出现 `+`；点 `+` 在这一行下面展开评论框；拖 `+` 或 Shift+点行号选一段；框里 `Cancel` / `Send now`（`working` 时 `Send anyway`） / `Add to review`（偏离 GitHub 原文 `Add single comment` / `Start a review`：面向 agent 时 GitHub 的旧文案容易被误解为"先加后发 / 立即开始执行"，改为动作语义直白的 `Send now` 与 `Add to review`）；攒起来的评论留在行下、带 `Pending`；顶部 `Finish review` 带计数，点开是贴着按钮的弹层，写总结后 `Submit review`；文件列表显示评论数；代码变了的评论标 `Outdated`。**不照搬**：Write / Preview 两个页签（agent 读纯文本，不需要预览）、Approve / Request changes（对 agent 没有意义）、讨论串和回复。
 
 **1 评论的数据**（字段取 GitHub PR review 评论）
 - `{ id, root, on, path, side, line, start_line, body, code, at }`：`path` 相对 `root`（`/` 分隔）；`side` 是 `"RIGHT"`（新内容和上下文行）或 `"LEFT"`（删掉的行）；`line` 是最后一行，`start_line` 是第一行（一行时相等）；`code` 是写评论时那几行的文字快照；`at` 是时间。
@@ -1489,7 +1489,7 @@ Comment: <body>
 - 行号写 `path:12-18`（单行 `path:40`）；删掉的行写 `path:12-18 (removed lines)`。不用 `@file#L` 这类只有某个 agent 认识的写法。
 - 开头一句说明：`Code and line numbers are snapshots from when each comment was saved; verify them against the current files.`；总结（弹层里写的）放在第一句后面。
 - 代码围栏的反引号比代码里最长的一串多一个；载荷里的 `ESC[201~` 先剔除；超过约 8 KB 时在弹层里提示 `Long reviews may paste slowly in some agents.`（不分段）。
-- 单条（`Add single comment`）用同一个格式，只有一条，没有总结。
+- 单条（`Send now`）用同一个格式，只有一条，没有总结。
 
 **3 发送规则**（真机实测得出，见「依据」）
 - 默认发给当前 space 里聚焦的 agent（没有聚焦的就选这个 space 里最近用过的）；弹层里能换。
@@ -1502,11 +1502,11 @@ Comment: <body>
 - **评论框**（插在范围最后一行下面的一行，高度固定）：左边缩进到代码列（和代码第一个字对齐），右边 `12`，`py 8`，`gap 6`。
   - 第一行 `Commenting on line 8` / `Commenting on lines 3–5`（11、`muted`）。
   - 输入框：Changes 提交框的样子（§4.5a 3：`px 10`、`py 7`、高 84、字号 12、圆角 8、1px `border`，聚焦 `accent`），占位 `Leave a comment`，打开时自动聚焦。
-  - 按钮行（§2.2 文字按钮，高 32、圆角 8、`raised` 底、`input` 边框，靠右）：`Cancel`、`Add single comment`、`Start a review`（已有待发评论时是 `Add review comment`）。输入框为空（只有空白）时后两个灰掉。按钮行左边一行小字是发给谁：`To Claude Code`（11、`muted`，带 8px 状态点）；`working` 时这行字换成第 3 节的说明（`dim`），`blocked` / 未知 / 没有 agent 时 `Add single comment` 灰掉，说明用 `blocked` 色。
-  - 键：`Ctrl+Enter`（macOS `Cmd+Enter`）= `Start a review` / `Add review comment`（只存不发，误按无害；写在按钮的 tooltip 里）；Esc = `Cancel`。框里已经写了字时，`Cancel` / Esc 先问（Herdr 的 `confirm`：`Discard this comment?`，按钮 `Discard`）。
+  - 按钮行（§2.2 面板内 `TextButton` 规格：高 24、圆角 6、字号 12、`raised` 底、`input` 边框，靠右）：`Cancel`、`Send now`（`working` 时 `Send anyway`）、`Add to review`。输入框为空（只有空白）时后两个灰掉。按钮行左边一行小字是发给谁：`To Claude Code`（11、`muted`，带 8px 状态点）；`working` 时这行字换成第 3 节的说明（`dim`），`blocked` / 未知 / 没有 agent 时 `Send now` 灰掉，说明用 `blocked` 色。
+  - 键：`Ctrl+Enter`（macOS `Cmd+Enter`）= `Add to review`（只存不发，误按无害）；Esc = `Cancel`。框里已经写了字时，`Cancel` / Esc 先问（Herdr 的 `confirm`：`Discard this comment?`，按钮 `Discard`）。
   - 同一时间只有一个评论框；开着一个时点另一行的 `+`：框里没字就直接移过去，有字就先问。
 - **待发评论**（评论块，插在范围最后一行下面）：左边同样缩进到代码列，右边 `12`，`py 6`；块本身 `raised` 底、1px `border`、圆角 8、`px 10 py 6`、`gap 2`。第一行：`Pending` 标签（10、`muted`、1px `border`、圆角 4、`px 5`，和分组标题的计数徽标同一个样子）+ 行号 `Lines 3–5`（Mono 11、`muted`）；下面是评论文字（13、`foreground`、换行，最多显示 6 行，再多末尾省略）。被评论的行最左边一条 2px `accent` 竖线（在 `+` 槽里，和 `+` 不同时出现在同一行时才看得见；`+` 出现时盖住它）。
-  - 点评论块 = 原地变成评论框，内容是这条评论，按钮行变成：左边红色 `Delete`（和保存隔开，§4.8），右边 `Cancel`、`Update comment`。删除不再确认（还没发出的草稿，`Delete` 和 `Update comment` 已隔开）。
+  - 点评论块 = 原地变成评论框，内容是这条评论，按钮行变成：左边红色 `Delete`（和保存隔开，§4.8），右边 `Cancel`、`Save`。删除不再确认（还没发出的草稿，`Delete` 和 `Save` 已隔开）。
   - **过时**：文件再变化后，评论那几行的文字和 `code` 快照不一样，或那几行已经不在 diff 里：块的第一行多一个 `Outdated` 标签（同样子，`working` 色字），块放在原行号附近还在的那一行下面；diff 里完全找不到位置的，放在 diff 最上面。过时的评论照样发送（格式里带快照）。
 - **头部**：diff 的 pane 头部在现有按钮左边加一个文字按钮 `Finish review` + 计数徽标（§2.2 的小文字按钮，和 viewer 头部的 `Keep tab` 同一个样子；计数徽标同分组标题的），只在有待发评论时出现；计数是**所有文件**的待发评论。
 - **Finish review 弹层**（贴着按钮往下，右对齐，Herdr 的 `Popover`；宽 360、`popover` 底、1px `border`、圆角 8、`p 12`、`gap 10`）：

@@ -11,7 +11,7 @@ export const GEOMETRY = Object.freeze({
   boxGap: 6,
   boxLabel: 16,
   boxInput: 84,
-  button: 32,
+  button: 24,
   buttonGap: 8,
   padRight: 12,
   noteMargin: 6,
@@ -24,7 +24,7 @@ export const GEOMETRY = Object.freeze({
 });
 
 // Button widths, fixed so the buttons can be placed without measuring their text.
-export const BUTTON_WIDTHS = Object.freeze({ cancel: 72, single: 150, review: 140, update: 132, delete: 72 });
+export const BUTTON_WIDTHS = Object.freeze({ cancel: 64, single: 96, review: 104, update: 64, delete: 64 });
 
 // The comment box's height: padding, label, gap, input, gap, buttons.
 export function formHeight() {

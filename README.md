@@ -1,10 +1,35 @@
 # awsome-herdr
 
-My [Herdr](https://herdr.dev/) setup in one repo: a set of mods, a layout that uses them, and one script that puts it all on a new machine.
-testing
+An all-in-one, VS Code-inspired workspace setup for [Herdr](https://herdr.dev/) that pairs AI coding agents in terminals with a cohesive file explorer, Git source control & inline diff review, built-in code editor and preview column, grouped spaces sidebar, draggable tabs, unified status bar, dark/light themes, and a single settings dialog (`Alt+~`).
 
+## Highlights
 
-## Install
+- **File Explorer & Preview/Editor**: Single-click files to preview, double-click to open tabs, edit with `Ctrl+S` (`Cmd+S` on macOS), and keep unsaved drafts across restarts.
+- **Git Source Control + AI Commit Messages**: Stage, unstage, commit, amend, stash, branch, sync/pull/push/fetch, browse the commit history graph, and generate commit messages with an AI agent.
+- **GitHub-Style Inline Diff Review**: Hover `+` on any diff line (Inline or Split), drag or `Shift+Click` to select line ranges, add review comments, and click **Finish review** to send formatted Markdown feedback straight to an active agent in the space.
+- **Safe, Non-Destructive Install**: One script installs all 9 mods, the `awsome` layout, themes, and keybindings—backing up everything it replaces so nothing is ever deleted.
+
+---
+
+## Quick Install with an AI Agent (Recommended)
+
+If you already have an AI coding agent running (Claude Code, Codex, Gemini, Antigravity, etc.), paste this prompt to let it install and verify `awsome-herdr` for you:
+
+```text
+Install https://github.com/ClydeShen/awsome-herdr.git into my Herdr setup:
+1. Check prerequisites: confirm ~/.config/herdr-app (or $HERDR_APP_HOME) exists, and verify git and python3 are available (on Windows, use Git Bash).
+2. Clone the repo and run ./install.sh.
+3. Verify `herdr-app status` reports no errors and confirm the `awsome` layout is active (or tell me to switch with Ctrl+Shift+L / Cmd+Shift+L).
+4. Summarize what was installed and where backups were saved.
+```
+
+`install.sh` is idempotent and safe to re-run: any existing mods, layouts, or themes it replaces are moved to `~/.config/herdr-app/.awsome-herdr-backup-<timestamp>/`. Set `HERDR_APP_HOME` if your Herdr directory is in a custom location.
+
+---
+
+## Manual Install
+
+Requires **Herdr 0.1.16+** (launch it once first so its config directory exists), `git`, and `python3`. On Windows, run from **Git Bash** with `python3` on `PATH`.
 
 ```sh
 git clone https://github.com/ClydeShen/awsome-herdr.git
@@ -12,67 +37,96 @@ cd awsome-herdr
 ./install.sh
 ```
 
-Needs Herdr 0.1.16 or newer (start it once first, so its folder exists), `git` and `python3`. On Windows, run it from Git Bash. The script is safe to run again: anything it replaces is moved to `~/.config/herdr-app/.awsome-herdr-backup-<time>/`, and nothing is deleted. `HERDR_APP_HOME` is honoured if your Herdr folder is somewhere else.
+### What `install.sh` Does
 
-It does five things:
+1. **Installs 9 mods** from `mods/` into `~/.config/herdr-app/mods/` (backing up any legacy `better-*`, `filetree`, or `file-icons` folders first).
+2. **Installs the layout** `config/layouts/awsome.json` into `layouts/`.
+3. **Installs themes** `config/themes/awsome-dark.json` and `config/themes/awsome-light.json` into `themes/`.
+4. **Merges keybindings** from `config/keys.merge.json` (and macOS `cmd` overrides from `config/keys.merge.macos.json`) into `keys.json`. Existing user bindings are never overwritten and any conflicts are reported.
+5. **Merges settings** from `config/settings.merge.json` (`"telemetry": false`) into `settings.json` only if not already set.
+6. **Validates and activates**: runs `herdr-app check` on every mod and switches to the `awsome` layout (if Herdr is not running, switch later with `Ctrl+Shift+L` or `Cmd+Shift+L` on macOS).
 
-1. Copies the mods in `mods/` into `~/.config/herdr-app/mods/`. The old names (`better-*`, `filetree`, `file-icons`) are moved to the backup folder first.
-2. Copies `config/layouts/awsome.json` into `layouts/`.
-3. Adds the keys in `config/keys.merge.json` to your `keys.json` (on macOS, the spellings in `config/keys.merge.macos.json` replace the ones bound to the same action, `cmd` where others use `ctrl`). A key you already use is left alone and reported.
-4. Adds the setting in `config/settings.merge.json` (`telemetry: false`) to your `settings.json` if you have not set it.
-5. Runs `herdr-app check` on every mod and switches to the `awsome` layout. If Herdr is not running, switch with `ctrl-shift-l` (`cmd-shift-l` on macOS).
+---
 
-It was tested against a throwaway Herdr folder (backups, merging, `herdr-app check` on every mod), and on 2026-11-25 installed from a fresh Herdr 0.1.18 folder on Windows 11 with Git Bash.
+## How to Use
 
-## What is in it
+### Workspace Layout
 
-| Mod | What it does here | Started from |
+The `awsome` layout arranges Herdr into four coordinated areas:
+- **Left Sidebar (`awsome-sidebar`)**: Spaces grouped and organized with live Git branch info.
+- **Side Panel (`awsome-filetree` / `awsome-changes`)**: Switch between **Files** and **Changes / History** from the panel header.
+- **Center Area (`awsome-tabs` + `awsome-viewer` + Terminals)**: Draggable tab bar at the top, terminals and editor/diff tabs in the center, and an on-demand **Preview** column on the right.
+- **Bottom Bar (`awsome-statusline`)**: Machine, branch, agent status, and live editor indicators (cursor line/column, indentation, encoding, line endings, word wrap, read-only).
+
+### Core Workflows & Shortcuts
+
+- **Settings (`Alt+~`)**: Opens `awsome-config` to configure every mod, bind settings to keys, and customize AI commit message instructions and agent selection.
+- **Files (`awsome-filetree`)**:
+  - Single-click to preview a file; double-click to open it in a tab.
+  - `F2` rename, `Delete` move to Recycle Bin / Trash, `Ctrl+Z` (`Cmd+Z`) undo file operations.
+  - `Ctrl+Alt+Backspace` parent folder, `Ctrl+Alt+Enter` open folder, `Ctrl+Alt+Home` follow active file, `Shift+F10` context menu.
+- **Editor & Preview (`awsome-viewer`)**:
+  - `Ctrl+S` save (unsaved changes persist as drafts if a tab or Herdr closes).
+  - `Ctrl+G` go to line, `Ctrl+/` toggle line comment, `Alt+Shift+A` toggle block comment.
+  - `Ctrl+Shift+Up/Down` move line, `Ctrl+Shift+D` duplicate line, `Ctrl+Enter` / `Ctrl+Shift+Enter` insert line below/above, `Ctrl+L` select line, `Ctrl+]` / `Ctrl+[` indent/outdent, `Ctrl+Shift+M` match bracket, `Ctrl+J` join lines, `Alt+Z` toggle word wrap.
+- **Git Changes & Inline Diff Review (`awsome-changes`)**:
+  - Stage, unstage, discard (with confirmation), commit, amend, undo last commit, stash/pop/apply/drop, switch/create branches, sync/pull/push/fetch, and browse the commit history graph.
+  - Open any changed file diff (Inline or Split), hover `+` in the left gutter to comment on a line or drag/`Shift+Click` a range, then click **Finish review** in the header to send your review to an active agent in the space.
+
+---
+
+## What Is Included
+
+| Mod | Role | Origin |
 | --- | --- | --- |
-| `awsome-sidebar` | Spaces list with each space's Git branch. Pull request status is **off** (`pull_request_status: false`), so it never calls GitHub. | `better-sidebar` (munza/herdr-mods) |
-| `awsome-tabs` | Tab bar with draggable, wrapping tabs, and the Files/Changes toolbar. | `better-tabs` (munza/herdr-mods) |
-| `awsome-menu` | Not a panel: the shared pop-up menu, opened by the others: right-click a space, the tab bar's **+**, the status bar's choices. | new |
-| `awsome-changes` | Git changes panel and diff tabs. Diffs open **side by side** by default. The list shows at most **200 files** (`limits.files`); see Known rough edges. | `better-changes` (munza/herdr-mods) |
-| `awsome-viewer` | File tabs and the preview column, now an editor: edit and save (**Ctrl+S**), unsaved edits kept as drafts when a tab or Herdr closes, Go to line (**Ctrl+G**), comment, move and duplicate lines. Its own tree is not shown. | `better-files` (munza/herdr-mods) |
-| `awsome-statusline` | The bottom bar. Keeps Herdr's own items (machine, branch, agents, command hint) and adds the ones other mods register: the editor's line and column, indentation, encoding, line endings, word wrap, read-only. | new, from Herdr's `workspace-status` |
-| `awsome-filetree` | The Files panel: Git colours, line counts, filter, Recent. **Patched** so a click opens an Awsome Viewer tab. | `filetree` ([cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods)) |
-| `awsome-config` | Not a panel: one dialog (**Alt+Shift+,**) that shows every mod's settings, checks them, saves them into each mod's own `mod.json`, and can bind a setting to a key. | `better-config` (munza/herdr-mods) |
-| `awsome-icons` | Not a panel: holds the Material icon set that the other mods read by path (a mod cannot import from another's folder). | `better-icons` (munza/herdr-mods) |
+| `awsome-sidebar` | Spaces list with grouping, drag-and-drop, and Git branch info (`pull_request_status: false` by default). | `better-sidebar` (munza/herdr-mods) |
+| `awsome-tabs` | Draggable, wrapping tab bar and Files/Changes toolbar. | `better-tabs` (munza/herdr-mods) |
+| `awsome-menu` | Shared pop-up menu and picker service for spaces, tabs, and status bar actions. | new |
+| `awsome-changes` | Git Changes, History graph, remote/branch/stash ops, AI commit messages, and inline diff review (side-by-side by default; `limits.files: 200`). | `better-changes` (munza/herdr-mods) |
+| `awsome-viewer` | Code editor, diff/file tabs, and preview column with draft persistence and syntax highlighting. | `better-files` (munza/herdr-mods) |
+| `awsome-statusline` | Bottom status bar combining Herdr items with editor and Git sync status. | new, from Herdr's `workspace-status` |
+| `awsome-filetree` | File explorer with Git status colors, line counts, search/filter, undo, and viewer integration. | `filetree` ([cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods)) |
+| `awsome-config` | Unified settings dialog (`Alt+~`) validating and saving into each mod's `mod.json`. | `better-config` (munza/herdr-mods) |
+| `awsome-icons` | Material icon pack read by path by the other `awsome-*` mods. | `better-icons` (munza/herdr-mods) |
 
-`better-search` and `file-icons` are no longer used.
+---
 
-The `awsome` layout is Herdr's `main` layout with the Files and Changes panel moved to the left of the terminal, and the spaces, files, changes and tabs blocks pointed at the mods above.
+## Transparency: What It Touches
 
-## What it reaches out to
+- **Network**: None on its own. `awsome-viewer` fetches images with `curl` only when you preview a Markdown file containing remote image URLs; clicked links open in your browser.
+- **Git Repositories**: Background polling uses read-only commands (`--no-optional-locks`). Write operations (stage, commit, amend, discard, stash, branch, push/pull/sync) only run when you explicitly trigger them, with confirmation prompts on destructive actions.
+- **External Tools**: Uses `git`, `sh`/`cmd`, `hc` (to send file paths or diff reviews to agents), and your OS file manager (`Reveal in File Explorer` / `Reveal in Finder`).
+- **Herdr Settings**: `config/settings.merge.json` sets `"telemetry": false` if unset. Remove that file before running `./install.sh` if you prefer Herdr's default.
 
-- **GitHub / network:** nothing on its own with these settings. `awsome-viewer` downloads a picture with `curl` only when a Markdown file you preview links to a web image. Links you click open in your browser.
-- **Your repositories:** `awsome-changes` has Stage, Unstage, Commit and Amend buttons that run `git add`, `git reset`, `git commit` and `git commit --amend`. They run only when you click them. It never pushes or pulls.
-- **Programs:** `git` (read-only for the most part), `sh`, `find`, `du`, `mkdir`, `open`/`xdg-open`, and `hc` to send a file path to an agent.
-- **Herdr itself:** the installer turns Herdr's anonymous daily usage report off. Remove `config/settings.merge.json` if you want it left as it was.
+---
 
-## Working on it
+## Developing, Syncing & Quality Checks
 
-Herdr reloads mods as you save them, so develop in `~/.config/herdr-app/`, then bring the changes back here:
+Herdr hot-reloads mods when files change in `~/.config/herdr-app/mods/`.
 
 ```sh
-./sync.sh        # copies the mods and your layout back into the repo
-git diff         # look at what changed
-git commit -am "..." && git push
+npm run check                  # oxfmt, oxlint, depcruise, knip, ui-check.py, node tests, herdr-app check
+npm run sync -- <mod-name>     # live-sync a mod from this repo into ~/.config/herdr-app/mods/
+./sync.sh                      # copy mods and layout from ~/.config/herdr-app back into this repo
 ```
 
-`sync.sh` reads your layout from `layouts/awsome.json`, the name `install.sh` gives it; set `HERDR_LAYOUT=<name>` if yours is called something else. It leaves out the files Herdr generates itself (`gpui-kit.d.ts`, `jsconfig.json`, caches).
+Enable repository git hooks once after cloning:
 
-## Undo
+```sh
+git config core.hooksPath .githooks
+```
 
-Delete `~/.config/herdr-app/mods/<name>` and `layouts/awsome.json`, put the original files back from the backup folder, and switch layout with `ctrl-shift-l` (`cmd-shift-l` on macOS).
+- `python scripts/ui-check.py` verifies design tokens, contrast, layout alignment, shared file parity, English UI text, and icon semantics.
+- `python scripts/ui-shot-check.py` and `python scripts/ui-open-check.py awsome-menu` validate live rendering.
+- See [docs/RULES.md](docs/RULES.md) for engineering rules and [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) for design specifications.
 
-## Known rough edges
+---
 
-- On Windows, `install.sh` and `sync.sh` need Git Bash (or another POSIX shell) and `python3` on the `PATH`; PowerShell alone will not run them.
-- **Big change sets freeze the Changes list.** Herdr stops a view that takes too long to draw. Drawing 600 or more files on the Changes tab did that on Windows (300 was fine), and the panel then sat on "Loading changes…" under a banner "This view could not be re-rendered". So `awsome-changes` is set to show 200 files; the rest are counted but not listed. Raise it in `mods/awsome-changes/mod.json` (`settings.limits.files`) if your machine copes. A mod keeps the tab you last used, so you may never see this if you leave it on Commits.
-- `awsome-filetree` and `awsome-viewer` share a viewer list in Herdr's shared state (`awsome-viewer.viewers`). Change its form in one and you must change the other.
-- `awsome-viewer` still carries its own file tree (unused in this layout); `awsome-filetree` is the one shown.
-- Installing a mod can make Herdr add a duplicate panel to the layout you are looking at. If a second Awsome Changes panel appears on the right, delete that block from your layout.
+## Undo / Uninstall
 
-## UI checks
+Delete `~/.config/herdr-app/mods/awsome-*` and `layouts/awsome.json`, restore your previous files from `~/.config/herdr-app/.awsome-herdr-backup-<timestamp>/`, and switch layouts with `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS).
 
-`python scripts/ui-check.py` checks the mods and themes against the design rules: color sources, contrast, layout alignment, shared files, English UI text, menu labels, icons and design tokens. `python scripts/ui-shot-check.py` checks a live screenshot, and `python scripts/ui-open-check.py awsome-menu` opens the menu for real and checks it was laid out at its full size. After cloning, run `git config core.hooksPath .githooks` once so a commit that breaks a rule is refused. What each rule guards against, and the rules no program can check, are in `docs/RULES.md`.
+## Known Limitations
+
+- **Windows shell requirement**: `install.sh`, `sync.sh`, and `npm run sync` require Git Bash (or another POSIX shell) and `python3` on `PATH`.
+- **Large Git working trees**: Herdr aborts views that take too long to render. `awsome-changes` caps listed changed files at `200` (`settings.limits.files` in `mods/awsome-changes/mod.json`) and counts the rest so the panel stays responsive.

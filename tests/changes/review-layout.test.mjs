@@ -79,7 +79,7 @@ test("the sizes and button widths are frozen with the agreed values", () => {
     boxGap: 6,
     boxLabel: 16,
     boxInput: 84,
-    button: 32,
+    button: 24,
     buttonGap: 8,
     padRight: 12,
     noteMargin: 6,
@@ -90,12 +90,12 @@ test("the sizes and button widths are frozen with the agreed values", () => {
     noteMaxLines: 6,
     noteGap: 2,
   });
-  assert.deepEqual(BUTTON_WIDTHS, { cancel: 72, single: 150, review: 140, update: 132, delete: 72 });
+  assert.deepEqual(BUTTON_WIDTHS, { cancel: 64, single: 96, review: 104, update: 64, delete: 64 });
 });
 
-test("the form is 160px tall: padding, label, input and buttons with their gaps", () => {
-  assert.equal(formHeight(), 16 + 16 + 6 + 84 + 6 + 32);
-  assert.equal(formHeight(), 160);
+test("the form is 152px tall: padding, label, input and buttons with their gaps", () => {
+  assert.equal(formHeight(), 16 + 16 + 6 + 84 + 6 + 24);
+  assert.equal(formHeight(), 152);
 });
 
 test("an inline minus is on the left, a plus or context row on the right", () => {
@@ -239,7 +239,7 @@ test("sizes has one entry per item, with rows, the form and notes at their heigh
   const draft = { side: "RIGHT", start: 1, end: 1, editing: null };
   const { items, sizes } = layoutRows({ ...base, rows: inline, draft, comments: [comment({ body: "hi" })] });
   assert.equal(sizes.length, items.length);
-  assert.deepEqual(sizes, [20, 20, 20, 160, 20, 60]);
+  assert.deepEqual(sizes, [20, 20, 20, 152, 20, 60]);
   assert.equal(sizes[5], noteHeight("hi", 400 - 50 - GEOMETRY.padRight, 7));
 });
 
@@ -293,7 +293,7 @@ test("the non-editing buttons go cancel, single, review, ending at width minus p
   );
   assert.deepEqual(
     buttons.map((b) => b.x),
-    [210, 290, 448],
+    [308, 380, 484],
   );
   const last = buttons[buttons.length - 1];
   assert.equal(last.x + last.w, 600 - GEOMETRY.padRight);
@@ -318,7 +318,7 @@ test("the editing buttons go delete at codeX, then cancel and update on the righ
   );
   assert.deepEqual(
     buttons.map((b) => b.x),
-    [50, 376, 456],
+    [50, 452, 524],
   );
   const last = buttons[buttons.length - 1];
   assert.equal(last.x + last.w, 600 - GEOMETRY.padRight);
@@ -333,21 +333,21 @@ test("the editing buttons do not overlap and keep the gap between the right ones
 });
 
 test("hitButton finds a button inside its box and nothing on its edge past the end", () => {
-  // Review is at x 448..588, y 120..152 at width 600 with padRight 12.
-  assert.equal(hitButton(448, 120, 600, 50, false), "review");
-  assert.equal(hitButton(587, 151, 600, 50, false), "review");
+  // Review is at x 484..588, y 120..144 at width 600 with padRight 12.
+  assert.equal(hitButton(484, 120, 600, 50, false), "review");
+  assert.equal(hitButton(587, 143, 600, 50, false), "review");
   assert.equal(hitButton(588, 120, 600, 50, false), null);
-  assert.equal(hitButton(447, 120, 600, 50, false), null);
+  assert.equal(hitButton(483, 120, 600, 50, false), null);
 });
 
 test("hitButton is null above or below the button row", () => {
   assert.equal(hitButton(500, 119, 600, 50, false), null);
-  assert.equal(hitButton(500, 152, 600, 50, false), null);
+  assert.equal(hitButton(500, 144, 600, 50, false), null);
 });
 
 test("hitButton reads the delete button on the left when editing", () => {
   assert.equal(hitButton(50, 120, 600, 50, true), "delete");
-  assert.equal(hitButton(121, 130, 600, 50, true), "delete");
+  assert.equal(hitButton(113, 130, 600, 50, true), "delete");
   assert.equal(hitButton(200, 130, 600, 50, true), null);
 });
 
