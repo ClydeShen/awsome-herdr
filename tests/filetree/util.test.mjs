@@ -15,6 +15,8 @@ import {
   isGitStateChange,
   gitDecorOn,
   nextPoll,
+  rowDisplay,
+  isRecentFile,
 } from "../../mods/awsome-filetree/util.js";
 
 const bs = String.fromCharCode(92);
@@ -136,4 +138,43 @@ test("nextPoll backs the Git and listing poll off after slow reads", () => {
   assert.equal(nextPoll(499), 10000);
   assert.equal(nextPoll(3000), 15000);
   assert.equal(nextPoll(20000), 60000);
+});
+
+test("rowDisplay respects minimal default, detail settings, and detailMinWidth", () => {
+  assert.deepEqual(rowDisplay({ detail: false, width: 350 }), {
+    active: false,
+    narrow: false,
+    showLineDelta: false,
+    column: "none",
+    recentMs: 0,
+  });
+  assert.deepEqual(rowDisplay({ detail: true, width: 350, column: "size", lineDelta: true, recentMinutes: 10 }), {
+    active: true,
+    narrow: false,
+    showLineDelta: true,
+    column: "size",
+    recentMs: 600000,
+  });
+  assert.deepEqual(rowDisplay({ detail: true, width: 350, column: "none", lineDelta: false, recentMinutes: 0 }), {
+    active: true,
+    narrow: false,
+    showLineDelta: false,
+    column: "none",
+    recentMs: 0,
+  });
+  assert.deepEqual(rowDisplay({ detail: true, width: 260, detailMinWidth: 300, column: "time", lineDelta: true, recentMinutes: 5 }), {
+    active: false,
+    narrow: true,
+    showLineDelta: false,
+    column: "none",
+    recentMs: 0,
+  });
+});
+
+test("isRecentFile checks modification recency within recentMs", () => {
+  const now = 1_000_000;
+  assert.equal(isRecentFile(now - 60_000, now, 600_000), true);
+  assert.equal(isRecentFile(now - 700_000, now, 600_000), false);
+  assert.equal(isRecentFile(now - 10_000, now, 0), false);
+  assert.equal(isRecentFile(0, now, 600_000), false);
 });

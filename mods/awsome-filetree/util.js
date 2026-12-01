@@ -160,3 +160,23 @@ export function matchIds(index, q, showHidden, from) {
 export function hitPaths(index, ids, limit) {
   return [...new Set(ids.map((i) => index.all[i]))].slice(0, limit);
 }
+
+// Effective row detail display state (§4.3a): collapses cleanly to minimal when panel width is below `detailMinWidth`.
+export function rowDisplay({ detail = false, width = 320, detailMinWidth = 300, column = "time", lineDelta = true, recentMinutes = 10 }) {
+  const minW = Math.max(100, Number(detailMinWidth) || 300);
+  const narrow = width < minW;
+  const active = Boolean(detail) && !narrow;
+  const col = column === "size" || column === "none" ? column : "time";
+  const mins = Math.max(0, Number(recentMinutes) || 0);
+  return {
+    active,
+    narrow,
+    showLineDelta: active && lineDelta !== false,
+    column: active ? col : "none",
+    recentMs: active && mins > 0 ? mins * 60000 : 0,
+  };
+}
+
+export function isRecentFile(mtime, now, recentMs) {
+  return Boolean(mtime && recentMs > 0 && now - mtime >= 0 && now - mtime <= recentMs);
+}

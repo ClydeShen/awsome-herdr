@@ -1,6 +1,6 @@
 // The mod's Git state: following the repository, changing the index, history,
 // commit and amend. The reads themselves are in git-reads.js.
-import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, notify } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, notify, run } from "herdr";
 import { batchMatters } from "./watch-filter.js";
 import {
   readStatus,
@@ -15,7 +15,7 @@ import {
   readStashes,
 } from "./reads.js";
 import { readInProgress } from "./conflict-ops.js";
-import { layoutLanes } from "./model.js";
+import { layoutLanes, orderSpacesAfter } from "./model.js";
 import { commitFailureNotification } from "./ops.js";
 
 // Reads must not take optional index locks or start fsmonitor helpers.
@@ -597,6 +597,27 @@ export const gitMethods = {
           cx.notify();
         }
       }
+    });
+  },
+
+  nextRepoWithChanges(cx) {
+    const all = spaces();
+    const active = all.find((s) => s.active);
+    const candidates = orderSpacesAfter(all, active?.id);
+    if (!candidates.length) {
+      notify({ title: "No other repository has changes", level: "info", timeout: 2000 });
+      return;
+    }
+    cx.spawn(async () => {
+      const results = await Promise.all(
+        candidates.map(async (s) => {
+          const r = await this.git(["status", "--porcelain=v1"], s.folder, s.machine ?? null, { timeout: 5000 }).catch(() => null);
+          return r?.code === 0 && Boolean(r.stdout.trim()) ? s : null;
+        }),
+      );
+      const hit = results.find(Boolean);
+      if (hit) run("space.select", { id: hit.id });
+      else notify({ title: "No other repository has changes", level: "info", timeout: 2000 });
     });
   },
 };

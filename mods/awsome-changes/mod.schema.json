@@ -55,6 +55,22 @@
       "description": "Your changes. A setting left out uses its default.",
       "additionalProperties": false,
       "properties": {
+        "keys": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Shortcuts",
+          "properties": {
+            "nextRepo": {
+              "title": "Next repository with changes",
+              "type": "string",
+              "format": "key",
+              "x-action": "awsome-changes.nextRepo",
+              "x-section": "mod:awsome-changes",
+              "default": "alt-n",
+              "x-default-macos": "ctrl-alt-n"
+            }
+          }
+        },
         "refresh": {
           "type": "object",
           "additionalProperties": false,

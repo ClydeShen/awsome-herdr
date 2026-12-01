@@ -506,3 +506,22 @@ export function githubRepo(remote) {
     );
   return match && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(match[1]) ? match[1] : null;
 }
+
+// Spaces with a folder ordered circularly after `activeId`, excluding `activeId` and duplicate folder+machine pairs.
+export function orderSpacesAfter(spaceList, activeId) {
+  const list = Array.isArray(spaceList) ? spaceList : [];
+  const start = list.findIndex((s) => s.id === activeId);
+  const rotated = start >= 0 ? [...list.slice(start + 1), ...list.slice(0, start)] : list.filter((s) => s.id !== activeId);
+  const active = start >= 0 ? list[start] : null;
+  const seen = new Set();
+  if (active?.folder) seen.add(`${active.machine ?? ""}\0${active.folder}`);
+  const out = [];
+  for (const s of rotated) {
+    if (!s?.folder) continue;
+    const key = `${s.machine ?? ""}\0${s.folder}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  return out;
+}

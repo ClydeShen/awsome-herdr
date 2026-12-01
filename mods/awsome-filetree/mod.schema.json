@@ -186,16 +186,44 @@
               },
               "default": "auto"
             },
+            "detail": {
+              "title": "Show details by default",
+              "description": "Start in detailed row mode instead of minimal.",
+              "type": "boolean",
+              "default": false
+            },
+            "lineDelta": {
+              "title": "Line delta",
+              "description": "Show added and removed line counts in detailed mode.",
+              "type": "boolean",
+              "default": true
+            },
             "column": {
               "title": "Details column",
-              "description": "What the column after a name shows, until you switch it from the toolbar.",
+              "description": "What the secondary column shows in detailed mode.",
               "type": "string",
-              "enum": ["time", "size"],
+              "enum": ["time", "size", "none"],
               "x-labels": {
                 "time": "Time changed",
-                "size": "Size"
+                "size": "Size",
+                "none": "None"
               },
               "default": "time"
+            },
+            "recentMinutes": {
+              "title": "Recently changed dot (minutes)",
+              "description": "Show an accent dot for files changed within N minutes. 0 = off.",
+              "type": "integer",
+              "minimum": 0,
+              "default": 10
+            },
+            "detailMinWidth": {
+              "title": "Minimum width for details (px)",
+              "description": "Automatically fall back to minimal rows below this panel width.",
+              "type": "integer",
+              "minimum": 100,
+              "x-step": 20,
+              "default": 300
             }
           }
         },

@@ -773,6 +773,36 @@
         "keys": "Esc",
         "code": ["finishAiReview(", "keepAllHunks(", "revertAllHunks("]
       }
+    },
+    {
+      "id": "viewer-conflict-compare",
+      "mod": "awsome-viewer",
+      "to": "in-place hunk comparison between disk content and unsaved editor edits",
+      "forward": {
+        "mouse": "Compare button on save conflict dialog",
+        "keys": "",
+        "code": ["startConflictCompare(", "saveConflictMerged("]
+      },
+      "back": {
+        "mouse": "Close, Use disk, or Save merged",
+        "keys": "Esc",
+        "code": ["finishAiReview(", "useDiskAll("]
+      }
+    },
+    {
+      "id": "files-open-diff",
+      "mod": "awsome-filetree",
+      "to": "the diff tab in Awsome Changes for a changed file in Files",
+      "forward": {
+        "mouse": "right-click a changed file in Files -> Open diff",
+        "keys": "",
+        "code": ["awsome-changes.requests", "Open diff"]
+      },
+      "back": {
+        "mouse": "close the diff tab or switch back to the terminal tab",
+        "keys": "Ctrl+W",
+        "code": []
+      }
     }
   ]
 }

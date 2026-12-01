@@ -140,6 +140,27 @@ describe("hunk layout hit-testing and navigation", () => {
     assert.equal(hitHunkButton(10, 10, 500, HUNK_HEADER_HEIGHT), null);
   });
 
+  it("lays out Mine and Disk buttons in conflict mode and resolves merged text", () => {
+    const boxes = hunkHeaderButtons(500, HUNK_HEADER_HEIGHT, "conflict");
+    assert.equal(boxes.length, 2);
+    assert.deepEqual(
+      boxes.map((b) => [b.id, b.label]),
+      [
+        ["keep", "Mine"],
+        ["revert", "Disk"],
+      ],
+    );
+    assert.equal(hitHunkButton(boxes[0].x + 5, boxes[0].y + 5, 500, HUNK_HEADER_HEIGHT, "conflict"), "keep");
+    assert.equal(hitHunkButton(boxes[1].x + 5, boxes[1].y + 5, 500, HUNK_HEADER_HEIGHT, "conflict"), "revert");
+
+    const disk = ["a", "b-disk", "c", "d", "e-disk"].join("\n");
+    const mine = ["a", "b-mine", "c", "d", "e-mine"].join("\n");
+    const hunks = computeHunks(disk, mine);
+    assert.equal(hunks.length, 2);
+    const merged = buildResolvedText(disk, hunks, { [hunks[0].id]: "keep", [hunks[1].id]: "revert" });
+    assert.equal(merged, ["a", "b-mine", "c", "d", "e-disk"].join("\n"));
+  });
+
   it("finds itemAt and wraps nextHunkIndex", () => {
     const sizes = [28, 22, 22, 28];
     assert.deepEqual(itemAt(0, sizes), { index: 0, top: 0 });

@@ -603,7 +603,7 @@
 - **实现**：现在 `readGit` 只读根目录一个 repo；改成**对每个已发现的 repo 各读一次**（cwd 设为该 repo），路径加上前缀后合并，文件夹的最严重状态跨 repo 向上累加。repo 列表来自 §4.6 的发现结果，两边共用。
 - **易错处**：主 repo 状态里含子 repo 的未跟踪目录会被折叠成一条（`?? libs/`），**不能当成"新增"着色**；这类目录的颜色只由里面的 repo 决定，目录里**其它**未跟踪文件用 `git status -uall -- <目录>` 补读。
 - **性能**：每个 repo 多两次 `git` 调用，用各自 `.git` 的文件夹监听触发刷新（`watchFolder`），不轮询；结果按 repo 缓存。`repos.colorFiles`（默认开）、`repos.maxStatusRepos`（默认 10）作为性能保险。
-- 文件上的 `Show diff` 和 `Send to agent` 用**这个文件自己的 repo** 当上下文。（2026-11-28：`Show diff` **还没有实现**。原来唯一的实现在 awsome-viewer 自带的文件树里，那段代码从未运行，已删除。按 §4.0，diff 归 awsome-changes：将来做的时候，Files 请求 changes 打开 diff，不在 filetree 里另写一份。）
+- 文件上的 `Show diff` 和 `Send to agent` 用**这个文件自己的 repo** 当上下文。（2026-12-02 已实现：`Open diff` 仅在 `awsome-changes` 已安装且文件有 Git 改动时出现，通过 `awsome-changes.requests` 由 `awsome-changes` 打开 diff。）
 
 **设置项**：`row.detail`（默认关）、`row.lineDelta`、`row.column`（`time` / `size` / `none`，默认 `time`）、`row.recentMinutes`（默认 10）、`row.detailMinWidth`（默认 300）、`row.statusLetter`（默认关）。
 
@@ -1293,7 +1293,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 |---|---|
 | 没有改动 | 什么也不做 |
 | 有改动 | `writeTextFile(path, text, base)`（`base` = 上次读到或保存的内容）；成功后改动标记消失，`base` = 新内容。不弹 toast：标记消失就是反馈（VS Code 一样） |
-| 打开以后磁盘上的文件被改过（agent、别的编辑器），写入被拒 | 共用确认框（§2.6 的写法：问句带数量，名字放进等宽字体的名单框）：标题 `Overwrite 1 file changed on disk?`，名单 `viewer.ts`，说明 `It changed after you opened it.`，按钮 `Cancel` + 红色 `Overwrite`。Overwrite = 重新读一次磁盘内容作为 `expected` 再写。VS Code 这时给 `Compare` / `Overwrite`；对比放到 P6c 的审查里做 |
+| 打开以后磁盘上的文件被改过（agent、别的编辑器），写入被拒 | 共用确认框（§2.6 的写法：问句带数量，名字放进等宽字体的名单框）：标题 `Overwrite 1 file changed on disk?`，名单 `viewer.ts`，说明 `It changed after you opened it.`，按钮 **左边** `Compare`、右边 `Cancel` + 红色 `Overwrite`。Overwrite = 重新读一次磁盘内容作为 `expected` 再写；Compare = 复用 P6c 原地 Hunk Review 对比磁盘与未保存修改（每块 `Mine` / `Disk`、`Use disk` / `Save merged`） |
 | 文件已被删除 | 保留内容和改动标记，头部的文件夹后面多写 `Deleted`（`dim`）；保存时重新建出这个文件（`expected = null`）。VS Code 一样 |
 
 - **行尾和编码原样写回**：打开时记下行尾（LF / CRLF）、文件末尾有没有换行、有没有 BOM，保存时还原。Windows 上的仓库常是 CRLF，写错会让整个文件出现在 diff 里。
@@ -1847,7 +1847,7 @@ Comment: <body>
 | 文件树：删除（进回收站） | `Delete`（macOS `Cmd+Backspace`） | 文件树有焦点 | 弹确认 |
 | 文件树：搜索内容 | `Ctrl+Shift+F` | 文件树有焦点 | 更具体的 `mod:awsome-filetree` 分区优先，不和 Herdr 终端里的查找冲突 |
 | Changes：提交 | `Ctrl+Enter`（macOS `Cmd+Enter`） | 提交框有焦点 | 和 VS Code 一致 |
-| Changes：下一个有改动的 repo | 待定 | Changes 有焦点 | **实测后定** |
+| Changes：下一个有改动的 repo | `Alt+N`（macOS `Ctrl+Alt+N`） | Changes 有焦点 | 2026-12-02 已定并接入 `mod:awsome-changes`（同时在 `More actions` 菜单提供入口） |
 | 取消 / 清空选中 | `Esc` | 当前面板 | |
 | 编辑器：保存 | `Ctrl+S`（macOS `Cmd+S`） | viewer 有焦点 | §4.8 |
 | 编辑器：AI 改代码 | `Ctrl+K`（macOS `Cmd+K`） | viewer 有焦点 | §4.8b |
@@ -1892,7 +1892,7 @@ Comment: <body>
 
 ### 11.1 待决定
 
-- ❓ 平铺的默认快捷键 `Ctrl+Shift+G`（P1c，已推迟）在用户机器上实测；Repositories 的 `Next repository with changes` 键位：实测后定（§6、§8）。
+- ❓ 平铺的默认快捷键 `Ctrl+Shift+G`（P1c，已推迟）在用户机器上实测。
 - ❓ 在 Linux 上实测 `Ctrl+Alt+Backspace`（X11 历史上是"杀掉图形界面"）（§8）。
 - ❓ §8 的"实现说明"（文件树键位改成 `mod:awsome-filetree` 分区）可能已过时：核实现状后，已做的从 §8 删掉。
 - ❓ `awsome-tabs`：面板记忆（Files / Changes 的记忆）归谁；工具栏的 Git / Files 按钮是否应当只在对应 mod 装了时才显示（现在取决于布局，不取决于 mod 在不在）。
@@ -1904,13 +1904,11 @@ Comment: <body>
 
 - **§4.10（P5）** 规格 2026-11-29 按 GitHub 重写，预览未确认，四步都没做：① `review.js`（数据、格式、发送规则，纯函数 + 测试）；② diff 的 `+`、选行、评论框和评论块；③ Finish review 弹层和发送；④ Changes 文件行的评论数。发送规则还要真机确认：兜底回车在各 CLI 上都生效（Claude Code、Antigravity 已测，Codex 被启动对话框挡住没测成、oh-my-pi 没装；Cursor、Gemini、OpenCode、Copilot 未测）；`hc send` 走 `send_paste` 还是 `agent prompt` 的路径（有没有 300 ms 延迟），若没有可向 Herdr 提 issue；从 mod 发送时有没有 `<hc from>` 外层。
 - §4.7（内容搜索）、§4.9（状态栏）的预览待确认。
-- `Show diff` 从未实现（§4.4 注明了归属）。
 - **冲突解决（P7，见 §4.12，2026-12-01 已实现并装好，交互待你试）**：已补齐进行中的 merge / rebase / cherry-pick / revert 横幅与 `Continue` / `Abort…`、Diff 按块 `Current` / `Incoming` / `Both`、整文件 `Accept current` / `Accept incoming` / `Stage` 与 `Conflicts` 右键菜单；三栏联动可编辑 Merge Editor 因 Herdr `EditorState` 无三方 diff 装饰与滚动联动而按边界裁剪。
 - **Git 操作对齐 VS Code（P8；分档用户 2026-11-29 同意；第一批见 §4.11，2026-11-29 已实现并装好，交互待你试；`claude -p` 生成已真机验证，其它 agent 的命令行未实测）**：现在只有暂存、提交、amend、discard。分三档：
   - **第一批（必须有）**：① AI 生成 commit message + 说明文字 / 说明文件（画板 07）；② 同步状态 `↓N ↑N` 和 Sync / Pull / Push / Fetch，后台定时 Fetch；③ Publish Branch；④ Commit 下拉补 Commit & Push、Commit & Sync，没有可提交的改动时主按钮变 `Sync Changes ↓N ↑N` / `Publish Branch`；⑤ 切换分支、新建分支；⑥ Undo Last Commit（改动回到暂存区，提交说明放回输入框）；⑦ Stash（含未跟踪）、Pop / Apply 最近一个、从列表选一个 Apply / Pop / Drop、查看 stash 内容（diff，不应用）；⑧ 出错原因就地显示（push 被拒、要登录）。
   - **第二批（见 §4.11b，2026-12-01 已实现并装好，交互待你试）**：Merge、Rebase Branch、Pull (Rebase)；Rename / Delete Branch；History 里对提交右键 Checkout、Create Branch from、Cherry Pick；Stash Staged、Drop All Stashes；Fetch (Prune)；Open File (HEAD)。
   - **以后再说**：Commit Staged / All 及 Amend、Signed Off 变体；Pull from / Push to 指定远端、Fetch From All Remotes、Delete Remote Branch；Remote、Tags；Worktrees（先按 §4.0 定归属）；Clone、Init、Open Repository（和 space 管理重叠）；Stage / Revert Selected Ranges（P5 选行之后）；Checkout (Detached)、Show Git Output。
-- §4.3a 标着 ✅，但设置项只做了 `row.statusLetter` 和 `row.column`（`time` / `size`）：`row.column` 的 `none`、`row.detail`、`row.lineDelta`、`row.recentMinutes`、`row.detailMinWidth` 代码里没有。
 - `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）。
 - `awsome-statusline`：agent 项的图标宽度与 6 px 圆点不符；三个 mod 各有一份 `keyFor` / `keyCaps`，合并成一份。
 - `awsome-icons`：消费者（changes、filetree、viewer）各自对同一个文件夹跑一个监视循环，量过再决定是否合并。

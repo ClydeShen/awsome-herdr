@@ -7,7 +7,7 @@ import { menuView, menuKey } from "./menu.js"; // shared awsome-* menu (identica
 import { confirmView, confirmKey } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
 import { gitColor, GIT_WORD } from "./git-status.js";
 import { editRow } from "./editrow.js";
-import { join, formatSize, stamp, fullStamp } from "./util.js";
+import { join, formatSize, stamp, fullStamp, rowDisplay, isRecentFile } from "./util.js";
 import { menuEntries, askSend, sendAsk, sendToAgent, trashAsk } from "./menu-entries.js";
 import { NAME, UI, ROW, MSG, PANEL as P, grouped, CHAR, summaryFit, iconOf, codeFont } from "./look.js";
 
@@ -109,10 +109,18 @@ export const drawMethods = {
       );
   },
 
-  row(r, t, R, _now) {
+  row(r, t, R, now) {
     if (r.edit) return editRow(this, r, t, R, { P, ROW, MSG, UI, iconOf, codeFont });
     const { rel, e, depth, open } = r,
       g = this.git;
+    const disp = rowDisplay({
+      detail: this.detail,
+      width: this.width,
+      detailMinWidth: this.detailMinWidth,
+      column: this.rowColumn,
+      lineDelta: this.lineDelta,
+      recentMinutes: this.recentMinutes,
+    });
     const status = g.status.get(rel) ?? (this.underUntracked(rel) ? "A" : null);
     const ignored = !status && this.isIgnored(rel);
     const gc = gitColor(t, status),
@@ -120,15 +128,18 @@ export const drawMethods = {
     const nameColor = ignored ? t.dim : (gc ?? (hidden ? t.muted : t.foreground));
     const loc = !e.dir ? g.diff.get(rel) : null,
       counts = e.dir ? g.counts.get(rel) : null;
-    const meta = this.showSize
-      ? e.dir
-        ? this.sizes.has(rel)
-          ? formatSize(this.sizes.get(rel))
-          : "…"
-        : formatSize(e.size)
-      : !e.dir && !loc && this.width > 250
-        ? stamp(e.mtime)
-        : "";
+    const shownLoc = disp.showLineDelta ? loc : null;
+    const recent = !e.dir && isRecentFile(e.mtime, now, disp.recentMs);
+    const meta =
+      disp.column === "size"
+        ? e.dir
+          ? this.sizes.has(rel)
+            ? formatSize(this.sizes.get(rel))
+            : "…"
+          : formatSize(e.size)
+        : disp.column === "time" && !e.dir && !shownLoc
+          ? stamp(e.mtime)
+          : "";
     const selected = this.sel.has(rel);
     // The tooltip says only what the row doesn't (docs/REQUIREMENTS.md §2.5, RULES.md L20): the
     // status in words (the row shows it by color), a folder's contents and totals (a folder row
@@ -144,15 +155,19 @@ export const drawMethods = {
       : [];
     const sum = e.dir ? g.diff.get(rel) : null;
     const side =
-      (meta ? meta.length * CHAR + P.treeGap : 0) + (loc?.[0] ? String(loc[0]).length * CHAR + 10 : 0) + (loc?.[1] ? String(loc[1]).length * CHAR + 10 : 0);
+      (meta ? meta.length * CHAR + P.treeGap : 0) +
+      (shownLoc?.[0] ? String(shownLoc[0]).length * CHAR + 10 : 0) +
+      (shownLoc?.[1] ? String(shownLoc[1]).length * CHAR + 10 : 0);
     const room = this.width - 2 * (P.inset + P.rowPx) - depth * P.indent - P.chevron - P.fileIcon - 2 * P.treeGap - side;
+    const fileDeltaTip = !e.dir && !shownLoc && (loc?.[0] || loc?.[1]) ? `+${grouped(loc[0] ?? 0)} −${grouped(loc[1] ?? 0)}` : "";
     const tip = [
       e.name.length * 7.8 > room ? rel : "",
       ...(e.dir
         ? [...held, sum?.[0] || sum?.[1] ? `+${grouped(sum[0] ?? 0)} −${grouped(sum[1] ?? 0)}` : ""]
         : [
             (status ? GIT_WORD[status][0].toUpperCase() + GIT_WORD[status].slice(1) : undefined) ?? (ignored ? "Ignored by Git" : ""),
-            meta && !this.showSize ? "" : e.mtime ? `Changed ${fullStamp(e.mtime)}` : "",
+            fileDeltaTip,
+            meta && disp.column === "time" ? "" : e.mtime ? `Changed ${fullStamp(e.mtime)}` : "",
           ]),
     ]
       .filter(Boolean)
@@ -199,6 +214,7 @@ export const drawMethods = {
             .size(16)
             .flex_none(),
         )
+        .when(recent, (el) => el.child(div().size(5).flex_none().rounded_full().bg(t.accent)))
         .child(
           div()
             .flex_1()
@@ -210,8 +226,8 @@ export const drawMethods = {
             .child(e.name + (e.link ? " ↪" : "")),
         )
         .when(Boolean(meta), (el) => el.child(div().flex_none().text_size(11).text_color(t.muted).child(meta)))
-        .when(Boolean(loc?.[0]), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`+${loc[0]}`)))
-        .when(Boolean(loc?.[1]), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi1).child(`−${loc[1]}`)))
+        .when(Boolean(shownLoc?.[0]), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`+${shownLoc[0]}`)))
+        .when(Boolean(shownLoc?.[1]), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi1).child(`−${shownLoc[1]}`)))
         .when(this.statusLetter && !e.dir && Boolean(status), (el) =>
           el.child(div().flex_none().w(10).text_size(P.secondary).font_semibold().text_color(gc).child(status)),
         )

@@ -3,7 +3,7 @@
 import { EditorState } from "gpui-base";
 import { spaces, panes, layout, run, readTextFile, exec, shared, setShared, theme, settings, window, notify, openOverlay } from "herdr";
 import { menuWidth, menuHeight } from "./menu.js"; // shared awsome-* menu (identical copies in each mod)
-import { join, words } from "./util.js";
+import { join, relTo, words } from "./util.js";
 import { menuEntries, openExternal } from "./menu-entries.js";
 import { NAME } from "./look.js";
 
@@ -219,7 +219,22 @@ export const previewMethods = {
   },
 
   openMenu(rel, dir) {
-    const m = { root: this.root, rel, abs: join(this.root, rel), dir, local: !this.on, tab: this.openWith === "awsome-viewer" };
+    const abs = join(this.root, rel);
+    let status = null;
+    if (!dir && this.git?.top) status = this.git.status.get(rel) ?? (this.underUntracked(rel) ? "A" : null);
+    const gitPath = status && this.git?.top ? relTo(this.git.top, abs) : null;
+    const m = {
+      root: this.root,
+      rel,
+      abs,
+      dir,
+      local: !this.on,
+      tab: this.openWith === "awsome-viewer",
+      diff: Boolean(this.hasAwsomeChanges && gitPath),
+      gitTop: this.git?.top ?? null,
+      gitPath,
+      on: this.on ?? null,
+    };
     const entries = menuEntries(m, null);
     openOverlay({ mod: NAME, kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { menu: m } });
   },

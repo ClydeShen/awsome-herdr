@@ -28,5 +28,8 @@
     "ctrl-shift-m": "awsome-viewer.matchBracket",
     "ctrl-j": "awsome-viewer.joinLines",
     "alt-z": "awsome-viewer.wrap"
+  },
+  "mod:awsome-changes": {
+    "alt-n": "awsome-changes.nextRepo"
   }
 }

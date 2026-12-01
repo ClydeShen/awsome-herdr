@@ -41,6 +41,12 @@ function plusGutter(anchor, hoverAnchor, markedLines, t) {
     .when(!hovered && marked, (el) => el.child(div().w(2).h_full().bg(t.accent)));
 }
 
+function normRepoPath(p) {
+  let s = String(p ?? "").replace(/\\/g, "/");
+  while (s.endsWith("/")) s = s.slice(0, -1);
+  return /^[a-z]:(\/|$)/i.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+}
+
 export const diffMethods = {
   // A reopened tab shows the file it last showed. Never replaces a live entry,
   // which may hold a newer pick.
@@ -69,13 +75,11 @@ export const diffMethods = {
     return panes().find((p) => p.mod === "awsome-changes" && ids.has(p.tab))?.tab;
   },
 
-  pick(file, scope, cx) {
-    const space = spaces().find((s) => s.active);
-    if (!space) return;
+  openDiffSelection(space, source, context, root, on, file, scope, cx) {
     const selected = {
-      context: this.context,
-      root: this.root,
-      on: this.on,
+      context,
+      root,
+      on,
       path: file.path,
       scope,
       at: Date.now(),
@@ -93,7 +97,6 @@ export const diffMethods = {
     const entries = shared("awsome-changes.diff-tabs") ?? {};
     const old = entries[space.id];
     const tab = this.diffTab(space.id);
-    const source = JSON.parse(this.context);
     const baseName = file.path.split("/").pop();
     const name = scope === "head" ? `${baseName} (HEAD)` : baseName;
     // Published before the tab opens so its copy sees the latest pick. The
@@ -119,6 +122,28 @@ export const diffMethods = {
       });
     }
     cx.notify();
+  },
+
+  pick(file, scope, cx) {
+    const space = spaces().find((s) => s.active);
+    if (!space) return;
+    this.openDiffSelection(space, JSON.parse(this.context), this.context, this.root, this.on, file, scope, cx);
+  },
+
+  handleOpenDiffRequest(req, cx) {
+    if (!req?.root || !req?.path) return;
+    const space = spaces().find((s) => s.active);
+    if (!space) return;
+    const sameRepo = this.root && normRepoPath(this.root) === normRepoPath(req.root) && (this.on ?? null) === (req.on ?? null);
+    if (sameRepo) {
+      const file = this.files.find((f) => f.path === req.path);
+      if (file) {
+        this.pick(file, file.conflict ? "conflict" : file.unstaged ? "unstaged" : "staged", cx);
+        return;
+      }
+    }
+    const source = { cwd: req.root, on: req.on ?? null };
+    this.openDiffSelection(space, source, JSON.stringify(source), req.root, req.on ?? null, { path: req.path }, "unstaged", cx);
   },
 
   syncSelection(cx) {

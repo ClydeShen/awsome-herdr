@@ -10,6 +10,10 @@ const HUNK_BUTTONS = [
   { id: "keep", label: "Keep", w: 62 },
   { id: "revert", label: "Revert", w: 70 },
 ];
+const CONFLICT_HUNK_BUTTONS = [
+  { id: "keep", label: "Mine", w: 62 },
+  { id: "revert", label: "Disk", w: 62 },
+];
 const BTN_GAP = 8;
 const BTN_RIGHT_PAD = 12;
 
@@ -273,14 +277,15 @@ export function buildReviewRows(beforeText, hunks, decisions, contextLines = 3) 
   return rows;
 }
 
-export function hunkHeaderButtons(layoutWidth, rowHeight) {
+export function hunkHeaderButtons(layoutWidth, rowHeight, mode = "ai") {
   if (layoutWidth < 320) return [];
+  const defs = mode === "conflict" ? CONFLICT_HUNK_BUTTONS : HUNK_BUTTONS;
   const h = Math.min(20, rowHeight - 6);
   const y = Math.floor((rowHeight - h) / 2);
   const boxes = [];
   let x = layoutWidth - BTN_RIGHT_PAD;
-  for (let i = HUNK_BUTTONS.length - 1; i >= 0; i--) {
-    const btn = HUNK_BUTTONS[i];
+  for (let i = defs.length - 1; i >= 0; i--) {
+    const btn = defs[i];
     x -= btn.w;
     boxes.push({ id: btn.id, label: btn.label, x, y, w: btn.w, h });
     x -= BTN_GAP;
@@ -289,8 +294,8 @@ export function hunkHeaderButtons(layoutWidth, rowHeight) {
   return boxes;
 }
 
-export function hitHunkButton(x, y, layoutWidth, rowHeight) {
-  const box = hunkHeaderButtons(layoutWidth, rowHeight).find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+export function hitHunkButton(x, y, layoutWidth, rowHeight, mode = "ai") {
+  const box = hunkHeaderButtons(layoutWidth, rowHeight, mode).find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
   return box ? box.id : null;
 }
 

@@ -158,6 +158,7 @@ class AwsomeChanges extends View {
     this.hoverKey = null;
     // A choice left in shared state from before a restart is never run again (a discard!).
     this.rowActionAt = shared("awsome-changes.row-action")?.at;
+    this.seenRequest = Math.max(0, ...Object.values(shared("awsome-changes.requests") ?? {}).map((r) => r?.n ?? 0));
     this.wantMore = false;
     this.closed = new Set();
     this.collapsed = new Set(savedCollapsed());
@@ -170,6 +171,15 @@ class AwsomeChanges extends View {
     this.pollBase = this.pollEvery = STATUS_POLL_MS;
     this.resetCommits();
     if (this.mode === "sidebar") this.initCommitBox(cx);
+    if (this.mode === "sidebar") {
+      const req = Object.values(shared("awsome-changes.requests") ?? {})
+        .filter((r) => r?.kind === "openDiff" && r.n > this.seenRequest)
+        .sort((a, b) => b.n - a.n)[0];
+      if (req && !this.requestPending) {
+        this.seenRequest = req.n;
+        this.later(cx, (cx) => this.handleOpenDiffRequest(req, cx), "requestPending");
+      }
+    }
     if (this.mode === "diff") {
       this.initDiffReview();
       this.initReviewPopover(cx);
@@ -286,6 +296,7 @@ class AwsomeChanges extends View {
   // `awsome-changes.<command>`, for keys.
   command(command, cx) {
     if (command === "refresh") this.refreshAll(cx);
+    if (command === "nextRepo" && this.mode === "sidebar") this.nextRepoWithChanges(cx);
     if (command === "changes" || command === "commit") this.setTab(command, cx);
     if (command === "flat" || command === "tree") this.setView(command, cx);
     if (command === "inline" || command === "split") this.setDiffLayout(command, cx);
@@ -365,6 +376,15 @@ class AwsomeChanges extends View {
     ) {
       this.reload = reload.at;
       this.later(cx, (cx) => this.refresh(cx), "refreshPending");
+    }
+    if (this.mode === "sidebar") {
+      const req = Object.values(shared("awsome-changes.requests") ?? {})
+        .filter((r) => r?.kind === "openDiff" && r.n > this.seenRequest)
+        .sort((a, b) => b.n - a.n)[0];
+      if (req && !this.requestPending) {
+        this.seenRequest = req.n;
+        this.later(cx, (cx) => this.handleOpenDiffRequest(req, cx), "requestPending");
+      }
     }
     if (this.mode === "diff") {
       if (this.selectionChanged()) this.later(cx, (cx) => this.syncSelection(cx), "selectionPending");

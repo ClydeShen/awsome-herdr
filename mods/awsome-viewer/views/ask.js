@@ -71,6 +71,9 @@ export const askMethods = {
   askView() {
     const { kind, name } = this.askFor;
     const question = QUESTIONS[kind](name);
+    let other = null;
+    if (kind === "unsaved") other = { label: "Don’t save", danger: true, onClick: () => this.answer("other") };
+    else if (kind === "conflict") other = { label: "Compare", danger: false, onClick: () => this.answer("other") };
     // The report is the dialog's own box, which openOverlay sized to the confirmation's height.
     return div()
       .size_full()
@@ -101,7 +104,7 @@ export const askMethods = {
           mono: codeFont(),
           onConfirm: () => this.answer("yes"),
           onCancel: () => this.answer("cancel"),
-          other: kind === "unsaved" ? { label: "Don’t save", danger: true, onClick: () => this.answer("other") } : null,
+          other,
         }),
       );
   },

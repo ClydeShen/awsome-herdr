@@ -69,6 +69,11 @@ function rowStyle(rowType, t) {
   return { tint: null, prefix: " " };
 }
 
+function reviewStatusText(conflict, working, countLabel) {
+  if (conflict) return `Save conflict · ${countLabel}`;
+  return working ? `Agent working · ${countLabel}` : `AI edit · ${countLabel}`;
+}
+
 function ReviewBtn({ id, label, onClick, disabled = false, primary = false, tip }) {
   const t = theme();
   return h_flex()
@@ -259,7 +264,7 @@ export const viewerAiEditMethods = {
   },
 
   onDiskTextForAi(text, cx) {
-    if (!this.aiSession || this.aiWriting) return;
+    if (!this.aiSession || this.aiSession.mode === "conflict" || this.aiWriting) return;
     const hunks = computeHunks(this.aiSession.beforeText, text);
     if (hunks.length === 0) return;
     this.aiSession = {
@@ -429,6 +434,14 @@ export const viewerAiEditMethods = {
     session.decisions = next;
     const pending = this.pendingAiHunks();
     this.aiActiveHunk = pending.length ? Math.min(this.aiActiveHunk, pending.length - 1) : 0;
+    if (session.mode === "conflict") {
+      if (pending.length === 0) {
+        this.saveConflictMerged(cx);
+        return;
+      }
+      cx.notify();
+      return;
+    }
     if (decision === "revert") {
       this.writeAiResolved(cx, buildResolvedText(session.beforeText, session.hunks, next), () => {
         if (this.pendingAiHunks().length === 0) this.finishAiReview(cx);
@@ -447,6 +460,12 @@ export const viewerAiEditMethods = {
     if (!session || session.undoStack.length === 0) return;
     const prev = session.undoStack.pop();
     session.decisions = prev;
+    if (session.mode === "conflict") {
+      const pending = this.pendingAiHunks();
+      this.aiActiveHunk = pending.length ? Math.min(this.aiActiveHunk, pending.length - 1) : 0;
+      cx.notify();
+      return;
+    }
     this.writeAiResolved(cx, buildResolvedText(session.beforeText, session.hunks, prev));
   },
 
@@ -512,10 +531,11 @@ export const viewerAiEditMethods = {
   },
 
   aiReviewBar(t, pending, rows) {
-    const agent = agents().find((a) => a.address === this.aiSession?.agentAddress);
+    const conflict = this.aiSession?.mode === "conflict";
+    const agent = conflict ? null : agents().find((a) => a.address === this.aiSession?.agentAddress);
     const working = agent?.status === "working";
     const countLabel = `${pending.length} ${pending.length === 1 ? "hunk" : "hunks"}`;
-    const statusText = working ? `Agent working · ${countLabel}` : `AI edit · ${countLabel}`;
+    const statusText = reviewStatusText(conflict, working, countLabel);
     const canUndo = (this.aiSession?.undoStack?.length ?? 0) > 0;
     return h_flex()
       .id("viewer-ai-review-bar")
@@ -543,13 +563,26 @@ export const viewerAiEditMethods = {
           .child(div().w(1).h(14).flex_none().bg(t.border)),
       )
       .when(canUndo, (el) => el.child(ReviewBtn({ id: "ai-undo", label: "Undo", tip: "Undo last hunk decision", onClick: (cx) => this.undoAiHunk(cx) })))
-      .child(ReviewBtn({ id: "ai-revert-all", label: "Revert all", onClick: (cx) => this.revertAllHunks(cx) }))
-      .child(ReviewBtn({ id: "ai-keep-all", label: "Keep all", primary: true, onClick: (cx) => this.keepAllHunks(cx) }))
+      .child(
+        ReviewBtn({
+          id: "ai-revert-all",
+          label: conflict ? "Use disk" : "Revert all",
+          onClick: (cx) => (conflict ? this.useDiskAll(cx) : this.revertAllHunks(cx)),
+        }),
+      )
+      .child(
+        ReviewBtn({
+          id: "ai-keep-all",
+          label: conflict ? "Save merged" : "Keep all",
+          primary: true,
+          onClick: (cx) => (conflict ? this.saveConflictMerged(cx) : this.keepAllHunks(cx)),
+        }),
+      )
       .child(PaneButton({ id: "ai-review-done", icon: "x", label: "Close (Esc)", onClick: (cx) => this.finishAiReview(cx) }));
   },
 
   aiHunkHeaderRow(row, h, t) {
-    const buttons = hunkHeaderButtons(this.aiReviewWidth, h);
+    const buttons = hunkHeaderButtons(this.aiReviewWidth, h, this.aiSession?.mode ?? "ai");
     return h_flex()
       .h(h)
       .w_full()
@@ -697,7 +730,10 @@ export const viewerAiEditMethods = {
             if (!coords) return;
             const hit = itemAt(coords.listY, sizes);
             const row = hit ? rows[hit.index] : null;
-            const btn = row && row.type === "hunk" ? hitHunkButton(coords.x, coords.listY - hit.top, this.aiReviewWidth, sizes[hit.index]) : null;
+            const btn =
+              row && row.type === "hunk"
+                ? hitHunkButton(coords.x, coords.listY - hit.top, this.aiReviewWidth, sizes[hit.index], this.aiSession?.mode ?? "ai")
+                : null;
             const next = btn ? { hunkId: row.hunkId, id: btn } : null;
             if (next?.hunkId !== this.aiHoverBtn?.hunkId || next?.id !== this.aiHoverBtn?.id) {
               this.aiHoverBtn = next;
@@ -710,7 +746,7 @@ export const viewerAiEditMethods = {
             const hit = itemAt(coords.listY, sizes);
             const row = hit ? rows[hit.index] : null;
             if (!row || row.type !== "hunk") return;
-            const btn = hitHunkButton(coords.x, coords.listY - hit.top, this.aiReviewWidth, sizes[hit.index]);
+            const btn = hitHunkButton(coords.x, coords.listY - hit.top, this.aiReviewWidth, sizes[hit.index], this.aiSession?.mode ?? "ai");
             if (!btn) return;
             cx.stop_propagation();
             this.applyAiDecision(row.hunkId, btn, cx);

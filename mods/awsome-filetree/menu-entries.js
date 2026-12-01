@@ -1,6 +1,6 @@
 // The Files tree's context menu entries and the helpers they share with the keys and the drawing: copy, send to agent, open and reveal, and the confirmation texts.
 // Plain functions, not mixins: each takes what it needs as arguments.
-import { window, setShared, notify, exec, run, focused, panes, agents, openOverlay } from "herdr";
+import { window, shared, setShared, notify, exec, run, focused, panes, agents, openOverlay } from "herdr";
 import { keyFor, tidy } from "./menu.js"; // shared awsome-* menu (identical copies in each mod)
 import { CONFIRM, confirmHeight } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
 import { MESSAGES, psQuote } from "./fileops.js";
@@ -71,6 +71,17 @@ export function menuEntries(m, _self) {
         icon: UI("tabs"),
         keys: "Enter",
         run: () => setShared(`${NAME}.open`, { root: m.root, rel: m.rel, n: Date.now() }),
+      },
+    !m.dir &&
+      m.diff && {
+        id: "diff",
+        label: "Open diff",
+        icon: UI("git-diff"),
+        run: () =>
+          setShared("awsome-changes.requests", {
+            ...shared("awsome-changes.requests"),
+            "awsome-filetree": { kind: "openDiff", root: m.gitTop, path: m.gitPath, on: m.on ?? null, n: Date.now() },
+          }),
       },
     !m.dir && {
       id: "open",

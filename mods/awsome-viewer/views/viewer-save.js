@@ -1,5 +1,6 @@
 import { notify, readTextFile, writeTextFile } from "herdr";
 import { baseName, isMarkdown, joinText, splitText } from "../files/model.js";
+import { buildResolvedText, computeHunks } from "../files/ai-edit.js";
 import { deleteDraft, writeDraft } from "../files/drafts.js";
 import { trimTrailing, withFinalNewline } from "../files/edits.js";
 import { DRAFT_MS } from "./viewer-shared.js";
@@ -62,7 +63,9 @@ export const viewerSaveMethods = {
       return;
     }
     this.ask("conflict", baseName(file.path), (choice, cx) => {
-      if (choice === "yes" && this.file === file) this.write(cx, now, after);
+      if (this.file !== file) return;
+      if (choice === "yes") this.write(cx, now, after);
+      else if (choice === "other") this.startConflictCompare(cx, now, after);
     });
   },
 
@@ -154,5 +157,86 @@ export const viewerSaveMethods = {
     this.code.set_value(this.base);
     this.text = this.base;
     this.eol = this.baseEol;
+  },
+
+  startConflictCompare(cx, diskRaw, after) {
+    if (!this.code) return;
+    const disk = splitText(diskRaw);
+    const editorText = this.code.value();
+    const hunks = computeHunks(disk.text, editorText);
+    if (hunks.length === 0) {
+      this.write(cx, diskRaw, after);
+      return;
+    }
+    if (this.lineInput) {
+      this.lineInput.release();
+      this.lineInput = null;
+      this.lineFocused = false;
+    }
+    this.aiInput?.release();
+    this.aiInput = null;
+    this.aiFocused = false;
+    this.aiSession = {
+      mode: "conflict",
+      beforeText: disk.text,
+      afterText: editorText,
+      diskRaw,
+      diskEol: disk.eol,
+      diskBom: disk.bom,
+      after,
+      hunks,
+      decisions: {},
+      undoStack: [],
+    };
+    this.aiWaiting = false;
+    this.aiBarOpen = false;
+    this.aiActiveHunk = 0;
+    this.aiHoverBtn = null;
+    cx.notify();
+  },
+
+  saveConflictMerged(cx) {
+    const session = this.aiSession;
+    const file = this.file;
+    if (!session || session.mode !== "conflict" || !file || this.aiWriting) return;
+    const nextText = buildResolvedText(session.beforeText, session.hunks, session.decisions);
+    const out = joinText(nextText, this.eol, this.bom);
+    const after = session.after;
+    this.aiWriting = true;
+    cx.spawn(async (cx) => {
+      try {
+        await writeTextFile(file.path, out, session.diskRaw);
+      } catch (e) {
+        this.aiWriting = false;
+        notify({ title: `Couldn't save ${baseName(file.path)}`, body: String(e?.message ?? e), level: "error" });
+        cx.notify();
+        return;
+      }
+      this.aiWriting = false;
+      if (this.file !== file) return;
+      Object.assign(this, { raw: out, base: nextText, baseEol: this.eol, text: nextText, deleted: false });
+      this.code?.set_value(nextText);
+      this.dropDraft();
+      this.finishAiReview(cx);
+      after?.(cx);
+      cx.notify();
+    });
+  },
+
+  useDiskAll(cx) {
+    const session = this.aiSession;
+    if (!session || session.mode !== "conflict") return;
+    Object.assign(this, {
+      raw: session.diskRaw,
+      base: session.beforeText,
+      baseEol: session.diskEol,
+      eol: session.diskEol,
+      bom: session.diskBom,
+      text: session.beforeText,
+      deleted: false,
+    });
+    this.code?.set_value(session.beforeText);
+    this.dropDraft();
+    this.finishAiReview(cx);
   },
 };

@@ -2,8 +2,8 @@
 // operations, and where a choice made in a popup or dialog copy runs: the sidebar copy, which
 // holds the repository (as the row menu does, row-actions.js).
 import { div } from "gpui-kit";
-import { setShared, openOverlay, closeOverlay, props, notify } from "herdr";
-import { menuView, menuFrame, menuNav, menuWidth, menuHeight, menuKey } from "../menu.js";
+import { setShared, openOverlay, closeOverlay, props, notify, window } from "herdr";
+import { menuView, menuFrame, menuNav, menuWidth, menuHeight, menuKey, keyFor } from "../menu.js";
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "../confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
 import { codeFont } from "./ui.js";
 
@@ -38,13 +38,16 @@ function moreReasons(s) {
 // The menu's entries from a snapshot of the panel (taken when it opens). act(id) hands the choice back.
 // s: { busy, remotes, upstream, hasHead, changes, staged, stashes, branch, detached, inProgress }
 export function moreEntries(s, act) {
-  const item = (id, label, reason = null) => ({ id, label, disabled: Boolean(reason), reason, run: () => act(id) });
+  const item = (id, label, reason = null, keys = null) => ({ id, label, keys, disabled: Boolean(reason), reason, run: () => act(id) });
   const r = moreReasons(s);
+  const mac = window()?.platform === "macos";
   return [
     item("pull", "Pull", r.upstream),
     item("push", "Push", r.remote),
     item("checkout", "Checkout to…", r.busy),
     item("fetch", "Fetch", r.remote),
+    "-",
+    item("next-repo", "Next repository with changes", null, keyFor("awsome-changes.nextRepo", mac)),
     "-",
     {
       id: "commit",
@@ -426,6 +429,7 @@ export const gitMenuMethods = {
       "stage-all": () => this.stageAllAnswered(false, cx),
       "stage-all-always": () => this.stageAllAnswered(true, cx),
       "abort-confirmed": () => this.abortInProgress(cx),
+      "next-repo": () => this.nextRepoWithChanges(cx),
     };
     handlers[action.slice("git:".length)]?.();
   },

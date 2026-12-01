@@ -11,7 +11,7 @@ import { spaces, panes, focused, exec, readTextFile, theme, settings, window, ap
 import { followFileIcons } from "./file-icons.js";
 import { keyFor } from "./menu.js"; // shared awsome-* menu (identical copies in each mod)
 import { emptyGit } from "./gitread.js";
-import { collator, dirOf, baseOf, join, ancestors, gitDecorOn, matchIds, hitPaths } from "./util.js";
+import { collator, dirOf, baseOf, join, ancestors, gitDecorOn, matchIds, hitPaths, rowDisplay } from "./util.js";
 import { entryMethods } from "./entries.js";
 import { dataMethods } from "./data.js";
 import { PER_FOLDER, windows, buildIndex } from "./listing.js";
@@ -87,7 +87,11 @@ class FileTree extends View {
       prefs = JSON.parse(localStorage.getItem("prefs") ?? "{}");
     } catch {}
     this.showHidden = prefs.showHidden ?? true;
-    this.showSize = prefs.showSize ?? null;
+    this.detail = typeof prefs.detail === "boolean" ? prefs.detail : null;
+    this.rowColumn = "time";
+    this.lineDelta = true;
+    this.recentMinutes = 10;
+    this.detailMinWidth = 300;
     this.follow = true;
     this.pinned = null;
     this.view = VIEWS.some(([v]) => v === prefs.view) ? prefs.view : "tree";
@@ -143,12 +147,18 @@ class FileTree extends View {
     this.openWith = double;
     this.openPreview = preview;
     this.previewDelay = previewDelay;
-    this.statusLetter = Boolean(modSettings.row?.statusLetter);
+    const rowCfg = modSettings.row ?? {};
+    this.statusLetter = Boolean(rowCfg.statusLetter);
     // open.double "awsome-viewer" needs Awsome Viewer; without it, the preview here.
     this.hasAwsomeViewer = Boolean(await readTextFile(`${appHome()}/mods/awsome-viewer/mod.json`).catch(() => null));
     const changesInstalled = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
-    this.gitDecor = gitDecorOn(modSettings.row?.git, changesInstalled);
-    this.showSize ??= modSettings.row?.column === "size";
+    this.hasAwsomeChanges = changesInstalled;
+    this.gitDecor = gitDecorOn(rowCfg.git, changesInstalled);
+    this.detail ??= Boolean(rowCfg.detail);
+    this.rowColumn = ["time", "size", "none"].includes(rowCfg.column) ? rowCfg.column : "time";
+    this.lineDelta = rowCfg.lineDelta !== false;
+    this.recentMinutes = typeof rowCfg.recentMinutes === "number" && rowCfg.recentMinutes >= 0 ? rowCfg.recentMinutes : 10;
+    this.detailMinWidth = typeof rowCfg.detailMinWidth === "number" && rowCfg.detailMinWidth >= 100 ? rowCfg.detailMinWidth : 300;
     const loaded = await loadSettings(NAME, { confirm: { delete: true }, limits: SEARCH_DEFAULTS });
     this.confirmDelete = loaded.settings.confirm.delete;
     this.limits = loaded.settings.limits;
@@ -164,7 +174,7 @@ class FileTree extends View {
 
   savePrefs() {
     try {
-      localStorage.setItem("prefs", JSON.stringify({ showHidden: this.showHidden, showSize: this.showSize, view: this.view, ...this.searchPrefs() }));
+      localStorage.setItem("prefs", JSON.stringify({ showHidden: this.showHidden, detail: this.detail, view: this.view, ...this.searchPrefs() }));
     } catch {}
   }
 
@@ -442,14 +452,26 @@ class FileTree extends View {
     return false;
   }
 
+  rowDisplayState() {
+    return rowDisplay({
+      detail: this.detail,
+      width: this.width,
+      detailMinWidth: this.detailMinWidth,
+      column: this.rowColumn,
+      lineDelta: this.lineDelta,
+      recentMinutes: this.recentMinutes,
+    });
+  }
+
   tick(cx) {
-    if (this.showSize && this.view === "tree") this.pumpSizes(cx);
+    if (this.rowDisplayState().column === "size" && this.view === "tree") this.pumpSizes(cx);
   }
 
   // The 1 s size tick runs only while the size column is shown: started and cancelled with that setting.
   syncSizeTimer(cx) {
-    if (this.showSize && !this.sizeTimer) this.sizeTimer = cx.timer.every(1000, (cx) => this.tick(cx));
-    else if (!this.showSize && this.sizeTimer) {
+    const need = this.rowDisplayState().column === "size";
+    if (need && !this.sizeTimer) this.sizeTimer = cx.timer.every(1000, (cx) => this.tick(cx));
+    else if (!need && this.sizeTimer) {
       this.sizeTimer.cancel();
       this.sizeTimer = null;
     }
@@ -585,11 +607,18 @@ class FileTree extends View {
               this.showHidden = !this.showHidden;
               this.savePrefs();
             }),
-            btn("ft-size", ic("ruler"), this.showSize ? "Show dates" : "Show sizes", Boolean(this.showSize), (cx) => {
-              this.showSize = !this.showSize;
-              this.savePrefs();
-              this.syncSizeTimer(cx);
-            }),
+            btn(
+              "ft-detail",
+              ic("ruler"),
+              this.rowDisplayState().narrow ? "Panel too narrow for details" : this.detail ? "Hide details" : "Show details",
+              this.rowDisplayState().active,
+              (cx) => {
+                if (this.rowDisplayState().narrow) return;
+                this.detail = !this.detail;
+                this.savePrefs();
+                this.syncSizeTimer(cx);
+              },
+            ),
             btn("ft-collapse", ic("arrows-in-line-vertical"), "Collapse all", false, (cx) => this.collapseAll(cx)),
           ];
     const header = h_flex()
@@ -655,8 +684,10 @@ class FileTree extends View {
       .on_key_down((e, cx) => this.key(e, cx))
       .on_window_mouse_up("left", (e, cx) => this.dragWindowUp(e, cx))
       .on_size_change((size, cx) => {
-        if (Math.abs(size.width - this.width) > 4) {
-          this.width = size.width;
+        const logicalWidth = size.width / (settings().zoom ?? 1);
+        if (Math.abs(logicalWidth - this.width) > 4) {
+          this.width = logicalWidth;
+          this.syncSizeTimer(cx);
           cx.notify();
         }
       })
