@@ -1,44 +1,31 @@
 // What a toolbar button does: run a command, or show and hide a panel.
 import { layout, run } from "herdr";
+import { findLayoutNode, isButtonShown } from "./toolbar.js";
 
-export function find(node, id) {
-  if (node?.id === id) return node;
-  for (const child of node?.children ?? []) {
-    const result = find(child, id);
-    if (result) return result;
-  }
-  return null;
-}
-
-// `when: { node }` shows a button only if that layout node exists and isn't hidden.
-function shown(button, root) {
-  if (!button.when) return true;
-  const node = find(root, button.when.node);
-  return Boolean(node) && !node.hidden;
-}
+export { findLayoutNode as find };
 
 export function isActive(action, root = layout()) {
   if (action?.type !== "panel") return false;
-  const panel = find(root, action.container);
-  const stack = find(root, action.stack);
+  const panel = findLayoutNode(root, action.container);
+  const stack = findLayoutNode(root, action.stack);
   return Boolean(panel && !panel.hidden && stack?.active === action.target);
 }
 
 // The layout's buttons, skipping malformed ones and repeated IDs.
-export function buttons(config, root = layout()) {
+export function buttons(config, root = layout(), installed = null) {
   const own = Array.isArray(config.buttons) ? config.buttons : [];
   const ids = new Set();
   return own.filter((button) => {
     if (typeof button?.id !== "string" || !button.id || ids.has(button.id)) return false;
     ids.add(button.id);
-    return shown(button, root);
+    return isButtonShown(button, root, installed);
   });
 }
 
 function togglePanel(action) {
   const root = layout();
-  const panel = find(root, action.container);
-  const stack = find(root, action.stack);
+  const panel = findLayoutNode(root, action.container);
+  const stack = findLayoutNode(root, action.stack);
   if (!panel || !stack?.children?.some((child) => child.id === action.target)) throw Error("Panel action references a missing container, stack, or child");
   if (isActive(action, root)) return run("layout.hide", { id: action.container });
   run("layout.select", { stack: action.stack, child: action.target });

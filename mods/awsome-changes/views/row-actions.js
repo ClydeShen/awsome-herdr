@@ -172,7 +172,7 @@ export const rowActionMethods = {
     cx.spawn(async (cx) => {
       const add = await exec(command, args, { cwd: root, on }).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
       if (add.code !== 0) this.note = `Could not add ${path} to .gitignore: ${(add.stderr || "").trim()}`;
-      this.refresh(cx);
+      this.refresh(cx, { force: true });
       cx.notify();
     });
   },

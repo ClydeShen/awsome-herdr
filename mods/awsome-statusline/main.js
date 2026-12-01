@@ -9,7 +9,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, keys, shared, setShared, openOverlay, settings, readTextFile, appHome, checking } from "herdr";
+import { spaces, agents, theme, run, window, shared, setShared, openOverlay, settings, readTextFile, appHome, checking } from "herdr";
+import { keyFor } from "./key-caption.js";
 import { menuFrame } from "./menu.js";
 import { hiddenOf, toggleHidden, visibilityChoices } from "./visibility.js";
 
@@ -183,12 +184,8 @@ export default class AwsomeStatusline extends View {
 
   // The palette key as actually bound, not a hardcoded one; without a binding the hint stays
   // useful ("commands") instead of lying.
-  hint(_t) {
-    const mac = window()?.platform === "macos";
-    const mod = { cmd: mac ? "⌘" : "Ctrl+", ctrl: mac ? "⌃" : "Ctrl+", shift: mac ? "⇧" : "Shift+", alt: mac ? "⌥" : "Alt+", option: mac ? "⌥" : "Alt+" };
-    const b = keys().find((k) => k.section === "global" && k.action === "app.palette");
-    const parts = b && b.keys.endsWith("--") ? [...b.keys.slice(0, -2).split("-"), "-"] : b?.keys.split("-");
-    const key = parts && parts.map((p) => mod[p.toLowerCase()] ?? p.toUpperCase()).join("");
+  hint() {
+    const key = keyFor("app.palette", window()?.platform === "macos", { section: "global" });
     return key ? `${key}  commands` : "commands";
   }
 
@@ -202,7 +199,7 @@ export default class AwsomeStatusline extends View {
     const needText = `· ${needs} ${needs === 1 ? "needs" : "need"} you`;
     const machine = space?.machine ?? null;
     const branch = space?.branch ?? null;
-    const hint = this.hint(t);
+    const hint = this.hint();
 
     const natives = [
       {

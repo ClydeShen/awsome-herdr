@@ -89,7 +89,7 @@ class AwsomeViewer extends View {
       ...shared("mod-icons"),
       "awsome-viewer": "mods/awsome-viewer/icons/file.svg",
     });
-    followFileIcons(this, cx);
+    followFileIcons(this, cx, { watch: Boolean(this.slot) });
     return this.initViewer(p, cx);
   }
 

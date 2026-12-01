@@ -9,9 +9,10 @@
 //   actions/names.js       tabs named after what runs in them
 // actions/ holds the logic with no drawing, views/ui.js the shared look.
 import { View } from "gpui-kit";
-import { shared, setShared, nextCommand, props, notify, openOverlay, spaces, agents, checking } from "herdr";
+import { appHome, readTextFile, layout, shared, setShared, nextCommand, props, notify, openOverlay, spaces, agents, checking } from "herdr";
 import { loadSettings } from "./settings.js";
 import { buttons, execute } from "./actions/engine.js";
+import { requiredMod } from "./actions/toolbar.js";
 import { panelMemoryMethods } from "./views/panel-memory.js";
 import { arrangementMethods } from "./views/arrangement.js";
 import { dragMethods, DRAG_KEY, DRAG_TIMEOUT_MS } from "./views/drags.js";
@@ -62,6 +63,7 @@ class Tabs extends View {
     this.actionSeen = 0; // last pointer move this copy handled during an active action drag
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.panels = {};
+    this.installedMods = null;
     try {
       const saved = JSON.parse(localStorage.getItem("panels") ?? "{}");
       if (saved && typeof saved === "object" && !Array.isArray(saved)) this.panels = saved;
@@ -70,6 +72,13 @@ class Tabs extends View {
     }
     // herdr-app check runs init: start no helpers and write nothing there.
     if (checking()) return;
+    cx.spawn(async (cx) => {
+      const root = layout();
+      const needed = [...new Set((this.config().buttons ?? []).map((b) => requiredMod(b, root)).filter((m) => m?.startsWith("awsome-")))];
+      const found = await Promise.all(needed.map(async (mod) => ((await readTextFile(`${appHome()}/mods/${mod}/mod.json`).catch(() => null)) ? mod : null)));
+      this.installedMods = new Set(found.filter(Boolean));
+      cx.notify();
+    });
     cx.spawn(async (cx) => {
       const { settings, problems } = await loadSettings("awsome-tabs", DEFAULT_SETTINGS);
       this.settings = settings;
@@ -140,7 +149,7 @@ class Tabs extends View {
   }
 
   entries() {
-    return buttons(this.config());
+    return buttons(this.config(), layout(), this.installedMods);
   }
 
   command(command) {

@@ -98,7 +98,7 @@ export const discardMethods = {
         this.note = `Discard failed: ${error.message}`;
       } finally {
         this.busy = false;
-        this.refresh(cx);
+        this.refresh(cx, { force: true });
         cx.notify();
       }
     });

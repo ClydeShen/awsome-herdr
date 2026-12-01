@@ -1862,8 +1862,6 @@ Comment: <body>
 
 **关于 Ctrl+Alt**：Windows 上 Ctrl+Alt 是 AltGr，但 Backspace、Enter 不打字符，没有冲突。Linux（X11）上 `Ctrl+Alt+Backspace` 历史上是"杀掉图形界面"，现在大多默认关闭，要在 Linux 上实测一次。
 
-**实现说明**：文件树现在用视图的 `on_key_down` 直接读按键，不能被 `keys.json` 或 awsome-config 重绑。要改成 `mod:awsome-filetree` 键位分区：`keys.json` 里写 `"mod:awsome-filetree": { "ctrl-alt-backspace": "awsome-filetree.up", … }`，mod 通过 `nextCommand()` 接收命令。列入 P0。
-
 ---
 
 ## 9. 当前未提交的改动
@@ -1894,8 +1892,7 @@ Comment: <body>
 
 - ❓ 平铺的默认快捷键 `Ctrl+Shift+G`（P1c，已推迟）在用户机器上实测。
 - ❓ 在 Linux 上实测 `Ctrl+Alt+Backspace`（X11 历史上是"杀掉图形界面"）（§8）。
-- ❓ §8 的"实现说明"（文件树键位改成 `mod:awsome-filetree` 分区）可能已过时：核实现状后，已做的从 §8 删掉。
-- ❓ `awsome-tabs`：面板记忆（Files / Changes 的记忆）归谁；工具栏的 Git / Files 按钮是否应当只在对应 mod 装了时才显示（现在取决于布局，不取决于 mod 在不在）。
+- ❓ `awsome-tabs`：面板记忆（Files / Changes 的记忆）归谁。
 - ❓ `awsome-config` 往用户 `keys.json` 写了几十个捕获键（含 `ctrl-g`、`ctrl-s`、`ctrl-v`，只在设置对话框有焦点时生效）：要不要改成只在对话框打开时写、关闭时移除，还是保持（P3）。
 - ❓ `awsome-sidebar`：Agents 列表、底栏、面板开关各自的主人，是否拆出去，并在 §4.0 登记；Lists 和 PanelToggle 这两条不在发布的布局里的路径，删掉还是写明；`views/ui.js` 与 `awsome-changes` 的 `views/ui.js` 是否合并成一个服务 mod。
 - ❓ `awsome-sidebar` 的 space 列表是否虚拟化：先量行数和帧时间再定。
@@ -1909,10 +1906,6 @@ Comment: <body>
   - **第一批（必须有）**：① AI 生成 commit message + 说明文字 / 说明文件（画板 07）；② 同步状态 `↓N ↑N` 和 Sync / Pull / Push / Fetch，后台定时 Fetch；③ Publish Branch；④ Commit 下拉补 Commit & Push、Commit & Sync，没有可提交的改动时主按钮变 `Sync Changes ↓N ↑N` / `Publish Branch`；⑤ 切换分支、新建分支；⑥ Undo Last Commit（改动回到暂存区，提交说明放回输入框）；⑦ Stash（含未跟踪）、Pop / Apply 最近一个、从列表选一个 Apply / Pop / Drop、查看 stash 内容（diff，不应用）；⑧ 出错原因就地显示（push 被拒、要登录）。
   - **第二批（见 §4.11b，2026-12-01 已实现并装好，交互待你试）**：Merge、Rebase Branch、Pull (Rebase)；Rename / Delete Branch；History 里对提交右键 Checkout、Create Branch from、Cherry Pick；Stash Staged、Drop All Stashes；Fetch (Prune)；Open File (HEAD)。
   - **以后再说**：Commit Staged / All 及 Amend、Signed Off 变体；Pull from / Push to 指定远端、Fetch From All Remotes、Delete Remote Branch；Remote、Tags；Worktrees（先按 §4.0 定归属）；Clone、Init、Open Repository（和 space 管理重叠）；Stage / Revert Selected Ranges（P5 选行之后）；Checkout (Detached)、Show Git Output。
-- `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）。
-- `awsome-statusline`：agent 项的图标宽度与 6 px 圆点不符；三个 mod 各有一份 `keyFor` / `keyCaps`，合并成一份。
-- `awsome-icons`：消费者（changes、filetree、viewer）各自对同一个文件夹跑一个监视循环，量过再决定是否合并。
-- `awsome-viewer`：确认后再核对"viewer 写 `awsome-changes.selection` / `diff-tabs`"是否已改为请求。
 
 ### 11.3 等用户试的
 

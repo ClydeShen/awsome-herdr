@@ -17,6 +17,7 @@ import {
 import { readInProgress } from "./conflict-ops.js";
 import { layoutLanes, orderSpacesAfter } from "./model.js";
 import { commitFailureNotification } from "./ops.js";
+import { sharedScanCache, sharedTopCache } from "./repo-cache.js";
 
 // Reads must not take optional index locks or start fsmonitor helpers.
 const READ_ONLY = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
@@ -61,10 +62,11 @@ export const gitMethods = {
     return context === this.contextKey();
   },
 
-  refresh(cx) {
+  refresh(cx, options = {}) {
     if (checking()) return;
     const { cwd, on } = this.location();
     const context = this.contextKey();
+    if (options.force) sharedScanCache.invalidate(context);
     // A folder switch starts at once, even over a read still running: that read's result is
     // dropped by the context check, and only the newest read clears the loading flag.
     const moved = context !== this.context;
@@ -88,7 +90,7 @@ export const gitMethods = {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        await this.readRepository(cwd, on, context, cx);
+        await this.readRepository(cwd, on, context, cx, options);
       } catch (error) {
         if (this.isCurrent(context)) this.error = error.message;
       } finally {
@@ -161,7 +163,86 @@ export const gitMethods = {
     if (this.path && !this.diffLoading) this.loadDiff(cx, { background: fast && this.rows.length > 0 });
   },
 
-  async readRepository(cwd, on, context, cx) {
+  resolveRoot(cwd, on, context) {
+    const cached = sharedTopCache.getFresh(context);
+    if (cached) return cached;
+    return sharedTopCache.coalesce(context, async () => {
+      const top = await this.git(["rev-parse", "--show-toplevel"], cwd, on);
+      if (top.code !== 0) return null;
+      const root = top.stdout.trim();
+      sharedTopCache.set(context, root);
+      return root;
+    });
+  },
+
+  async scanSidebarRepository(cwd, on, context) {
+    const root = await this.resolveRoot(cwd, on, context);
+    if (!root) return { notRepo: true };
+    const git = (args) => this.git(args, root, on);
+    const status = await readStatus(git);
+    let gitDir = this.root === root ? this.gitDir : null;
+    if (!gitDir) {
+      const dir = await git(["rev-parse", "--absolute-git-dir"]);
+      gitDir = dir.code === 0 ? dir.stdout.trim() : null;
+    }
+    const [inProgress, committed, branchInfo, stashes, remotes] = await Promise.all([
+      readInProgress(gitDir, on),
+      readCommitted(git, this.committed, this.settings.limits.files),
+      readBranchAndRepo(git),
+      readStashes(git),
+      status.branchInfo?.upstream ? null : readRemotes(git),
+    ]);
+    const snapshot = {
+      notRepo: false,
+      root,
+      on,
+      status,
+      gitDir,
+      inProgress,
+      committed,
+      branch: branchInfo.branch,
+      repo: branchInfo.repo,
+      stashes,
+      remotes,
+    };
+    sharedScanCache.set(context, snapshot, Date.now());
+    return snapshot;
+  },
+
+  applySidebarSnapshot(snapshot, cx) {
+    if (snapshot.notRepo) {
+      this.root = null;
+      this.files = [];
+      this.error = "Not a Git repository";
+      return;
+    }
+    this.storeStatus(snapshot.root, snapshot.on, snapshot.status);
+    this.watch(snapshot.root, cx);
+    this.gitDir = snapshot.gitDir;
+    this.inProgress = snapshot.inProgress;
+    this.stashes = snapshot.stashes;
+    if (
+      snapshot.inProgress?.kind === "merge" &&
+      snapshot.inProgress.mergeMessage &&
+      this.input &&
+      !this.message.trim() &&
+      this.mergePrefilled !== snapshot.inProgress.mergeHead
+    ) {
+      this.mergePrefilled = snapshot.inProgress.mergeHead;
+      this.message = snapshot.inProgress.mergeMessage;
+      this.input.set_value(this.message);
+    } else if (!snapshot.inProgress || snapshot.inProgress.kind !== "merge") {
+      this.mergePrefilled = null;
+    }
+    this.remotes = snapshot.remotes ?? this.remotes ?? [];
+    this.committed = snapshot.committed;
+    this.branch = snapshot.branch;
+    this.repo = snapshot.repo;
+    if (this.input && snapshot.branch !== this.inputBranch) this.makeInput(this.message);
+    if (this.tab === "commit") this.loadCommits(cx);
+  },
+
+  async readRepository(cwd, on, context, cx, options = {}) {
     if (this.mode === "diff") {
       const selected = (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.selection;
       if (selected && selected.context === context && selected.root) {
@@ -170,16 +251,27 @@ export const gitMethods = {
       }
     }
 
-    const top = await this.git(["rev-parse", "--show-toplevel"], cwd, on);
+    if (this.mode === "sidebar") {
+      const cached = !options.force ? sharedScanCache.getFresh(context, Date.now(), options.minAt ?? 0) : null;
+      if (cached) {
+        this.applySidebarSnapshot(cached, cx);
+        return;
+      }
+      const snapshot = await sharedScanCache.coalesce(context, () => this.scanSidebarRepository(cwd, on, context));
+      if (!this.isCurrent(context)) return;
+      this.applySidebarSnapshot(snapshot, cx);
+      return;
+    }
+
+    const root = await this.resolveRoot(cwd, on, context);
     if (!this.isCurrent(context)) return;
-    if (top.code !== 0) {
+    if (!root) {
       this.root = null;
       this.files = [];
       this.error = "Not a Git repository";
       return;
     }
 
-    const root = top.stdout.trim();
     if (this.mode === "diff") {
       await this.readDiffRepository(root, on, context, cx, false);
       return;
@@ -190,13 +282,8 @@ export const gitMethods = {
     if (!this.isCurrent(context)) return;
     this.storeStatus(root, on, status);
     this.watch(root, cx);
-
-    if (this.mode === "sidebar") {
-      await this.readSidebarState(git, context, cx);
-    } else {
-      this.syncSelection(cx);
-      if (this.path && !this.diffLoading) this.loadDiff(cx);
-    }
+    this.syncSelection(cx);
+    if (this.path && !this.diffLoading) this.loadDiff(cx);
   },
 
   // The file and scope a diff copy shows, as syncSelection will set them next.
@@ -228,36 +315,6 @@ export const gitMethods = {
     this.error = null;
   },
 
-  async readSidebarState(git, context, cx) {
-    if (!this.gitDir) {
-      const dir = await git(["rev-parse", "--absolute-git-dir"]);
-      if (!this.isCurrent(context)) return;
-      this.gitDir = dir.code === 0 ? dir.stdout.trim() : null;
-    }
-    const inProgress = await readInProgress(this.gitDir, this.on);
-    const committed = await readCommitted(git, this.committed, this.settings.limits.files);
-    const { branch, repo } = await readBranchAndRepo(git);
-    const stashes = await readStashes(git);
-    // The remotes matter only when there is no upstream: whether Publish Branch can be offered.
-    const remotes = this.branchInfo?.upstream ? null : await readRemotes(git);
-    if (!this.isCurrent(context)) return;
-    this.inProgress = inProgress;
-    this.stashes = stashes;
-    if (inProgress?.kind === "merge" && inProgress.mergeMessage && this.input && !this.message.trim() && this.mergePrefilled !== inProgress.mergeHead) {
-      this.mergePrefilled = inProgress.mergeHead;
-      this.message = inProgress.mergeMessage;
-      this.input.set_value(this.message);
-    } else if (!inProgress || inProgress.kind !== "merge") {
-      this.mergePrefilled = null;
-    }
-    this.remotes = remotes ?? this.remotes ?? [];
-    this.committed = committed;
-    this.branch = branch;
-    this.repo = repo;
-    if (this.input && branch !== this.inputBranch) this.makeInput(this.message);
-    if (this.tab === "commit") this.loadCommits(cx);
-  },
-
   // Remote repositories rely on the poll: watchFolder is local only.
   watch(root, cx) {
     if (checking() || this.on || this.watchState?.root === root) return;
@@ -273,7 +330,10 @@ export const gitMethods = {
           // A change is only marked: the poll's tick reads once for a whole burst, and not while
           // the window is inactive (as Herdr's own Changes does; main.js pollIfDue).
           const git = (args) => exec("git", args, { cwd: root });
-          if (await batchMatters(git, paths, root)) this.changed = true;
+          if (await batchMatters(git, paths, root)) {
+            this.changed = true;
+            this.changedAt = Date.now();
+          }
         }
       } catch {
         if (this.watchState === state) this.stopWatching();
@@ -340,7 +400,7 @@ export const gitMethods = {
         this.note = `${action === "stage" ? "Stage" : "Unstage"} failed: ${error.message}`;
       } finally {
         this.busy = false;
-        this.refresh(cx);
+        this.refresh(cx, { force: true });
         cx.notify();
       }
     });
@@ -540,7 +600,7 @@ export const gitMethods = {
       } finally {
         this.busy = false;
         this.operation = null;
-        this.refresh(cx);
+        this.refresh(cx, { force: true });
         cx.notify();
       }
     });

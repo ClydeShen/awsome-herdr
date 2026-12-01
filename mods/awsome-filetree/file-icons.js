@@ -21,7 +21,7 @@ export async function loadFileIcons(view, reread = false) {
 // Keeps view.fileIcons current and redraws the view when it changes: now, whenever Awsome Icons'
 // folder changes, as on an update, and every 10 seconds while there's no folder to watch, so
 // installing it needs no restart.
-export function followFileIcons(view, cx) {
+export function followFileIcons(view, cx, { watch = true } = {}) {
   view.fileIcons ??= null;
   // herdr-app check runs init too: no reading or watching then.
   if (checking()) return;
@@ -33,6 +33,7 @@ export function followFileIcons(view, cx) {
   };
   cx.spawn(async (cx) => {
     await show(cx, false);
+    if (!watch) return;
     for (;;) {
       try {
         await watchFolder(`${appHome()}/${PACK}`);

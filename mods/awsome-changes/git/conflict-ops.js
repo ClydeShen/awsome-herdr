@@ -117,7 +117,7 @@ export const conflictOpsMethods = {
         }
       } finally {
         this.resolvingConflict = false;
-        this.refresh(cx);
+        this.refresh(cx, { force: true });
         cx.notify();
       }
     });
@@ -148,7 +148,7 @@ export const conflictOpsMethods = {
         }
       } finally {
         this.resolvingConflict = false;
-        this.refresh(cx);
+        this.refresh(cx, { force: true });
         cx.notify();
       }
     });

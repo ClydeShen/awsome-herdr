@@ -60,3 +60,32 @@ export function tabMoveIndex(tabs, sourceID, targetID, after) {
   const destination = boundary - (from < boundary ? 1 : 0);
   return destination === from ? null : destination + 1;
 }
+
+export function findLayoutNode(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const result = findLayoutNode(child, id);
+    if (result) return result;
+  }
+  return null;
+}
+
+export function requiredMod(button, root) {
+  if (button?.when?.mod) return button.when.mod;
+  if (!button?.when?.node) return null;
+  const node = findLayoutNode(root, button.when.node);
+  return node?.mod ?? node?.content?.mod ?? null;
+}
+
+// `when: { node }` shows a button only if that layout node exists, isn't hidden,
+// and (when backed by an awsome-* mod and install state is known) that mod is installed.
+export function isButtonShown(button, root, installed = null) {
+  if (!button?.when) return true;
+  if (button.when.node) {
+    const node = findLayoutNode(root, button.when.node);
+    if (!node || node.hidden) return false;
+  }
+  const mod = requiredMod(button, root);
+  if (mod && mod.startsWith("awsome-") && installed !== null) return installed.has(mod);
+  return true;
+}

@@ -198,7 +198,7 @@ class AwsomeChanges extends View {
         "awsome-changes": "mods/awsome-changes/icons/file.svg",
       });
     }
-    followFileIcons(this, cx);
+    followFileIcons(this, cx, { watch: this.mode === "sidebar" });
     this.applySettings(cx);
     cx.spawn(async (cx) => {
       for (;;) this.command(await nextCommand(), cx);
@@ -337,9 +337,10 @@ class AwsomeChanges extends View {
     const now = Date.now();
     this.autoFetchIfDue(cx);
     if (!refocused && !this.changed && now < this.pollAt) return;
+    const minAt = this.changed ? this.changedAt || now : 0;
     this.changed = false;
     this.pollAt = now + this.pollEvery;
-    this.refresh(cx);
+    this.refresh(cx, { minAt });
   }
 
   // Runs first in render (views/sidebar.js), so every frame of a sidebar or diff copy follows
@@ -377,7 +378,7 @@ class AwsomeChanges extends View {
       !this.refreshPending
     ) {
       this.reload = reload.at;
-      this.later(cx, (cx) => this.refresh(cx), "refreshPending");
+      this.later(cx, (cx) => this.refresh(cx, { force: true }), "refreshPending");
     }
     if (this.mode === "sidebar") {
       const req = Object.values(shared("awsome-changes.requests") ?? {})

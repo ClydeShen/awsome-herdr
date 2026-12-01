@@ -94,7 +94,7 @@ export const remoteOpsMethods = {
         this.operation = null;
         this.reload = Date.now();
         setShared("awsome-changes.reload", { root, on: on ?? null, at: this.reload });
-        this.refresh(cx);
+        this.refresh(cx, { force: true });
         cx.notify();
       }
     });
@@ -303,7 +303,7 @@ export const remoteOpsMethods = {
         if (failure?.signIn) this.fetchPaused = true;
       } finally {
         this.autoFetching = false;
-        this.refresh(cx);
+        this.refresh(cx, { force: true });
         cx.notify();
       }
     });

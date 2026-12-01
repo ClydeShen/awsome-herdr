@@ -4,37 +4,14 @@
 // Press the keys once; they show as keycaps (shadcn Kbd). Keys Herdr already binds never reach a
 // focused view, so CAPTURE, a keys.json section that only applies while this dialog has focus,
 // hands every bound key to this mod as "cap:<key>"; when not recording, the key's own action runs.
+import { keyParts, keyCaps } from "../key-caption.js";
+
+export { keyParts, keyCaps };
 export const CAPTURE = "mod:awsome-config";
 export const RESERVED = "ctrl-alt-shift-escape"; // Herdr's emergency reset
 export const MODIFIERS = ["ctrl", "alt", "shift", "cmd", "fn", "control", "platform", "function"];
 export const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-export const keyParts = (stroke) => (!stroke ? [] : stroke.endsWith("--") ? [...stroke.slice(0, -2).split("-"), "-"] : stroke.split("-"));
 export const bareKey = (stroke) => !keyParts(stroke).some((p) => p === "ctrl" || p === "alt" || p === "cmd");
-const WORDS = {
-  ctrl: "Ctrl",
-  alt: "Alt",
-  shift: "Shift",
-  cmd: "Win",
-  fn: "Fn",
-  enter: "Enter",
-  escape: "Esc",
-  backspace: "Backspace",
-  delete: "Delete",
-  tab: "Tab",
-  space: "Space",
-  up: "\u2191",
-  down: "\u2193",
-  left: "\u2190",
-  right: "\u2192",
-  home: "Home",
-  end: "End",
-  pageup: "PgUp",
-  pagedown: "PgDn",
-};
-const MAC_WORDS = { ctrl: "\u2303", alt: "\u2325", shift: "\u21e7", cmd: "\u2318" };
-export function keyCaps(stroke, mac) {
-  return keyParts(stroke).map((p) => (mac && MAC_WORDS[p]) || WORDS[p] || (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)));
-}
 export const actionName = (a) => (isPlainObject(a) ? a.command : String(a ?? ""));
 
 // The dialog's look (design/tokens.json settings; docs/REQUIREMENTS.md 3): grouped bordered cards
