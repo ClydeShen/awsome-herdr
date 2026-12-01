@@ -27,6 +27,7 @@ function rowMenuEntries(m, act) {
   return [
     { id: "diff", label: "Open diff", icon: UI("git-diff"), keys: "Enter", run: () => act("diff") },
     { id: "preview", label: "Preview", icon: UI("eye"), run: () => act("preview") },
+    ...(m.inHead ? [{ id: "open-head", label: "Open file (HEAD)", run: () => act("open-head") }] : []),
     ...(m.conflict
       ? [
           "-",
@@ -58,7 +59,15 @@ function rowMenuEntries(m, act) {
 export const rowActionMethods = {
   openRowMenu(file, scope, key, cx) {
     this.point(key);
-    const m = { path: file.path, scope, conflict: Boolean(file.conflict), fresh: Boolean(file.fresh), local: !this.on, context: this.context };
+    const m = {
+      path: file.path,
+      scope,
+      conflict: Boolean(file.conflict),
+      fresh: Boolean(file.fresh),
+      inHead: !file.fresh && file.stagedStatus !== "A" && file.conflictCode !== "AA",
+      local: !this.on,
+      context: this.context,
+    };
     const entries = rowMenuEntries(m, () => {});
     openOverlay({ mod: "awsome-changes", kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { menu: m } });
     cx.notify();
@@ -121,6 +130,7 @@ export const rowActionMethods = {
     const abs = `${this.root}/${path}`;
     if (action === "diff") this.pick(file, scope, cx);
     if (action === "preview") this.openFile(path, cx);
+    if (action === "open-head") this.pick(file, "head", cx);
     if (action === "accept-current") this.resolveWholeFile(path, "current", cx);
     if (action === "accept-incoming") this.resolveWholeFile(path, "incoming", cx);
     if (action === "stage" || action === "unstage") this.indexAction(action, path, cx);

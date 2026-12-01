@@ -98,6 +98,10 @@ export const historyCommitsMethods = {
           .on_item_click((key, cx) => {
             const commit = this.commits.find((c) => c.hash === key);
             if (commit) this.openCommit(commit, cx);
+          })
+          .on_item_secondary_click((key, _ev, cx) => {
+            const commit = this.commits.find((c) => c.hash === key);
+            if (commit) this.openHistoryCommitMenu(commit, cx);
           }),
       )
       .child(Scrollbar.vertical("graph-rows").viewport_from_layout().absolute().inset_0());
@@ -269,6 +273,10 @@ export const historyCommitsMethods = {
       .when(this.selectedCommit?.hash === commit.hash, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => this.openCommit(commit, cx))
+      .on_mouse_down("right", (_ev, cx) => {
+        cx.stop_propagation();
+        this.openHistoryCommitMenu(commit, cx);
+      })
       .child(
         v_flex()
           .flex_1()

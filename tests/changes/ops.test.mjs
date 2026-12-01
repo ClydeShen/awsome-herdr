@@ -10,6 +10,15 @@ import {
   branchNameCheck,
   noPrompt,
   publishArgs,
+  pullArgs,
+  fetchArgs,
+  mergeArgs,
+  rebaseArgs,
+  cherryPickArgs,
+  renameBranchArgs,
+  deleteBranchArgs,
+  checkoutCommitArgs,
+  dropAllStashesArgs,
   stashArgs,
   STASH_FORMAT,
   parseStashList,
@@ -62,12 +71,18 @@ test("the module exports exactly the agreed names", async () => {
     "AGENT_ORDER",
     "STASH_FORMAT",
     "branchNameCheck",
+    "checkoutCommitArgs",
+    "cherryPickArgs",
     "classifyGitError",
     "cleanBranchName",
     "cleanMessage",
     "commitFailureNotification",
+    "deleteBranchArgs",
     "diffLimit",
+    "dropAllStashesArgs",
     "fallbackMessage",
+    "fetchArgs",
+    "mergeArgs",
     "messagePrompt",
     "noPrompt",
     "parseBranchLine",
@@ -75,6 +90,9 @@ test("the module exports exactly the agreed names", async () => {
     "pickAgent",
     "primaryAction",
     "publishArgs",
+    "pullArgs",
+    "rebaseArgs",
+    "renameBranchArgs",
     "resultToast",
     "stashArgs",
     "syncLabel",
@@ -602,4 +620,44 @@ test("the diff limit follows the platform's command line, and Cursor's .cmd shim
   assert.equal(diffLimit("windows", "cursor"), 6000);
   assert.equal(diffLimit("macos", "cursor"), 60000);
   assert.equal(diffLimit("linux", "claude"), 60000);
+});
+
+test("batch 2 git command builders produce expected arguments", () => {
+  assert.deepEqual(pullArgs(), ["pull"]);
+  assert.deepEqual(pullArgs({ rebase: true }), ["pull", "--rebase"]);
+  assert.deepEqual(fetchArgs(), ["fetch"]);
+  assert.deepEqual(fetchArgs({ prune: true }), ["fetch", "--prune"]);
+  assert.deepEqual(mergeArgs("feature/a"), ["merge", "--no-edit", "feature/a"]);
+  assert.deepEqual(rebaseArgs("origin/main"), ["rebase", "origin/main"]);
+  assert.deepEqual(cherryPickArgs("abc1234"), ["cherry-pick", "abc1234"]);
+  assert.deepEqual(renameBranchArgs("old", "new"), ["branch", "-m", "old", "new"]);
+  assert.deepEqual(deleteBranchArgs("old"), ["branch", "-d", "old"]);
+  assert.deepEqual(deleteBranchArgs("old", { force: true }), ["branch", "-D", "old"]);
+  assert.deepEqual(checkoutCommitArgs("abc1234"), ["switch", "--detach", "abc1234"]);
+  assert.deepEqual(dropAllStashesArgs(), ["stash", "clear"]);
+  assert.deepEqual(stashArgs({ staged: true, message: "wip" }), ["stash", "push", "--staged", "-m", "wip"]);
+  assert.deepEqual(stashArgs({ staged: true }), ["stash", "push", "--staged"]);
+});
+
+test("branchNameCheck rejects the current branch name when renaming", () => {
+  assert.deepEqual(branchNameCheck("main", ["main", "dev"], { current: "main" }), {
+    name: "main",
+    error: "Enter a different branch name",
+    note: null,
+  });
+  assert.deepEqual(branchNameCheck("dev", ["main", "dev"], { current: "main" }), {
+    name: "dev",
+    error: 'Branch "dev" already exists',
+    note: null,
+  });
+});
+
+test("classifyGitError recognizes unmerged branch and rebase/cherry-pick conflicts", () => {
+  assert.equal(classifyGitError("Delete branch", fail({ stderr: "error: The branch 'feat' is not fully merged." })).kind, "not-merged");
+  const rebaseConflict = classifyGitError("Rebase", fail({ stderr: "error: could not apply abc1234... fix" }));
+  assert.equal(rebaseConflict.kind, "conflict");
+  assert.equal(rebaseConflict.message, "Rebase stopped with conflicts. Resolve them in Conflicts.");
+  const cherryConflict = classifyGitError("Cherry-pick", fail({ stderr: "error: could not apply deadbeef... feat" }));
+  assert.equal(cherryConflict.kind, "conflict");
+  assert.equal(cherryConflict.message, "Cherry-pick stopped with conflicts. Resolve them in Conflicts.");
 });

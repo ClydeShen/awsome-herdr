@@ -88,11 +88,13 @@ export const diffMethods = {
       selected.commit = { base: this.committed.base, name: this.committed.name };
       selected.file = file;
     }
+    if (scope === "head") selected.file = file;
     const entries = shared("awsome-changes.diff-tabs") ?? {};
     const old = entries[space.id];
     const tab = this.diffTab(space.id);
     const source = JSON.parse(this.context);
-    const name = file.path.split("/").pop();
+    const baseName = file.path.split("/").pop();
+    const name = scope === "head" ? `${baseName} (HEAD)` : baseName;
     // Published before the tab opens so its copy sees the latest pick. The
     // pending time keeps rapid clicks from opening two tabs.
     setShared("awsome-changes.selection", selected);
@@ -149,6 +151,7 @@ export const diffMethods = {
   },
 
   diffFile() {
+    if (this.scope === "head") return this.commitFile ? { ...this.commitFile, add: 0, del: 0 } : null;
     if (["commit", "committed", "patch"].includes(this.scope)) return this.commitFile;
     const file = this.files.find((f) => f.path === this.path);
     if (!file) return null;
@@ -290,12 +293,25 @@ export const diffMethods = {
     // A diff handed over whole, as Branch PR does with GitHub's patch for a PR's file.
     // shortcut: Full file has no effect here, GitHub's patch has only its hunks.
     if (this.scope === "patch") return { lines: file.patch?.split(/\r?\n/) ?? [NO_PATCH] };
+    if (this.scope === "head") return this.readHeadFile(path, root, on);
     if (file.fresh) return this.readFreshFile(path, root, on);
     if (file.conflict) {
       const { rows, message, resultRows } = await this.readConflict(path, root, on);
       return rows ? { conflict: rows, resultRows } : { lines: [message], resultRows };
     }
     return { lines: await this.readDiffLines(file, path, root, on) };
+  },
+
+  // A file's content at HEAD, shown read-only without diff markers (§4.11b).
+  async readHeadFile(path, root, on) {
+    const result = await this.git(["show", `HEAD:${path}`], root, on);
+    if (result.code !== 0) throw Error("File not found in HEAD.");
+    if (result.stdout.includes("\0")) return { lines: ["Binary file · no text preview"] };
+    if (!result.stdout) return { lines: ["Empty file in HEAD"] };
+    const all = result.stdout.replace(/\r?\n$/, "").split(/\r?\n/);
+    return {
+      lines: [`@@ -1,${all.length} +1,${all.length} @@`, ...all.map((line) => ` ${line}`)],
+    };
   },
 
   // An untracked file has nothing to diff against, so every line is an addition.
@@ -349,6 +365,7 @@ export const diffMethods = {
       committed: "Committed",
       commit: this.commitRef?.short,
       patch: this.commitRef?.short,
+      head: "HEAD",
     };
     const scope = file?.conflict ? this.conflictLabel() : scopes[this.scope];
     const picture = this.path && fileIcon(this.fileIcons, `${this.root}/${this.path}`, { light: isLightTheme() });
@@ -357,8 +374,8 @@ export const diffMethods = {
       detail: [parts.join("/"), scope].filter(Boolean).join(" · "),
       // color: a full-colour picture, which the pane header draws untinted.
       ...(picture ? { icon: picture, color: true } : { icon: "mods/awsome-changes/icons/file.svg" }),
-      add: file?.add ?? 0,
-      del: file?.del ?? 0,
+      add: this.scope === "head" ? 0 : (file?.add ?? 0),
+      del: this.scope === "head" ? 0 : (file?.del ?? 0),
       root: this.root,
       on: this.on ?? null,
       space: this.diffSpace,
@@ -402,7 +419,7 @@ export const diffMethods = {
       .on_key_down((e, cx) => this.diffKeyDown(e, cx))
       .on_window_mouse_move((e, cx) => this.handleDiffWindowMouseMove(e, cx))
       .on_window_mouse_up("left", (_e, cx) => this.handleDiffMouseUp(cx));
-    const split = this.diffLayout === "split";
+    const split = this.scope !== "head" && this.diffLayout === "split";
     const file = this.diffFile();
     const showResult = Boolean(file?.conflict && this.resultRows?.length > 0);
     if (!this.layoutUsesOurHeader()) root.child(this.renderFileRow());
@@ -584,7 +601,7 @@ export const diffMethods = {
     const t = theme();
     if (row.kind === "@") return this.conflictHeadingRow(row, layoutWidth);
     const { color, background } = this.rowLook(row.kind);
-    const anchor = this.conflictCount ? null : sideLine(row);
+    const anchor = this.conflictCount || this.scope === "head" ? null : sideLine(row);
     const range = this.dragRange ?? this.draft;
     const selected = Boolean(anchor && range && inDraft(range, anchor.side, anchor.line));
     const gutter = (value) =>

@@ -713,6 +713,21 @@
         "keys": "Esc while dragging; Ctrl+Z (Cmd+Z) after",
         "code": ["kind === \"move\""]
       }
+    },
+    {
+      "id": "history-commit-menu",
+      "mod": "awsome-changes",
+      "to": "a commit's right-click menu in History",
+      "forward": {
+        "mouse": "right-click a commit in History graph or list",
+        "keys": "",
+        "code": ["openHistoryCommitMenu(", "renderHistoryCommitMenu("]
+      },
+      "back": {
+        "mouse": "click outside the menu",
+        "keys": "Esc",
+        "code": ["closeOverlay(", "menuKey("]
+      }
     }
   ]
 }

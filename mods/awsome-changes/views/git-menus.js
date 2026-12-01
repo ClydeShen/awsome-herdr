@@ -2,72 +2,118 @@
 // operations, and where a choice made in a popup or dialog copy runs: the sidebar copy, which
 // holds the repository (as the row menu does, row-actions.js).
 import { div } from "gpui-kit";
-import { setShared, openOverlay, closeOverlay, props } from "herdr";
-import { menuView, menuFrame, menuNav } from "../menu.js";
+import { setShared, openOverlay, closeOverlay, props, notify } from "herdr";
+import { menuView, menuFrame, menuNav, menuWidth, menuHeight, menuKey } from "../menu.js";
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "../confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
 import { codeFont } from "./ui.js";
 
 const BUSY = "Another Git operation is running";
+const IN_PROGRESS = "Finish the current Git operation first";
 const NO_REMOTES = "This repository has no remotes";
 const NO_UPSTREAM = "Publish the branch first";
 const NO_STASHES = "There are no stashes";
+const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
+
+const guard = (base, ok, msg) => base ?? (ok ? null : msg);
+
+function moreReasons(s) {
+  const busy = s.busy ? BUSY : null;
+  const remote = guard(busy, s.remotes, NO_REMOTES);
+  return {
+    busy,
+    remote,
+    upstream: guard(remote, s.upstream, NO_UPSTREAM),
+    stash: guard(busy, s.stashes, NO_STASHES),
+    amend: guard(busy, s.hasHead, "There is no commit to amend"),
+    undo: guard(busy, s.hasHead, "There is no commit to undo"),
+    inProgress: guard(busy, !s.inProgress, IN_PROGRESS),
+    rename: guard(busy, s.branch && !s.detached, "Checkout a branch first"),
+    publish: guard(remote, !s.upstream, "The branch is already published"),
+    changes: guard(busy, s.changes, "There are no changes to stash"),
+    staged: guard(busy, s.staged, "No staged changes to stash"),
+    viewStash: s.stashes ? null : NO_STASHES,
+  };
+}
 
 // The menu's entries from a snapshot of the panel (taken when it opens). act(id) hands the choice back.
-// s: { busy, remotes, upstream, hasHead, changes, stashes }
+// s: { busy, remotes, upstream, hasHead, changes, staged, stashes, branch, detached, inProgress }
 export function moreEntries(s, act) {
   const item = (id, label, reason = null) => ({ id, label, disabled: Boolean(reason), reason, run: () => act(id) });
-  const busy = s.busy ? BUSY : null;
-  const remote = busy ?? (s.remotes ? null : NO_REMOTES);
-  const upstream = remote ?? (s.upstream ? null : NO_UPSTREAM);
-  const stash = busy ?? (s.stashes ? null : NO_STASHES);
+  const r = moreReasons(s);
   return [
-    item("pull", "Pull", upstream),
-    item("push", "Push", remote),
-    item("checkout", "Checkout to…", busy),
-    item("fetch", "Fetch", remote),
+    item("pull", "Pull", r.upstream),
+    item("push", "Push", r.remote),
+    item("checkout", "Checkout to…", r.busy),
+    item("fetch", "Fetch", r.remote),
     "-",
     {
       id: "commit",
       label: "Commit",
-      submenu: [
-        item("commit", "Commit", busy),
-        item("amend", "Commit (amend)", busy ?? (s.hasHead ? null : "There is no commit to amend")),
-        item("undo", "Undo last commit", busy ?? (s.hasHead ? null : "There is no commit to undo")),
-      ],
+      submenu: [item("commit", "Commit", r.busy), item("amend", "Commit (amend)", r.amend), item("undo", "Undo last commit", r.undo)],
     },
     {
       id: "pullpush",
       label: "Pull, push",
-      submenu: [item("sync", "Sync", upstream), "-", item("pull", "Pull", upstream), "-", item("push", "Push", remote), "-", item("fetch", "Fetch", remote)],
+      submenu: [
+        item("sync", "Sync", r.upstream),
+        "-",
+        item("pull", "Pull", r.upstream),
+        item("pull-rebase", "Pull (rebase)", r.upstream),
+        "-",
+        item("push", "Push", r.remote),
+        "-",
+        item("fetch", "Fetch", r.remote),
+        item("fetch-prune", "Fetch (prune)", r.remote),
+      ],
     },
     {
       id: "branch",
       label: "Branch",
       submenu: [
-        item("create-branch", "Create branch…", busy),
-        item("create-branch-from", "Create branch from…", busy),
+        item("merge", "Merge…", r.inProgress),
+        item("rebase", "Rebase branch…", r.inProgress),
         "-",
-        item("publish", "Publish branch…", remote ?? (s.upstream ? "The branch is already published" : null)),
+        item("create-branch", "Create branch…", r.busy),
+        item("create-branch-from", "Create branch from…", r.busy),
+        item("rename-branch", "Rename branch…", r.rename),
+        item("delete-branch", "Delete branch…", r.busy),
+        "-",
+        item("publish", "Publish branch…", r.publish),
       ],
     },
     {
       id: "stash",
       label: "Stash",
       submenu: [
-        item("stash", "Stash", busy ?? (s.changes ? null : "There are no changes to stash")),
-        item("stash-untracked", "Stash (include untracked)", busy ?? (s.changes ? null : "There are no changes to stash")),
+        item("stash", "Stash", r.changes),
+        item("stash-untracked", "Stash (include untracked)", r.changes),
+        item("stash-staged", "Stash staged", r.staged),
         "-",
-        item("apply-latest", "Apply latest stash", stash),
-        item("apply", "Apply stash…", stash),
+        item("apply-latest", "Apply latest stash", r.stash),
+        item("apply", "Apply stash…", r.stash),
         "-",
-        item("pop-latest", "Pop latest stash", stash),
-        item("pop", "Pop stash…", stash),
+        item("pop-latest", "Pop latest stash", r.stash),
+        item("pop", "Pop stash…", r.stash),
         "-",
-        item("drop", "Drop stash…", stash),
+        item("drop", "Drop stash…", r.stash),
+        item("drop-all", "Drop all stashes…", r.stash),
         "-",
-        item("view", "View stash…", s.stashes ? null : NO_STASHES),
+        item("view", "View stash…", r.viewStash),
       ],
     },
+  ];
+}
+
+// A commit's right-click menu in History (docs/REQUIREMENTS.md §4.11b).
+export function historyCommitMenuEntries(m, act) {
+  const busy = m.busy ? BUSY : null;
+  const cherryReason = busy ?? (m.inProgress ? IN_PROGRESS : null);
+  return [
+    { id: "checkout", label: "Checkout", disabled: Boolean(busy), reason: busy, run: () => act("commit-checkout") },
+    { id: "create-branch", label: "Create branch from…", disabled: Boolean(busy), reason: busy, run: () => act("commit-create-branch") },
+    { id: "cherry-pick", label: "Cherry pick", disabled: Boolean(cherryReason), reason: cherryReason, run: () => act("commit-cherry-pick") },
+    "-",
+    { id: "copy-hash", label: "Copy full hash", icon: UI("copy"), run: () => act("commit-copy-hash") },
   ];
 }
 
@@ -85,7 +131,11 @@ export const gitMenuMethods = {
         upstream: this.branchInfo?.upstream ?? null,
         hasHead: Boolean(this.hasHead),
         changes: (this.allFiles ?? []).length > 0,
+        staged: (this.allFiles ?? []).some((f) => f.staged),
         stashes: stashes.code === 0 ? stashes.stdout.split("\n").filter(Boolean).length : 0,
+        branch: this.branchInfo?.branch ?? null,
+        detached: Boolean(this.branchInfo?.detached),
+        inProgress: Boolean(this.inProgress),
       };
       openOverlay({ mod: "awsome-changes", kind: "popup", frame: "none", ...menuFrame(moreEntries(snapshot, () => {})), props: { more: snapshot } });
     });
@@ -125,6 +175,50 @@ export const gitMenuMethods = {
           onDismiss: () => close(),
         }),
       );
+  },
+
+  // Opens the History commit context menu under the pointer.
+  openHistoryCommitMenu(commit, cx) {
+    if (!this.root || !commit) return;
+    const m = {
+      hash: commit.hash,
+      short: commit.short,
+      busy: Boolean(this.busy),
+      inProgress: Boolean(this.inProgress),
+      context: this.context,
+    };
+    const entries = historyCommitMenuEntries(m, () => {});
+    openOverlay({ mod: "awsome-changes", kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { commitMenu: m } });
+    cx.notify();
+  },
+
+  renderHistoryCommitMenu() {
+    const close = () => closeOverlay(props().overlay);
+    const m = this.commitMenu;
+    const act = (id) =>
+      setShared("awsome-changes.row-action", {
+        action: `git:${id}`,
+        value: m.hash,
+        extra: { short: m.short },
+        context: m.context,
+        at: Date.now(),
+      });
+    const entries = historyCommitMenuEntries(m, act);
+    const runEntry = (e) => {
+      close();
+      e.run();
+    };
+    return div()
+      .size_full()
+      .track_focus(this.menuHandle)
+      .on_key_down((ev, cx) => {
+        const next = menuKey(entries, this.at, ev.key, runEntry, close);
+        if (next === null) return;
+        this.at = next;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .child(menuView({ id: "changes-commit-menu", entries, at: this.at, run: runEntry }));
   },
 
   // A confirmation as a dialog copy (§2.6). `reply` is the action its yes hands back; the dialog's
@@ -179,8 +273,10 @@ export const gitMenuMethods = {
       "sync-confirmed": () => this.confirmedGit(action, a.dontAsk, cx),
       "publish-confirmed": () => this.confirmedGit(action, a.dontAsk, cx),
       pull: () => this.pullNow(cx),
+      "pull-rebase": () => this.pullNow(cx, { rebase: true }),
       push: () => this.pushNow(cx),
       fetch: () => this.fetchNow(cx),
+      "fetch-prune": () => this.fetchNow(cx, { prune: true }),
       sync: () => this.askSync(cx),
       publish: () => this.askPublish(cx),
       commit: () => this.setCommitMode("commit", cx),
@@ -188,16 +284,32 @@ export const gitMenuMethods = {
       undo: () => this.askUndo(cx),
       "undo-confirmed": () => this.undoLastCommit(cx),
       checkout: () => this.openCheckoutPicker(cx),
+      merge: () => this.openMergePicker(cx),
+      rebase: () => this.openRebasePicker(cx),
       "create-branch": () => this.openBranchInput(null, "", cx),
       "create-branch-from": () => this.openRefPicker(cx),
-      stash: () => this.openStashInput(false, cx),
-      "stash-untracked": () => this.openStashInput(true, cx),
+      "rename-branch": () => this.openRenameBranchInput(cx),
+      "delete-branch": () => this.openDeleteBranchPicker(cx),
+      "delete-branch-confirmed": () => this.deleteBranch(a.paths?.[0], false, cx),
+      "delete-branch-force": () => this.deleteBranch(a.paths?.[0], true, cx),
+      stash: () => this.openStashInput({ untracked: false }, cx),
+      "stash-untracked": () => this.openStashInput({ untracked: true }, cx),
+      "stash-staged": () => this.openStashInput({ staged: true }, cx),
       "apply-latest": () => this.stashApply(false, "stash@{0}", cx),
       "pop-latest": () => this.stashApply(true, "stash@{0}", cx),
       apply: () => this.openStashPicker("apply", cx),
       pop: () => this.openStashPicker("pop", cx),
       drop: () => this.openStashPicker("drop", cx),
+      "drop-all": () => this.askDropAllStashes(cx),
+      "drop-all-confirmed": () => this.stashDropAll(cx),
       view: () => this.openStashPicker("view", cx),
+      "commit-checkout": () => this.switchTo({ detach: true, ref: a.value, name: a.extra?.short ?? a.value }, cx),
+      "commit-create-branch": () => this.openBranchInput(a.value, "", cx),
+      "commit-cherry-pick": () => this.cherryPickCommit(a.value, a.extra?.short ?? a.value, cx),
+      "commit-copy-hash": () => {
+        cx.write_to_clipboard(a.value);
+        notify({ title: "Copied", body: a.value, level: "info", timeout: 2000 });
+      },
       pick: () => this.picked(a.value, a.extra, cx),
       input: () => this.inputDone(a.value, a.extra, cx),
       "drop-confirmed": () => this.stashDrop(a.paths, cx),

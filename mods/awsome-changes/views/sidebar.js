@@ -56,6 +56,7 @@ export const sidebarMethods = {
     if (this.mode === "pane-header") return this.renderPaneHeader();
     if (this.mode === "diff") return this.renderDiff();
     if (this.mode === "menu") return this.renderRowMenu();
+    if (this.mode === "commit-menu") return this.renderHistoryCommitMenu();
     if (this.mode === "ask") return this.renderAsk();
     if (this.mode === "more") return this.renderMoreMenu();
     if (this.mode === "pick") return this.renderPicker();

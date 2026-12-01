@@ -117,8 +117,11 @@ export function classifyGitError(op, result) {
   if (has(DIRTY)) {
     return failure("dirty", `${op} failed: your local changes would be overwritten. Commit or stash them first.`);
   }
+  if (text.includes("not fully merged")) {
+    return failure("not-merged", `${op} failed: the branch is not fully merged.`);
+  }
   // "CONFLICT" is matched case-sensitively: Git prints it that way and nothing else uses it.
-  if (`${stderr}\n${stdout}`.includes("CONFLICT") || text.includes("automatic merge failed")) {
+  if (`${stderr}\n${stdout}`.includes("CONFLICT") || text.includes("automatic merge failed") || text.includes("could not apply")) {
     const pull = op === "Pull" || op === "Sync";
     const message = pull ? "Pull stopped with conflicts. Resolve them in Conflicts." : `${op} stopped with conflicts. Resolve them in Conflicts.`;
     return failure("conflict", message);
@@ -183,11 +186,12 @@ export function cleanBranchName(input) {
   return name;
 }
 
-// The verdict under the "Create branch" input. `existing` is the list of local branch names.
-export function branchNameCheck(input, existing) {
+// The verdict under the "Create branch" / "Rename branch" input. `existing` is the list of local branch names.
+export function branchNameCheck(input, existing, { current = null } = {}) {
   const name = cleanBranchName(input);
   const typed = input.trim();
   if (typed === "") return { name, error: null, note: null };
+  if (current && name === current) return { name, error: "Enter a different branch name", note: null };
   if (existing.includes(name)) {
     return { name, error: `Branch "${name}" already exists`, note: null };
   }
@@ -209,9 +213,48 @@ export function publishArgs(remote, branch) {
   return ["push", "-u", remote, branch];
 }
 
-export function stashArgs({ includeUntracked, message }) {
+export function pullArgs({ rebase = false } = {}) {
+  return ["pull", ...(rebase ? ["--rebase"] : [])];
+}
+
+export function fetchArgs({ prune = false } = {}) {
+  return ["fetch", ...(prune ? ["--prune"] : [])];
+}
+
+export function mergeArgs(ref) {
+  return ["merge", "--no-edit", ref];
+}
+
+export function rebaseArgs(ref) {
+  return ["rebase", ref];
+}
+
+export function cherryPickArgs(hash) {
+  return ["cherry-pick", hash];
+}
+
+export function renameBranchArgs(oldName, newName) {
+  return ["branch", "-m", oldName, newName];
+}
+
+export function deleteBranchArgs(name, { force = false } = {}) {
+  return ["branch", force ? "-D" : "-d", name];
+}
+
+export function checkoutCommitArgs(hash) {
+  return ["switch", "--detach", hash];
+}
+
+export function dropAllStashesArgs() {
+  return ["stash", "clear"];
+}
+
+export function stashArgs({ includeUntracked = false, staged = false, message = "" }) {
   const text = message.trim();
-  return ["stash", "push", ...(includeUntracked ? ["-u"] : []), ...(text ? ["-m", text] : [])];
+  let mode = [];
+  if (staged) mode = ["--staged"];
+  else if (includeUntracked) mode = ["-u"];
+  return ["stash", "push", ...mode, ...(text ? ["-m", text] : [])];
 }
 
 // One record is three fields: %gd, %gs, %ct, each ended by a NUL (-z).

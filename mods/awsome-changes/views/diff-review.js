@@ -146,7 +146,20 @@ export const diffReviewMethods = {
     cx.notify();
   },
 
+  updateConflictHover(hit, item, coords, layoutWidth, sizes, cx) {
+    const id =
+      item && item.type === "row" && item.row.conflictIndex !== undefined
+        ? hitConflictButton(coords.x, coords.listY - hit.top, layoutWidth, sizes[hit.index])
+        : null;
+    const nextBtn = id ? { index: item.row.conflictIndex, id } : null;
+    if (nextBtn?.index !== this.hoverConflictBtn?.index || nextBtn?.id !== this.hoverConflictBtn?.id) {
+      this.hoverConflictBtn = nextBtn;
+      cx.notify();
+    }
+  },
+
   handleDiffMouseMove(event, cx, sizes, items, split, layoutWidth, _codeX) {
+    if (this.scope === "head") return;
     const coords = this.pointerCoords(event);
     if (!coords) return;
     const hit = itemAt(coords.listY, sizes);
@@ -156,22 +169,10 @@ export const diffReviewMethods = {
       return;
     }
     if (this.conflictCount && !this.on) {
-      const id =
-        item && item.type === "row" && item.row.conflictIndex !== undefined
-          ? hitConflictButton(coords.x, coords.listY - hit.top, layoutWidth, sizes[hit.index])
-          : null;
-      const nextBtn = id ? { index: item.row.conflictIndex, id } : null;
-      const changed = nextBtn?.index !== this.hoverConflictBtn?.index || nextBtn?.id !== this.hoverConflictBtn?.id;
-      if (changed) {
-        this.hoverConflictBtn = nextBtn;
-        cx.notify();
-      }
+      this.updateConflictHover(hit, item, coords, layoutWidth, sizes, cx);
       return;
     }
-    let nextHover = null;
-    if (item && item.type === "row" && !this.conflictCount) {
-      nextHover = rowAnchorAt(item.row, coords.x, split, layoutWidth);
-    }
+    const nextHover = item && item.type === "row" && !this.conflictCount ? rowAnchorAt(item.row, coords.x, split, layoutWidth) : null;
     if (!sameAnchor(nextHover, this.hoverAnchor)) {
       this.hoverAnchor = nextHover;
       cx.notify();
@@ -211,6 +212,7 @@ export const diffReviewMethods = {
   },
 
   handleDiffMouseDown(event, cx, sizes, items, split, layoutWidth, codeX) {
+    if (this.scope === "head") return;
     const coords = this.pointerCoords(event);
     if (!coords) return;
     const hit = itemAt(coords.listY, sizes);

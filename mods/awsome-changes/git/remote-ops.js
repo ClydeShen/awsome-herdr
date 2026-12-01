@@ -1,7 +1,7 @@
 // Pull, push, fetch, sync and publish (docs/REQUIREMENTS.md §4.11 sections 0, 5, 9), run so Git
 // never waits for input, one Git operation at a time; and the automatic fetch.
 import { exec, window, notify, run, shared, setShared, readTextFile, writeTextFile, appHome } from "herdr";
-import { noPrompt, classifyGitError, publishArgs, resultToast, syncLabel, syncTooltip } from "./ops.js";
+import { noPrompt, classifyGitError, publishArgs, pullArgs, fetchArgs, resultToast, syncLabel, syncTooltip } from "./ops.js";
 import { editSettings } from "../settings-edit.js";
 import { duration } from "../settings.js";
 
@@ -22,6 +22,10 @@ const RUNNING = {
   continue: "Continuing…",
   abort: "Aborting…",
   resolve: "Resolving…",
+  merge: "Merging…",
+  rebase: "Rebasing…",
+  cherryPick: "Cherry-picking…",
+  branch: "Updating branch…",
 };
 // The status bar's registry (§4.9): each mod writes only its own entry.
 const STATUS_ITEMS = "awsome-statusline.items";
@@ -105,17 +109,17 @@ export const remoteOpsMethods = {
     return count.code === 0 ? Number(count.stdout.trim()) || 0 : 0;
   },
 
-  fetchNow(cx) {
-    this.gitOperation("fetch", (root, on) => this.remoteRun("fetch", ["fetch"], root, on), cx);
+  fetchNow(cx, { prune = false } = {}) {
+    this.gitOperation("fetch", (root, on) => this.remoteRun("fetch", fetchArgs({ prune }), root, on), cx);
   },
 
-  pullNow(cx) {
+  pullNow(cx, { rebase = false } = {}) {
     const upstream = this.branchInfo?.upstream;
     this.gitOperation(
       "pull",
       async (root, on) => {
         const before = await this.headNow(root, on);
-        await this.remoteRun("pull", ["pull"], root, on);
+        await this.remoteRun("pull", pullArgs({ rebase }), root, on);
         notify({ title: resultToast("pull", await this.countSince(before, root, on), upstream), level: "info", timeout: 3000 });
       },
       cx,

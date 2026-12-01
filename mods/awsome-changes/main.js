@@ -28,6 +28,7 @@ import { reviewPopoverMethods } from "./views/review-popover.js";
 import { paneHeaderMethods } from "./views/pane-header.js";
 import { discardMethods } from "./git/discard.js";
 import { conflictOpsMethods } from "./git/conflict-ops.js";
+import { branchOpsMethods } from "./git/branch-ops.js";
 import { remoteOpsMethods } from "./git/remote-ops.js";
 import { gitMenuMethods } from "./views/git-menus.js";
 import { gitPickerMethods } from "./views/git-pickers.js";
@@ -103,6 +104,15 @@ class AwsomeChanges extends View {
     if (p.menu) {
       this.mode = "menu";
       this.menu = p.menu;
+      this.menuHandle = cx.focus_handle();
+      this.menuHandle.focus();
+      this.at = -1;
+      return;
+    }
+    // A History commit's right-click menu (§4.11b): a popup copy.
+    if (p.commitMenu) {
+      this.mode = "commit-menu";
+      this.commitMenu = p.commitMenu;
       this.menuHandle = cx.focus_handle();
       this.menuHandle.focus();
       this.at = -1;
@@ -392,6 +402,7 @@ Object.assign(
   paneHeaderMethods,
   discardMethods,
   conflictOpsMethods,
+  branchOpsMethods,
   remoteOpsMethods,
   gitMenuMethods,
   gitPickerMethods,

@@ -1668,6 +1668,17 @@ Comment: <body>
 
 **分几步做**（每步单独提交）：① 纯函数：命令和参数、Git 输出的错误归类、`↓ ↑` 文字和 tooltip、分支名检查、提示词组装、agent 对照表，带测试；② 主按钮的状态、`…` 菜单、状态栏同步项、pull / push / fetch / sync / 发布、自动 fetch、错误行和 `Run in terminal`；③ 选择框和输入框：切分支、新建分支、未提交改动时切分支、stash 的存取删看；④ 未暂存时提交、Undo Last Commit；⑤ AI 生成和说明弹层；就地写设置（只改一项、带比对）和提交框文字的保存与恢复放在 ② 一起做。
 
+### 4.11b Git 操作第二批：分支、变基、合并、历史右键与 HEAD 预览（P8b；2026-12-01 已实现并装好，交互待你试）
+
+**边界**（§4.0）：复用 §4.11 的 picker / input / confirm / `remote-ops.js` 胶水与 P7（§4.12）的冲突处理流程；仅在 `awsome-changes` 内完成，不新增图标与快捷键。
+
+- **`…` 菜单扩展**：
+  - `Pull, push ▸` 补 `Pull (rebase)`（`git pull --rebase`）与 `Fetch (prune)`（`git fetch --prune`）。
+  - `Branch ▸` 补 `Merge…`（`git merge --no-edit <ref>`）、`Rebase branch…`（`git rebase <ref>`）、`Rename branch…`（`git branch -m <old> <new>`，游离 HEAD 时禁用）与 `Delete branch…`（`git branch -d <name>`，未合并时二次确认 `Force delete` 走 `-D`）；进行中冲突/操作未结束时禁用 `Merge…` / `Rebase branch…`。
+  - `Stash ▸` 补 `Stash staged`（`git stash push --staged`）与 `Drop all stashes…`（红色二次确认后 `git stash clear`）。
+- **History 提交右键菜单**（列表与图谱统一支持）：`Checkout`（`git switch --detach <hash>`，未提交改动时走 §4.11 的三选一确认）、`Create branch from…`（复用 §4.11 建分支输入框）、`Cherry pick`（`git cherry-pick <hash>`，冲突直接进 P7）、分隔线、`Copy full hash`。
+- **Open file (HEAD)**：变更文件右键菜单（非未跟踪/新增文件）补 `Open file (HEAD)`，以只读单栏视图展示 `git show HEAD:<path>` 内容（标签标题 `<name> (HEAD)`，禁用 inline review）。
+
 ---
 
 ### 4.12 冲突解决（P7）
@@ -1873,7 +1884,7 @@ Comment: <body>
 - **冲突解决（P7，见 §4.12，2026-12-01 已实现并装好，交互待你试）**：已补齐进行中的 merge / rebase / cherry-pick / revert 横幅与 `Continue` / `Abort…`、Diff 按块 `Current` / `Incoming` / `Both`、整文件 `Accept current` / `Accept incoming` / `Stage` 与 `Conflicts` 右键菜单；三栏联动可编辑 Merge Editor 因 Herdr `EditorState` 无三方 diff 装饰与滚动联动而按边界裁剪。
 - **Git 操作对齐 VS Code（P8；分档用户 2026-11-29 同意；第一批见 §4.11，2026-11-29 已实现并装好，交互待你试；`claude -p` 生成已真机验证，其它 agent 的命令行未实测）**：现在只有暂存、提交、amend、discard。分三档：
   - **第一批（必须有）**：① AI 生成 commit message + 说明文字 / 说明文件（画板 07）；② 同步状态 `↓N ↑N` 和 Sync / Pull / Push / Fetch，后台定时 Fetch；③ Publish Branch；④ Commit 下拉补 Commit & Push、Commit & Sync，没有可提交的改动时主按钮变 `Sync Changes ↓N ↑N` / `Publish Branch`；⑤ 切换分支、新建分支；⑥ Undo Last Commit（改动回到暂存区，提交说明放回输入框）；⑦ Stash（含未跟踪）、Pop / Apply 最近一个、从列表选一个 Apply / Pop / Drop、查看 stash 内容（diff，不应用）；⑧ 出错原因就地显示（push 被拒、要登录）。
-  - **第二批（和 P7 冲突解决一起）**：Merge、Rebase Branch、Pull (Rebase)；Rename / Delete Branch；History 里对提交右键 Checkout、Create Branch from、Cherry Pick；Stash Staged、Drop All Stashes；Fetch (Prune)；Open File (HEAD)。
+  - **第二批（见 §4.11b，2026-12-01 已实现并装好，交互待你试）**：Merge、Rebase Branch、Pull (Rebase)；Rename / Delete Branch；History 里对提交右键 Checkout、Create Branch from、Cherry Pick；Stash Staged、Drop All Stashes；Fetch (Prune)；Open File (HEAD)。
   - **以后再说**：Commit Staged / All 及 Amend、Signed Off 变体；Pull from / Push to 指定远端、Fetch From All Remotes、Delete Remote Branch；Remote、Tags；Worktrees（先按 §4.0 定归属）；Clone、Init、Open Repository（和 space 管理重叠）；Stage / Revert Selected Ranges（P5 选行之后）；Checkout (Detached)、Show Git Output。
 - §4.3a 标着 ✅，但设置项只做了 `row.statusLetter` 和 `row.column`（`time` / `size`）：`row.column` 的 `none`、`row.detail`、`row.lineDelta`、`row.recentMinutes`、`row.detailMinWidth` 代码里没有。
 - `awsome-changes`：每个副本各读一遍 Git（约 10 个进程），共享一次扫描要用户决定是否接受官方式的 `globalThis` 缓存（它和"顶层不碰 `globalThis`"矛盾）。

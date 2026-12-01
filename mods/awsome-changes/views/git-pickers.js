@@ -4,7 +4,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { theme, setShared, openOverlay, closeOverlay, props, notify } from "herdr";
-import { branchNameCheck, stashArgs, parseStashList, STASH_FORMAT, classifyGitError } from "../git/ops.js";
+import { branchNameCheck, stashArgs, parseStashList, STASH_FORMAT, classifyGitError, checkoutCommitArgs } from "../git/ops.js";
 import { readLog } from "../git/reads.js";
 import { codeFont } from "./ui.js";
 
@@ -111,6 +111,48 @@ export const gitPickerMethods = {
     this.openPicker({ kind: "remote", title: "Publish to", placeholder: "Pick a remote", items: (this.remotes ?? []).map((r) => ({ id: r, label: r })) });
   },
 
+  openMergePicker(cx) {
+    const { root, on } = this;
+    cx.spawn(async () => {
+      const branches = (await this.readBranches(root, on)).filter((b) => !b.current);
+      this.openPicker({
+        kind: "merge",
+        title: "Merge branch",
+        placeholder: "Select a branch to merge",
+        items: branches,
+        empty: "No other branches to merge.",
+      });
+    });
+  },
+
+  openRebasePicker(cx) {
+    const { root, on } = this;
+    cx.spawn(async () => {
+      const branches = (await this.readBranches(root, on)).filter((b) => !b.current);
+      this.openPicker({
+        kind: "rebase",
+        title: "Rebase branch",
+        placeholder: "Select a branch to rebase onto",
+        items: branches,
+        empty: "No other branches to rebase onto.",
+      });
+    });
+  },
+
+  openDeleteBranchPicker(cx) {
+    const { root, on } = this;
+    cx.spawn(async () => {
+      const branches = (await this.readBranches(root, on)).filter((b) => !b.remote && !b.current);
+      this.openPicker({
+        kind: "delete-branch",
+        title: "Delete branch",
+        placeholder: "Select a local branch to delete",
+        items: branches,
+        empty: "No other local branches to delete.",
+      });
+    });
+  },
+
   openStashPicker(kind, cx) {
     const { root, on } = this;
     const words = { apply: ["Apply stash", "apply"], pop: ["Pop stash", "pop"], drop: ["Drop stash", "drop"], view: ["View stash", "view"] }[kind];
@@ -143,18 +185,41 @@ export const gitPickerMethods = {
     });
   },
 
-  openStashInput(untracked, cx) {
-    if (!(this.allFiles ?? []).length) {
-      notify({ title: "There are no changes to stash.", level: "info", timeout: 3000 });
+  openRenameBranchInput(cx) {
+    const current = this.branchInfo?.branch;
+    if (!current || this.branchInfo?.detached) return;
+    const { root, on } = this;
+    cx.spawn(async () => {
+      if (!this.localBranches) this.localBranches = (await this.readBranches(root, on)).filter((b) => !b.remote).map((b) => b.label);
+      this.openInput({
+        kind: "rename-branch",
+        title: "Rename branch",
+        label: "New branch name",
+        button: "Rename branch",
+        value: current,
+        current,
+        existing: this.localBranches,
+        extra: { oldName: current },
+      });
+    });
+  },
+
+  openStashInput({ untracked = false, staged = false } = {}, cx) {
+    const hasFiles = staged ? (this.allFiles ?? []).some((f) => f.staged) : (this.allFiles ?? []).length > 0;
+    if (!hasFiles) {
+      notify({ title: staged ? "No staged changes to stash." : "There are no changes to stash.", level: "info", timeout: 3000 });
       return;
     }
+    let title = "Stash";
+    if (staged) title = "Stash staged";
+    else if (untracked) title = "Stash (include untracked)";
     this.openInput({
       kind: "stash",
-      title: untracked ? "Stash (include untracked)" : "Stash",
+      title,
       label: "Message (optional)",
       button: "Stash",
       value: "",
-      extra: { untracked },
+      extra: { untracked, staged },
     });
     cx.notify();
   },
@@ -162,21 +227,30 @@ export const gitPickerMethods = {
   // ── Choices coming back (sidebar copy) ─────────────────────────────────────
 
   picked(value, extra, cx) {
-    const kind = extra?.kind;
-    if (kind === "checkout") return this.pickedBranch(value, cx);
-    if (kind === "from") return this.openBranchInput(value, "", cx);
-    if (kind === "remote") return this.publishNow(value, cx);
-    if (kind === "apply" || kind === "pop") return this.stashApply(kind === "pop", value, cx);
-    if (kind === "view") return this.viewStash(value, cx);
-    if (kind === "drop") {
-      const label = extra?.label ?? value;
-      return this.openAsk({
-        reply: "git:drop-confirmed",
-        paths: [value],
-        text: { title: `Drop stash ${label.split("  ")[0]}?`, names: [label.split("  ").slice(1).join("  ") || value], action: "Drop stash", danger: true },
-      });
-    }
-    return undefined;
+    const label = extra?.label ?? value;
+    const handlers = {
+      checkout: () => this.pickedBranch(value, cx),
+      from: () => this.openBranchInput(value, "", cx),
+      remote: () => this.publishNow(value, cx),
+      merge: () => this.mergeBranch(label, cx),
+      rebase: () => this.rebaseBranch(label, cx),
+      "delete-branch": () =>
+        this.openAsk({
+          reply: "git:delete-branch-confirmed",
+          paths: [label],
+          text: { title: `Delete branch "${label}"?`, action: "Delete branch", danger: true },
+        }),
+      apply: () => this.stashApply(false, value, cx),
+      pop: () => this.stashApply(true, value, cx),
+      view: () => this.viewStash(value, cx),
+      drop: () =>
+        this.openAsk({
+          reply: "git:drop-confirmed",
+          paths: [value],
+          text: { title: `Drop stash ${label.split("  ")[0]}?`, names: [label.split("  ").slice(1).join("  ") || value], action: "Drop stash", danger: true },
+        }),
+    };
+    return handlers[extra?.kind]?.();
   },
 
   // A row of the checkout picker: a command, a typed new name, a remote branch or a local one.
@@ -200,20 +274,22 @@ export const gitPickerMethods = {
 
   inputDone(value, extra, cx) {
     if (extra?.kind === "branch") return this.switchTo({ name: branchNameCheck(value, []).name, create: true, base: extra.base }, cx);
-    if (extra?.kind === "stash") return this.stashPush(extra.untracked, value, cx);
+    if (extra?.kind === "rename-branch") return this.renameBranch(extra.oldName, branchNameCheck(value, []).name, cx);
+    if (extra?.kind === "stash") return this.stashPush({ untracked: extra.untracked, staged: extra.staged }, value, cx);
     return undefined;
   },
 
   // ── The operations ─────────────────────────────────────────────────────────
 
   // A local Git write; throws the classified failure (ops.js), as remoteRun does for the network.
-  async localRun(op, args, root, on) {
-    const result = await this.git(args, root, on);
+  async localRun(op, args, root, on, options = {}) {
+    const result = await this.git(args, root, on, options);
     if (result.code === 0) return result;
     throw { ...classifyGitError(op, result), retry: args };
   },
 
   switchArgs(target) {
+    if (target.detach) return checkoutCommitArgs(target.ref);
     if (target.track) return ["switch", "-c", target.name, "--track", target.track];
     if (target.create) return ["switch", "-c", target.name, ...(target.base && target.base !== "HEAD" ? [target.base] : [])];
     return ["switch", target.name];
@@ -227,6 +303,7 @@ export const gitPickerMethods = {
         try {
           await this.localRun("Checkout", this.switchArgs(target), root, on);
           this.localBranches = null;
+          if (target.detach) notify({ title: `Checked out ${target.name} (detached)`, level: "info", timeout: 3000 });
         } catch (failure) {
           if (failure?.kind !== "dirty") throw failure;
           this.openAsk({
@@ -265,8 +342,8 @@ export const gitPickerMethods = {
     );
   },
 
-  stashPush(untracked, message, cx) {
-    this.gitOperation("stash", (root, on) => this.localRun("Stash", stashArgs({ includeUntracked: untracked, message }), root, on), cx);
+  stashPush({ untracked = false, staged = false }, message, cx) {
+    this.gitOperation("stash", (root, on) => this.localRun("Stash", stashArgs({ includeUntracked: untracked, staged, message }), root, on), cx);
   },
 
   stashApply(pop, ref, cx) {
@@ -500,8 +577,8 @@ export const gitPickerMethods = {
   },
 
   inputCheck() {
-    if (this.inputDlg.kind !== "branch") return { error: null, note: null, ok: true };
-    const check = branchNameCheck(this.inputText, this.inputDlg.existing ?? []);
+    if (this.inputDlg.kind !== "branch" && this.inputDlg.kind !== "rename-branch") return { error: null, note: null, ok: true };
+    const check = branchNameCheck(this.inputText, this.inputDlg.existing ?? [], { current: this.inputDlg.current ?? null });
     return { ...check, ok: !check.error && check.name !== "" };
   },
 
@@ -569,7 +646,7 @@ export const gitPickerMethods = {
               .border_color(t.accent)
               .bg(t.background)
               .text_size(12.8)
-              .font_family(d.kind === "branch" ? codeFont() : undefined)
+              .font_family(d.kind === "branch" || d.kind === "rename-branch" ? codeFont() : undefined)
               .text_color(t.foreground),
           )
           .child(

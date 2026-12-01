@@ -139,7 +139,7 @@ export const gitMethods = {
       // A diff copy shows one file, so it reads only that file. The commit scopes show data
       // from the commit, not the worktree, so they read no status at all.
       const { path, scope } = this.shownFile();
-      const commitScope = ["commit", "committed", "patch"].includes(scope);
+      const commitScope = ["commit", "committed", "patch", "head"].includes(scope);
       const file = path && !commitScope ? await readFileStatus(git, path, scope) : null;
       if (!this.isCurrent(context)) return;
       this.storeFileStatus(root, on, file);
