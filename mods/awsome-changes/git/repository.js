@@ -139,7 +139,37 @@ export const gitMethods = {
     }
   },
 
+  async readDiffRepository(root, on, context, cx, fast) {
+    const git = (args) => this.git(args, root, on);
+    if (fast) {
+      this.root = root;
+      this.on = on;
+      this.error = null;
+      this.watch(root, cx);
+      this.syncSelection(cx);
+      if (this.path && !this.diffLoading && !this.rows.length) this.loadDiff(cx);
+    }
+    const { path, scope } = this.shownFile();
+    const commitScope = ["commit", "committed", "patch", "head"].includes(scope);
+    const file = path && !commitScope ? await readFileStatus(git, path, scope) : null;
+    if (!this.isCurrent(context)) return;
+    this.storeFileStatus(root, on, file);
+    if (!fast) {
+      this.watch(root, cx);
+      this.syncSelection(cx);
+    }
+    if (this.path && !this.diffLoading) this.loadDiff(cx, { background: fast && this.rows.length > 0 });
+  },
+
   async readRepository(cwd, on, context, cx) {
+    if (this.mode === "diff") {
+      const selected = (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.selection;
+      if (selected && selected.context === context && selected.root) {
+        await this.readDiffRepository(selected.root, on, context, cx, true);
+        return;
+      }
+    }
+
     const top = await this.git(["rev-parse", "--show-toplevel"], cwd, on);
     if (!this.isCurrent(context)) return;
     if (top.code !== 0) {
@@ -150,22 +180,12 @@ export const gitMethods = {
     }
 
     const root = top.stdout.trim();
-    const git = (args) => this.git(args, root, on);
-
     if (this.mode === "diff") {
-      // A diff copy shows one file, so it reads only that file. The commit scopes show data
-      // from the commit, not the worktree, so they read no status at all.
-      const { path, scope } = this.shownFile();
-      const commitScope = ["commit", "committed", "patch", "head"].includes(scope);
-      const file = path && !commitScope ? await readFileStatus(git, path, scope) : null;
-      if (!this.isCurrent(context)) return;
-      this.storeFileStatus(root, on, file);
-      this.watch(root, cx);
-      this.syncSelection(cx);
-      if (this.path && !this.diffLoading) this.loadDiff(cx);
+      await this.readDiffRepository(root, on, context, cx, false);
       return;
     }
 
+    const git = (args) => this.git(args, root, on);
     const status = await readStatus(git);
     if (!this.isCurrent(context)) return;
     this.storeStatus(root, on, status);

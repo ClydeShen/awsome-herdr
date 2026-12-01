@@ -3,6 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, readTextFile, theme, shared, setShared, run, layout } from "herdr";
 import { diffRows, splitDiffRows, conflictRows } from "../git/model.js";
+import { diffCacheKey, diffFingerprint } from "../git/diff-cache.js";
 import { CONFLICT_HEADER_HEIGHT, resultPreviewRows } from "../git/conflict.js";
 import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.js";
 import { commentsForFile } from "../review-store.js";
@@ -82,18 +83,16 @@ export const diffMethods = {
       on,
       path: file.path,
       scope,
+      file,
       at: Date.now(),
     };
     if (scope === "commit") {
       const { hash, short, subject, stashRef } = this.selectedCommit;
       selected.commit = { hash, short, subject, stashRef: stashRef ?? null };
-      selected.file = file;
     }
     if (scope === "committed") {
       selected.commit = { base: this.committed.base, name: this.committed.name };
-      selected.file = file;
     }
-    if (scope === "head") selected.file = file;
     const entries = shared("awsome-changes.diff-tabs") ?? {};
     const old = entries[space.id];
     const tab = this.diffTab(space.id);
@@ -168,18 +167,34 @@ export const diffMethods = {
     this.commitRef = selected.commit ?? null;
     this.commitFile = selected.file ?? null;
     this.splitOffset = 0;
-    this.rows = [];
     this.note = null;
     this.diffToken++;
     this.diffLoading = false;
-    if (this.root) this.loadDiff(cx);
+    const key = diffCacheKey({
+      root: this.root ?? selected.root,
+      on: this.on ?? selected.on,
+      path: this.path,
+      scope: this.scope,
+      commit: this.commitRef,
+      full: this.fullFile(),
+    });
+    const cached = this.diffCache?.get(key);
+    if (cached) {
+      this.applyDiffContent(cached.content);
+      this.diffFingerprint = cached.fingerprint;
+      if (this.root) this.loadDiff(cx, { background: true });
+    } else {
+      this.rows = [];
+      this.diffFingerprint = null;
+      if (this.root) this.loadDiff(cx);
+    }
     cx.notify();
   },
 
   diffFile() {
     if (this.scope === "head") return this.commitFile ? { ...this.commitFile, add: 0, del: 0 } : null;
     if (["commit", "committed", "patch"].includes(this.scope)) return this.commitFile;
-    const file = this.files.find((f) => f.path === this.path);
+    const file = this.files.find((f) => f.path === this.path) ?? (this.commitFile?.path === this.path ? this.commitFile : null);
     if (!file) return null;
     // Git's counts for a conflict are of the markers, so they would mislead.
     if (file.conflict) return { ...file, add: 0, del: 0 };
@@ -275,14 +290,23 @@ export const diffMethods = {
     this.width = scrollWidth(lengths);
   },
 
-  loadDiff(cx) {
+  applyDiffContent(content) {
+    this.freshLines = content.freshLines ?? null;
+    this.conflictCount = content.conflict?.count ?? 0;
+    this.resultRows = content.resultRows ?? [];
+    if (content.conflict) this.showRows(content.conflict.inline, content.conflict.split);
+    else this.showLines(content.lines);
+  },
+
+  loadDiff(cx, { background = false } = {}) {
     this.shownFull = this.fullFile();
-    const { path, context, root, on, scope } = this;
+    const { path, context, root, on, scope, commitRef } = this;
     const file = this.diffFile();
     const token = ++this.diffToken;
     this.note = null;
     if (!file || (scope === "staged" && !file.staged) || (scope === "unstaged" && !file.unstaged)) {
       this.rows = [];
+      this.diffFingerprint = null;
       this.note = "This file has no changes left here.";
       this.diffLoading = false;
       cx.notify();
@@ -290,20 +314,21 @@ export const diffMethods = {
     }
 
     const isStale = () => token !== this.diffToken || !this.isCurrent(context);
-    this.diffLoading = true;
+    if (!background) this.diffLoading = true;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
         const content = await this.readDiffContent(file, path, root, on);
         if (isStale()) return;
-        this.freshLines = content.freshLines ?? null;
-        this.conflictCount = content.conflict?.count ?? 0;
-        this.resultRows = content.resultRows ?? [];
-        if (content.conflict) this.showRows(content.conflict.inline, content.conflict.split);
-        else this.showLines(content.lines);
+        const fingerprint = diffFingerprint(content);
+        this.diffCache?.set(diffCacheKey({ root, on, path, scope, commit: commitRef, full: this.shownFull }), { content, fingerprint });
+        if (background && fingerprint === this.diffFingerprint) return;
+        this.diffFingerprint = fingerprint;
+        this.applyDiffContent(content);
       } catch (error) {
         if (token === this.diffToken) {
           this.rows = [];
+          this.diffFingerprint = null;
           this.note = error.message;
         }
       } finally {

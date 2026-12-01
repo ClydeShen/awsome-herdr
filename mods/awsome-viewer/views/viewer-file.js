@@ -1,6 +1,7 @@
 import { exec, readTextFile, shared } from "herdr";
 import { isImage, parseHunks, splitText, viewable } from "../files/model.js";
 import { readDraft } from "../files/drafts.js";
+import { fileCacheKey } from "../files/cache.js";
 import { ACTIVE } from "./viewer-shared.js";
 
 export const viewerFileMethods = {
@@ -38,13 +39,17 @@ export const viewerFileMethods = {
     if (file && isImage(file.path)) return this.readImage(cx);
     if (!file || this.reading) return;
     this.reading = file;
+    const needDraft = this.raw === undefined && !this.code && !this.gutterOn && !file.on;
     cx.spawn(async (cx) => {
       // Only a visible change re-draws the preview's images and the view (the file is read every tick).
       let changed = false;
       let raw;
       let shown;
+      let draft = null;
       try {
-        raw = await readTextFile(file.path, { on: file.on });
+        const [diskRaw, maybeDraft] = await Promise.all([readTextFile(file.path, { on: file.on }), needDraft ? readDraft(file) : null]);
+        raw = diskRaw;
+        draft = maybeDraft;
         shown = viewable(raw);
       } catch {
         shown = { problem: "This file can't be shown: it's too large, or can't be read." };
@@ -52,18 +57,11 @@ export const viewerFileMethods = {
       if (this.reading === file) this.reading = null;
       if (this.file !== file) return;
       // The first read of a file looks for a draft left when it last closed with unsaved edits.
-      // `reading` holds the file meanwhile, so no other read starts and restores it twice.
-      if (this.raw === undefined && !this.code && !this.gutterOn && !file.on && !shown.truncated) {
-        this.reading = file;
-        const draft = await readDraft(file);
-        if (this.reading === file) this.reading = null;
-        if (this.file !== file) return;
-        if (draft) {
-          this.restoreDraft(file, draft, raw);
-          this.readMarkdownImages(cx);
-          cx.notify();
-          return;
-        }
+      if (needDraft && !shown.truncated && draft) {
+        this.restoreDraft(file, draft, raw);
+        this.readMarkdownImages(cx);
+        cx.notify();
+        return;
       }
       // A file deleted under an open editor keeps its text: saving makes it again.
       if (raw === null && this.code && this.editable()) {
@@ -76,6 +74,7 @@ export const viewerFileMethods = {
       if (this.deleted) changed = true;
       this.deleted = false;
       if (shown.problem) {
+        this.fileCache?.delete(fileCacheKey(file));
         if (this.problem !== shown.problem || this.text !== undefined || this.code) changed = true;
         this.problem = shown.problem;
         this.text = undefined;
@@ -99,6 +98,7 @@ export const viewerFileMethods = {
           this.code = null;
         }
         Object.assign(this, { raw, base: text, eol, bom, baseEol: eol, truncated, text });
+        this.fileCache?.set(fileCacheKey(file), { raw, base: text, eol, bom, truncated, text });
         if (this.code) {
           const { start, end } = this.code.selected_range();
           this.code.set_value(text);

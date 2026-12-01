@@ -3,6 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Scrollbar, ScrollHandle, v_virtual_list } from "gpui-base";
 import { agents, hc, notify, settings, spaces, theme, writeTextFile } from "herdr";
 import { baseName, joinText } from "../files/model.js";
+import { fileCacheKey } from "../files/cache.js";
 import { languageOf as lexerLanguage, syntaxColors, tokenizeLine } from "../syntax.js";
 import {
   HUNK_HEADER_HEIGHT,
@@ -506,6 +507,7 @@ export const viewerAiEditMethods = {
       this.aiWriting = false;
       if (this.file !== file) return;
       Object.assign(this, { raw: out, base: nextText, baseEol: this.eol, text: nextText, deleted: false });
+      this.fileCache?.set(fileCacheKey(file), { raw: out, base: nextText, eol: this.eol, bom: this.bom, truncated: false, text: nextText });
       this.code?.set_value(nextText);
       after?.(cx);
       cx.notify();

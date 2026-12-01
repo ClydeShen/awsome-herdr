@@ -11,6 +11,7 @@ import { View } from "gpui-kit";
 import { TextareaState } from "gpui-base";
 import { props, shared, setShared, nextCommand, layout, run, notify, closeOverlay, checking, window } from "herdr";
 import { loadSettings, duration } from "./settings.js";
+import { createLru } from "./git/diff-cache.js";
 import { followFileIcons } from "./file-icons.js";
 import { panelCommands } from "./panel.js";
 import { gitMethods } from "./git/repository.js";
@@ -181,6 +182,7 @@ class AwsomeChanges extends View {
       }
     }
     if (this.mode === "diff") {
+      this.diffCache = createLru(20);
       this.initDiffReview();
       this.initReviewPopover(cx);
     }

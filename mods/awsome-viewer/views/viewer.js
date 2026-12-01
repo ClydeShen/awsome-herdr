@@ -4,6 +4,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, Editor } from "gpui-base";
 import { focused, layout, panes, run, setShared, shared, spaces, theme } from "herdr";
 import { isImage } from "../files/model.js";
+import { fileCacheKey } from "../files/cache.js";
 import { OPENING_MS, PRUNE_AFTER_MS, REQUESTS, viewerEntries } from "../actions/open.js";
 import { hideSlot } from "../actions/zoom.js";
 import { normalizeSlot, openSlotForSpace, patchSlotForSpace, reconcileSlotVisibility, slotForSpace, switchSlotSpace } from "../files/slot.js";
@@ -93,6 +94,7 @@ export const viewerMethods = {
         this.slotPending = { want: false, until: Date.now() + 1000 };
         hideSlot();
       }
+      if (wantOpen) this.syncFile(cx);
       cx?.notify();
       return;
     }
@@ -342,21 +344,42 @@ export const viewerMethods = {
       // The operation bar closes silently: it belonged to the file before this one.
       if (this.lineInput) this.lineInput.release();
       this.resetAiEdit();
-      Object.assign(this, {
-        raw: undefined,
-        base: undefined,
-        eol: "\n",
-        bom: false,
-        baseEol: "\n",
-        truncated: false,
-        deleted: false,
-        editorFocused: false,
-        draftText: undefined,
-        draftAt: undefined,
-        lineInput: null,
-        lineBad: false,
-        lineFocused: false,
-      });
+      const cached = !isImage(file.path) && !this.gutterOn ? this.fileCache?.get(fileCacheKey(file)) : null;
+      if (cached) {
+        Object.assign(this, {
+          raw: cached.raw,
+          base: cached.base,
+          eol: cached.eol,
+          bom: cached.bom,
+          baseEol: cached.eol,
+          truncated: cached.truncated,
+          deleted: false,
+          text: cached.text,
+          editorFocused: false,
+          draftText: undefined,
+          draftAt: undefined,
+          lineInput: null,
+          lineBad: false,
+          lineFocused: false,
+        });
+        this.code = this.newCode(file, cached.text);
+      } else {
+        Object.assign(this, {
+          raw: undefined,
+          base: undefined,
+          eol: "\n",
+          bom: false,
+          baseEol: "\n",
+          truncated: false,
+          deleted: false,
+          editorFocused: false,
+          draftText: undefined,
+          draftAt: undefined,
+          lineInput: null,
+          lineBad: false,
+          lineFocused: false,
+        });
+      }
       this.hunks = [];
       this.openHunks = new Set();
       this.readFile(cx);

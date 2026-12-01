@@ -34,6 +34,7 @@ import { viewerGotoMethods } from "./views/viewer-goto.js";
 import { viewerAiEditMethods } from "./views/viewer-ai-edit.js";
 import { askMethods, ANSWER } from "./views/ask.js";
 import { pruneDrafts, writeDraft } from "./files/drafts.js";
+import { createLru } from "./files/cache.js";
 import { folderOf, samePath } from "./files/paths.js";
 
 const DEFAULT_SETTINGS = {
@@ -112,6 +113,7 @@ class AwsomeViewer extends View {
     this.openHunks = new Set();
     // The preview's position, so an `#anchor` link can scroll it. A handle must be made here.
     this.previewScroll = ScrollHandle.new();
+    this.fileCache = createLru(12);
     this.initAiEdit(cx);
     // The preview column's own focus, for when it shows no editor (docs/REQUIREMENTS.md 4.4b).
     if (this.slot) this.slotFocus = cx.focus_handle();

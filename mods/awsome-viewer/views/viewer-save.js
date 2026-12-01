@@ -2,6 +2,7 @@ import { notify, readTextFile, writeTextFile } from "herdr";
 import { baseName, isMarkdown, joinText, splitText } from "../files/model.js";
 import { buildResolvedText, computeHunks } from "../files/ai-edit.js";
 import { deleteDraft, writeDraft } from "../files/drafts.js";
+import { fileCacheKey } from "../files/cache.js";
 import { trimTrailing, withFinalNewline } from "../files/edits.js";
 import { DRAFT_MS } from "./viewer-shared.js";
 
@@ -43,6 +44,7 @@ export const viewerSaveMethods = {
       }
       if (this.file !== file) return;
       Object.assign(this, { raw: out, base: value, baseEol: eol, deleted: false });
+      this.fileCache?.set(fileCacheKey(file), { raw: out, base: value, eol, bom, truncated: false, text: value });
       this.dropDraft();
       after?.(cx);
       cx.notify();
@@ -156,6 +158,7 @@ export const viewerSaveMethods = {
     const { raw, eol } = this;
     const text = this.code.value();
     this.draftWork(() => writeDraft(file, { raw: this.deleted ? null : raw, text, eol }));
+    this.fileCache?.delete(fileCacheKey(file));
     this.draftText = undefined;
     this.code.set_value(this.base);
     this.text = this.base;
@@ -231,6 +234,7 @@ export const viewerSaveMethods = {
       this.aiWriting = false;
       if (this.file !== file) return;
       Object.assign(this, { raw: out, base: nextText, baseEol: this.eol, text: nextText, deleted: false });
+      this.fileCache?.set(fileCacheKey(file), { raw: out, base: nextText, eol: this.eol, bom: this.bom, truncated: false, text: nextText });
       this.code?.set_value(nextText);
       this.dropDraft();
       this.finishAiReview(cx);
@@ -250,6 +254,14 @@ export const viewerSaveMethods = {
       bom: session.diskBom,
       text: session.beforeText,
       deleted: false,
+    });
+    this.fileCache?.set(fileCacheKey(this.file), {
+      raw: session.diskRaw,
+      base: session.beforeText,
+      eol: session.diskEol,
+      bom: session.diskBom,
+      truncated: false,
+      text: session.beforeText,
     });
     this.code?.set_value(session.beforeText);
     this.dropDraft();
