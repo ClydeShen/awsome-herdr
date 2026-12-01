@@ -181,13 +181,16 @@ export function problemWith(field, value) {
   }
   if (type === "choice") return field.choices && !(value in field.choices) ? `Should be one of: ${Object.keys(field.choices).join(", ")}.` : null;
   if (type === "duration")
-    return (typeof value === "number" && value > 0) || (typeof value === "string" && DURATION.test(value))
+    return (typeof value === "number" && value >= 0) || (typeof value === "string" && DURATION.test(value))
       ? null
       : 'Should be a time such as "450ms", "10s" or "5m".';
   if (type === "size")
     return (typeof value === "number" && value >= 0) || (typeof value === "string" && SIZE.test(value)) ? null : 'Should be a size such as "60KB" or "2MB".';
-  if (type === "key") return typeof value === "string" && KEY.test(value) ? null : 'Should be a key such as "cmd-alt-p".';
-  if (type === "list") return Array.isArray(value) && value.every((v) => typeof v === "string") ? null : "Should be a list of words.";
+  if (type === "key") return typeof value === "string" && (value === "" || KEY.test(value)) ? null : 'Should be a key such as "cmd-alt-p".';
+  if (type === "list")
+    return Array.isArray(value) && value.every((v) => typeof v === "string" || (isObject(v) && typeof v.name === "string"))
+      ? null
+      : "Should be a list of words.";
   return typeof value === "string" ? null : "Should be text.";
 }
 
@@ -350,4 +353,11 @@ export function rebind(keys, displaced, action, key, section = "global") {
   }
   keys[section] = binds;
   return { keys, displaced, took };
+}
+
+export function boundKeyFor(keysData, action, section = "global", fallback = "") {
+  const binds = keysData?.[section];
+  if (!isObject(binds)) return fallback;
+  const hit = Object.entries(binds).find(([, v]) => equal(v, action) || (isObject(v) && v.command === action));
+  return hit ? hit[0] : fallback;
 }

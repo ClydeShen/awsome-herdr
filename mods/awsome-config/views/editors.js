@@ -176,7 +176,7 @@ export const editorMethods = {
       .w_full()
       .gap(8)
       .children(allRows)
-      .when(allRows.length === 0, (el) => el.child(div().text_size(12).text_color(t.dim).child("No instruction files")))
+      .when(allRows.length === 0, (el) => el.child(div().text_size(12).text_color(t.dim).child("No files")))
       .child(h_flex().child(this.button(t, `bc-file-add-${id}`, "Add file", (cx) => this.addFileDraft(mod, field, cx))));
   },
 };

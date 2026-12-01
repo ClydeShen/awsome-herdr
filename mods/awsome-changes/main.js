@@ -40,7 +40,6 @@ const STATUS_POLL_MS = 10000;
 const DEFAULT_SETTINGS = {
   refresh: { status: "10s" },
   limits: { files: 200, diff_lines: 1500, line_length: 4000, commits_per_page: 50 },
-  default: { view: "tree", diff: "inline", history: "list" },
   panel: { toggle: false },
   confirm: { discard: true },
   discard: { snapshot: true },
@@ -279,12 +278,6 @@ class AwsomeChanges extends View {
         if (!valid) settings.limits[key] = DEFAULT_SETTINGS.limits[key];
       }
       this.settings = settings;
-      if (localStorage.getItem("view") === null && ["tree", "flat"].includes(settings.default.view)) this.view = settings.default.view;
-      if (localStorage.getItem("commit-view") === null && ["list", "graph"].includes(settings.default.history)) this.historyView = settings.default.history;
-      if (this.mode === "sidebar" && localStorage.getItem("diff-layout") === null && ["inline", "split"].includes(settings.default.diff)) {
-        this.diffLayout = settings.default.diff;
-        setShared("awsome-changes.diff-layout", this.diffLayout);
-      }
       // A floor, so a bare number read as milliseconds cannot spin Git. The setting is the base
       // pace; the timer only ticks, and pollIfDue starts a read when one is due.
       this.pollBase = Math.max(1000, duration(settings.refresh.status, STATUS_POLL_MS));

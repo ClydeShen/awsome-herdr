@@ -120,43 +120,6 @@
           },
           "title": "Limits"
         },
-        "default": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "view": {
-              "title": "File list",
-              "type": "string",
-              "enum": ["tree", "flat"],
-              "x-labels": {
-                "tree": "Tree",
-                "flat": "Flat"
-              },
-              "default": "tree"
-            },
-            "diff": {
-              "title": "Diff layout",
-              "type": "string",
-              "enum": ["inline", "split"],
-              "x-labels": {
-                "inline": "Inline",
-                "split": "Side by side"
-              },
-              "default": "inline"
-            },
-            "history": {
-              "title": "History view",
-              "type": "string",
-              "enum": ["list", "graph"],
-              "x-labels": {
-                "list": "List",
-                "graph": "Graph"
-              },
-              "default": "list"
-            }
-          },
-          "title": "Defaults"
-        },
         "panel": {
           "type": "object",
           "additionalProperties": false,
@@ -179,7 +142,7 @@
               "default": true
             }
           },
-          "title": "Discard"
+          "title": "Confirmations"
         },
         "discard": {
           "type": "object",
@@ -233,6 +196,7 @@
               "type": "string",
               "format": "duration",
               "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
+              "x-when": { "fetch.auto": true },
               "default": "3m"
             }
           }

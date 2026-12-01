@@ -152,6 +152,7 @@
               "description": "How long a click waits for a second click before the preview column opens, so a double-click changes the layout once. Only while the column is hidden. 0 = no wait.",
               "type": "number",
               "minimum": 0,
+              "x-step": 50,
               "default": 250
             },
             "double": {
@@ -185,12 +186,6 @@
                 "off": "Off"
               },
               "default": "auto"
-            },
-            "detail": {
-              "title": "Show details by default",
-              "description": "Start in detailed row mode instead of minimal.",
-              "type": "boolean",
-              "default": false
             },
             "lineDelta": {
               "title": "Line delta",

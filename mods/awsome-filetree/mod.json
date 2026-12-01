@@ -5,11 +5,5 @@
   "overlay": {
     "width": 210,
     "height": 206
-  },
-  "settings": {
-    "limits": {
-      "searchResults": 500,
-      "searchPerFile": 20
-    }
   }
 }

@@ -16,6 +16,31 @@ export const changesMethods = {
     } catch {}
   },
 
+  async applyChange(name, mod, edits, fileEdit) {
+    let resolved = edits;
+    if (fileEdit) {
+      const field = mod.fields.find((f) => f.key === fileEdit.key);
+      const result = editFileList(getPath(mod.manifest.settings, fileEdit.key) ?? field?.default, fileEdit.edit);
+      if (result.error) return result.error;
+      resolved = [[fileEdit.key, result.value]];
+    }
+    const isKey = (key) => mod.fields.find((f) => f.key === key)?.type === "key";
+    const keyEdits = resolved.filter(([key]) => isKey(key));
+    const manifestEdits = resolved.filter(([key]) => !isKey(key));
+    if (fileEdit || manifestEdits.length) {
+      let text = mod.raw;
+      for (const [key, value] of manifestEdits) text = editManifest(text, mod.fields.find((f) => f.key === key) ?? { key }, value);
+      await writeTextFile(mod.path, text, mod.raw);
+      // The copy follows at once, so a reset never reads as a loss.
+      mod.raw = text;
+      mod.manifest = JSON.parse(text);
+      mod.fields = fieldsOf(mod.schema, mod.manifest.settings, window()?.platform);
+      await this.keep(mod);
+    }
+    if (keyEdits.length) await this.bindEditedKeys(name, mod, keyEdits);
+    return null;
+  },
+
   // Changes one setting in a mod's mod.json, the way Herdr's Settings changes its own file:
   // only if nobody changed it meanwhile, else read again and redo.
   change(name, edits, cx, fileEdit = null) {
@@ -25,26 +50,7 @@ export const changesMethods = {
         const mod = this.mods.find((m) => m.name === name);
         if (!mod || mod.error) break;
         try {
-          let resolved = edits;
-          if (fileEdit) {
-            const field = mod.fields.find((f) => f.key === fileEdit.key);
-            const result = editFileList(getPath(mod.manifest.settings, fileEdit.key) ?? field?.default, fileEdit.edit);
-            if (result.error) {
-              failed = result.error;
-              break;
-            }
-            resolved = [[fileEdit.key, result.value]];
-          }
-          let text = mod.raw;
-          for (const [key, value] of resolved) text = editManifest(text, mod.fields.find((f) => f.key === key) ?? { key }, value);
-          await writeTextFile(mod.path, text, mod.raw);
-          // The copy follows at once, so a reset never reads as a loss.
-          mod.raw = text;
-          mod.manifest = JSON.parse(text);
-          mod.fields = fieldsOf(mod.schema, mod.manifest.settings, window()?.platform);
-          await this.keep(mod);
-          await this.bindEditedKeys(name, mod, resolved);
-          failed = null;
+          failed = await this.applyChange(name, mod, edits, fileEdit);
           break;
         } catch (e) {
           failed = e?.message ?? String(e);

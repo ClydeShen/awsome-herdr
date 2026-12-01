@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Checkbox } from "gpui-base";
-import { getPath, problemWith, parseInput, showValue, isChanged, isVisible } from "../model.js";
+import { boundKeyFor, getPath, problemWith, parseInput, showValue, isChanged, isVisible } from "../model.js";
 import { S, I, INSTALLED } from "./shared.js";
 
 export const settingsMethods = {
@@ -109,7 +109,7 @@ export const settingsMethods = {
   // slot, on the right, so every control and every reset icon share one right edge.
   row(t, mod, field, last) {
     const id = `${mod.name}:${field.key}`;
-    const value = getPath(mod.manifest.settings, field.key);
+    const value = field.type === "key" ? boundKeyFor(this.keys, field.action, field.section, field.default) : getPath(mod.manifest.settings, field.key);
     const problem = this.notes[id] ?? problemWith(field, value);
     const changed = isChanged(field, value);
     const recording = this.rec?.id === id ? (this.keyProblem(this.rec) ?? { text: "Enter to save \u00b7 Esc to cancel", hint: true }) : null;

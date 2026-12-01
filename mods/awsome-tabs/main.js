@@ -24,7 +24,6 @@ import { nameMethods } from "./actions/names.js";
 const DEFAULT_SETTINGS = {
   tabs: { max_width: 170, drag_delay: "0ms", auto_name: true, middle_click_close: true },
   menu: { width: 240 },
-  keys: { space_menu: "" },
 };
 
 const DEFAULTS = {

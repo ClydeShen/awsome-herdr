@@ -87,7 +87,7 @@ class FileTree extends View {
       prefs = JSON.parse(localStorage.getItem("prefs") ?? "{}");
     } catch {}
     this.showHidden = prefs.showHidden ?? true;
-    this.detail = typeof prefs.detail === "boolean" ? prefs.detail : null;
+    this.detail = Boolean(prefs.detail);
     this.rowColumn = "time";
     this.lineDelta = true;
     this.recentMinutes = 10;
@@ -160,7 +160,6 @@ class FileTree extends View {
     const changesInstalled = Boolean(changesManifest);
     this.hasAwsomeChanges = changesInstalled;
     this.gitDecor = gitDecorOn(rowCfg.git, changesInstalled);
-    this.detail ??= Boolean(rowCfg.detail);
     this.rowColumn = ["time", "size", "none"].includes(rowCfg.column) ? rowCfg.column : "time";
     this.lineDelta = rowCfg.lineDelta !== false;
     this.recentMinutes = typeof rowCfg.recentMinutes === "number" && rowCfg.recentMinutes >= 0 ? rowCfg.recentMinutes : 10;
