@@ -103,7 +103,6 @@ export const gitMethods = {
           }
         }
         cx.notify();
-        this.finishRefreshSpin(cx);
       }
     });
   },
@@ -127,7 +126,6 @@ export const gitMethods = {
     this.note = null;
     this.noteKind = null;
     this.refreshSpinning = false;
-    this.spinStopArmed = false;
     this.stopWatching();
     this.resetCommits();
     if (this.input) {
@@ -390,7 +388,6 @@ export const gitMethods = {
         if (token === this.commitsToken) {
           this.commitsLoading = false;
           cx.notify();
-          this.finishRefreshSpin(cx);
         }
       }
     });

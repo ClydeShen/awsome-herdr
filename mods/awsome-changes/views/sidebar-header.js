@@ -96,37 +96,26 @@ export const sidebarHeaderMethods = {
   },
 
   refreshAll(cx) {
-    this.startRefreshSpin(cx);
     this.refresh(cx);
     if (this.tab === "commit") this.loadCommits(cx);
-    if (!this.loading && !this.commitsLoading) this.finishRefreshSpin(cx);
+    this.startRefreshSpin(cx);
   },
 
   startRefreshSpin(cx) {
     if (this.refreshSpinning) return;
     this.refreshSpinning = true;
-    this.spinStartedAt = Date.now();
-    this.spinStopArmed = false;
     cx.notify();
+    cx.timer.after(SPIN_MS, (cx) => this.nextRefreshTurn(cx));
   },
 
-  // Wait for the current full 360° turn to finish before stopping, so the icon never snaps back.
-  finishRefreshSpin(cx) {
-    if (!this.refreshSpinning || this.spinStopArmed || this.loading || this.commitsLoading) return;
-    const elapsed = Date.now() - (this.spinStartedAt ?? 0);
-    const rem = elapsed < SPIN_MS ? SPIN_MS - elapsed : (SPIN_MS - (elapsed % SPIN_MS)) % SPIN_MS;
-    if (rem <= 30) {
-      this.refreshSpinning = false;
-      cx.notify();
+  // Check once per full rotation: keep spinning if work remains, else stop at the turn boundary.
+  nextRefreshTurn(cx) {
+    if (!this.refreshSpinning) return;
+    if (this.loading || this.commitsLoading) {
+      cx.timer.after(SPIN_MS, (cx) => this.nextRefreshTurn(cx));
       return;
     }
-    this.spinStopArmed = true;
-    cx.timer.after(rem, (cx) => {
-      this.spinStopArmed = false;
-      if (!this.loading && !this.commitsLoading) {
-        this.refreshSpinning = false;
-        cx.notify();
-      }
-    });
+    this.refreshSpinning = false;
+    cx.notify();
   },
 };
