@@ -170,7 +170,6 @@
 - **U9** mod 之间不互相引用：相对 import 出了本 mod 文件夹就报；`mods/awsome-<other>/` 的字符串引用只放行 `awsome-icons`。
 - **U10** 每个 `mod.json` 的 `place` 必须是 `none`（白名单：有意自动停靠的，现在只有 `awsome-changes` 是 `right`；否则 Herdr 会自动加进当前布局造成重复面板）；`live-sync` 装完核对 live 的 `layouts/awsome.json` 和 `layouts/.state/awsome.json` 里的块都对应 `mods/`、没有 `*-preview` / `probe-` 名字（新的 mod 文件夹第一次被看到时会被塞进布局成一个关不掉的块，临时 mod 用完要先备份这两个文件再删块）。
 - **U11** 布局引用的 mod 名都存在于 `mods/`；共享键前缀是已有 mod 名；`mods/` 里的文件夹名不与官方 21 个 mod 同名。
-- **U17** 只读 `git` 子命令（`status`、`log`、`diff`、`show`）必须带 `--no-optional-locks`（R10.5）。
 - **U20** `openOverlay` 的 `kind: "dialog"` 只许出现在登记的文件里（confirm、保存冲突、worktree……）。
 - **U22** `.oxlintrc.json` 里值为 `off` / `warn` 的规则，上一行必须有原因注释；任何 `warn` 报。
 - **U24** 菜单项 `label` 以 `…` 结尾 ⇔ 动作是 `openOverlay` / 输入 / 确认。**U25** 菜单 `label` 里的 `Reveal in` / `Show in` / `Open in` 必须是约定字符串（`Reveal in File Explorer` / `Reveal in Finder` / `Open in file manager`、`Recycle Bin` / `Trash`）。**U27** 界面字符串里的 ASCII `...` 报，要求 `…`。tooltip 参数是函数或元素报；tooltip 里手写 `(Ctrl+` 而没经 `keyCaption()` 报。
@@ -181,7 +180,6 @@
 - **A5** `herdr/timer-shape`：回调里调用 `spaces()`、`agents()`、`terminals()`、`panes()`、`focused()`、`layout()` 之一却没有 `exec` / `fetch` / 读文件 / `watchFolder` 的 `cx.timer.every` 报；间隔 < 100 ms 报；回调体只有一个 `.notify()` 报（登记的"更新时间标签"除外）；间隔 < 1000 ms 必须登记在 `design/timers.json`；回调有 `exec` / `fs` / `fetch` 而没有 `window()` 引用报。
 - **A6** `herdr/exec-options`：`exec` 必须带 `cwd` 和 `timeout`（经 `git()` / `sh()` 包装的检查包装函数本体）；`for … of` / `.map` 里直接 `await exec(` 报；`exec("powershell"…)` 报（白名单除外）。
 - **A7** `herdr/localstorage-try`：解析 `localStorage` 里 JSON 的 `getItem` 必须在 `try` 里（R9.2）。
-- **A8** `herdr/init-checking`：`init` 里无条件出现 `exec` / `watchFolder` / 文件写 / `cx.timer.*` 而整个方法没有 `checking()` 报（R1.13）。
 - **A9** `herdr/trash-only-delete`：`fs/promises` 的 `rm` / `rmdir` / `unlink`，或 `exec` 的 `rm` / `del` / `Remove-Item`，只许出现在 `trash.js`（mod 自己的草稿和临时文件用 `// herdr-allow`）。
 - **A10** `exec` 的第一个参数是平台专有程序（`powershell`、`cmd`、`explorer`、`open`、`xdg-open`、`osascript`、`wsl`）时，所在函数里必须出现 `platform`。
 - **A12** `git` 的 `restore`、`checkout --`、`clean`、`reset --hard` 所在函数，只许被 confirm 的回调调用；**A25** `confirm(…)` 带 `dontAsk: true` 且同函数里有这些命令或 `rm` 报。

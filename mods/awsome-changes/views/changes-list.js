@@ -81,8 +81,15 @@ export const changesListMethods = {
       for (const file of files) rows.child(this.fileRow(file, scope, 0));
     } else {
       const closed = new Set([...this.closed].filter((key) => key.startsWith(`${scope}:`)).map((key) => key.slice(scope.length + 1)));
-      const statusOf = SCOPE_STATUS[scope] ?? ((file) => file.status);
-      for (const row of fileTree(files, closed, statusOf))
+      const closedKey = [...closed].sort().join("\0");
+      this.treeCache ??= new Map();
+      let cached = this.treeCache.get(scope);
+      if (!cached || cached.filesRef !== this.files || cached.closedKey !== closedKey) {
+        const statusOf = SCOPE_STATUS[scope] ?? ((file) => file.status);
+        cached = { filesRef: this.files, closedKey, tree: fileTree(files, closed, statusOf) };
+        this.treeCache.set(scope, cached);
+      }
+      for (const row of cached.tree)
         rows.child(row.kind === "folder" ? this.folderRow(row, scope, closed.has(row.path)) : this.fileRow(row.file, scope, row.depth));
     }
     list.child(rows);

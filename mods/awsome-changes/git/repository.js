@@ -387,6 +387,14 @@ export const gitMethods = {
     const on = this.on;
     this.busy = true;
     this.note = null;
+    if (path) {
+      const stage = action === "stage";
+      const target = this.files.find((f) => f.path === path);
+      if (target && !target.conflict) {
+        this.files = this.files.map((f) => (f.path === path ? { ...f, staged: stage, unstaged: !stage, fresh: false } : f));
+        this.stagedCount = this.files.filter((f) => f.staged).length;
+      }
+    }
     cx.notify();
     cx.spawn(async (cx) => {
       try {

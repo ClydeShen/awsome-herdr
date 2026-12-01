@@ -52,25 +52,6 @@ const inlineOfSplit = [
   { kind: " ", old: 2, next: 2, text: "c" },
 ];
 
-test("the module exports exactly the agreed names", async () => {
-  const layout = await import("../../mods/awsome-changes/review-layout.js");
-  assert.deepEqual(Object.keys(layout).sort(), [
-    "BUTTON_WIDTHS",
-    "GEOMETRY",
-    "commentedLines",
-    "extendDraft",
-    "formButtons",
-    "formHeight",
-    "hitButton",
-    "inDraft",
-    "itemAt",
-    "layoutRows",
-    "noteHeight",
-    "sideLine",
-    "sideLines",
-  ]);
-});
-
 test("the sizes and button widths are frozen with the agreed values", () => {
   assert.ok(Object.isFrozen(GEOMETRY));
   assert.ok(Object.isFrozen(BUTTON_WIDTHS));

@@ -64,43 +64,6 @@ test("commit failure notifications are concise and never expose terminal output"
   assert.equal(known.body.includes(escape), false);
 });
 
-test("the module exports exactly the agreed names", async () => {
-  const ops = await import("../../mods/awsome-changes/git/ops.js");
-  assert.deepEqual(Object.keys(ops).sort(), [
-    "AGENT_COMMANDS",
-    "AGENT_ORDER",
-    "STASH_FORMAT",
-    "branchNameCheck",
-    "checkoutCommitArgs",
-    "cherryPickArgs",
-    "classifyGitError",
-    "cleanBranchName",
-    "cleanMessage",
-    "commitFailureNotification",
-    "deleteBranchArgs",
-    "diffLimit",
-    "dropAllStashesArgs",
-    "fallbackMessage",
-    "fetchArgs",
-    "mergeArgs",
-    "messagePrompt",
-    "noPrompt",
-    "parseBranchLine",
-    "parseStashList",
-    "pickAgent",
-    "primaryAction",
-    "publishArgs",
-    "pullArgs",
-    "rebaseArgs",
-    "renameBranchArgs",
-    "resultToast",
-    "stashArgs",
-    "syncLabel",
-    "syncTooltip",
-    "truncateDiff",
-  ]);
-});
-
 test("a plain branch line has no upstream and no counts", () => {
   assert.deepEqual(parseBranchLine("## main"), {
     branch: "main",

@@ -904,7 +904,51 @@ def c20_row_handlers():
                              "use the list's on_item_click(key, cx) / on_item_secondary_click, hover styles and tooltips, not handlers on the row")
 
 
-CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers]
+INIT_EFFECT = re.compile(r"\b(?:cx\.timer\.every|watchFolder|exec|readTextFile|nextCommand)\s*\(")
+
+
+def c21_checking_guard():
+    """init() methods that start timers, watches, I/O, or command loops must guard with checking() (RULES.md R1.13)."""
+    for path, src in mod_js():
+        code = mask(src)
+        for start, end in method_spans(code, "init"):
+            body = code[start:end]
+            m = INIT_EFFECT.search(body)
+            if m and "checking(" not in body:
+                line = code[: start + m.start()].count("\n") + 1
+                fail("C21", "R1.13", f"{path}:{line} runs side-effect in init() without checking() guard",
+                     "add `if (checking()) return;` before starting timers, watchers, or I/O in init()")
+
+
+EXEC_GIT = re.compile(r"""exec\(\s*["']git["']\s*,\s*\[([^\]]*)\]""")
+GIT_READONLY_LOCKED = {"status", "log", "diff", "show"}
+
+
+def c22_git_no_optional_locks():
+    """Direct exec('git', [...]) read-only subcommands (status/log/diff/show) must pass --no-optional-locks (RULES.md R10.5)."""
+    for path, src in mod_js():
+        code = strip_comments(src)
+        for m in EXEC_GIT.finditer(code):
+            tokens = re.findall(r"""["']([^"']*)["']""", m[1])
+            if "--no-optional-locks" in tokens:
+                continue
+            rest, after_c = [], False
+            for tok in tokens:
+                if after_c:
+                    after_c = False
+                    continue
+                if tok in ("-c", "-C"):
+                    after_c = True
+                    continue
+                if not tok.startswith("-"):
+                    rest.append(tok)
+            if rest and rest[0] in GIT_READONLY_LOCKED:
+                line = code[: m.start()].count("\n") + 1
+                fail("C22", "R10.5", f"{path}:{line} runs `git {rest[0]}` via exec() without --no-optional-locks",
+                     "pass '--no-optional-locks' (or use a git() wrapper that includes it)")
+
+
+CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers, c21_checking_guard, c22_git_no_optional_locks]
 
 
 def main():

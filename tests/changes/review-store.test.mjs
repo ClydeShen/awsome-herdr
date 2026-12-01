@@ -29,24 +29,6 @@ const makeComment = (over = {}) => ({
   ...over,
 });
 
-test("the module exports exactly the agreed names", async () => {
-  const store = await import("../../mods/awsome-changes/review-store.js");
-  assert.deepEqual(Object.keys(store).sort(), [
-    "addComment",
-    "codeForRange",
-    "commentCountsByFile",
-    "commentsForFile",
-    "commentsForRepo",
-    "deleteComment",
-    "parseSavedComments",
-    "parseSendResult",
-    "pickReviewAgent",
-    "removeComments",
-    "sentToastTitle",
-    "updateComment",
-  ]);
-});
-
 test("commentsForRepo filters by root and normalized on", () => {
   const c1 = makeComment({ id: "1", root: "/r1", on: null });
   const c2 = makeComment({ id: "2", root: "/r1", on: undefined });

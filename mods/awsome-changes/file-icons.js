@@ -1,29 +1,17 @@
-// Picks a file's or folder's icon from Awsome Icons, the way VS Code's Material Icon Theme does.
-// Shared between this repo's mods: each keeps an identical copy, because a mod can't import from
-// another's folder. The icons themselves are read by path, so only Awsome Icons holds them.
+// Shared byte-identical Material file/folder icon lookup (scripts/ui-check.py SHARED).
 import { appHome, readTextFile, watchFolder, checking } from "herdr";
 
 const PACK = "mods/awsome-icons";
-
 const POLL_MS = 10000;
-// The longest path rule in the table has this many parts; the tests check it.
 const RULE_PARTS = 2;
 
-// The table, or null when Awsome Icons isn't installed, so the caller keeps its own icons.
-// Read once per copy: the table is kept on the view (the copy's mod instance) that asks for it,
-// so no copy shares another's table. reread: read icons.json again, as after an update or an
-// uninstall. A reread gives a new object, so a view can tell by identity alone whether it needs to redraw.
 export async function loadFileIcons(view, reread = false) {
   if (!view.fileIconTable || reread) view.fileIconTable = await readTable();
   return view.fileIconTable;
 }
 
-// Keeps view.fileIcons current and redraws the view when it changes: now, whenever Awsome Icons'
-// folder changes, as on an update, and every 10 seconds while there's no folder to watch, so
-// installing it needs no restart.
 export function followFileIcons(view, cx, { watch = true } = {}) {
   view.fileIcons ??= null;
-  // herdr-app check runs init too: no reading or watching then.
   if (checking()) return;
   const show = async (cx, reread) => {
     const next = await loadFileIcons(view, reread);

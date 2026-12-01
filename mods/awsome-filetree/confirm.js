@@ -1,14 +1,5 @@
-// The awsome-* confirmation dialog: the look and keys of Herdr's own confirm mod
-// (popover, radius 8, 15px semibold title, 32px buttons, Enter confirms, Esc cancels)
-// plus the shared rules in docs/REQUIREMENTS.md §2.6: a question with a count as the
-// title, the affected names (8, then "+N more"), a red button that names the action,
-// and "Don't ask again" only for actions that can be undone elsewhere (the Recycle Bin).
-// Byte-identical copies live in each mod that uses it; change one, copy it to the others.
-//
-//   confirmView({ id, title, names, note, action, danger, dontAsk, onToggle, onConfirm, onCancel, mono, other })
-// dontAsk: null hides the checkbox, true/false shows it checked or not.
-// other: { label, danger, onClick } adds a third answer on the left, apart from Cancel and the
-// action (the Save dialog's "Don't save", macOS's place for it; docs/REQUIREMENTS.md section 4.8).
+// Shared byte-identical confirmation dialog (scripts/ui-check.py SHARED).
+// other: { label, danger, onClick } on left; extra: { label, onClick } between Cancel and action.
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -16,7 +7,6 @@ import { theme } from "herdr";
 
 export const CONFIRM = { width: 420, pad: 18, gap: 12, title: 15, text: 13, name: 20, button: 32, radius: 8, shown: 8 };
 
-// The dialog's height for this content, so openOverlay can size it exactly.
 export function confirmHeight({ names = [], note, dontAsk = null }) {
   const lines = Math.min(names.length, CONFIRM.shown) + (names.length > CONFIRM.shown ? 1 : 0);
   let h = CONFIRM.pad * 2 + 24 + CONFIRM.gap + CONFIRM.button;
@@ -55,8 +45,6 @@ export function confirmKey(key, onConfirm, onCancel) {
   return false;
 }
 
-// `extra`: a second plain button between Cancel and the action ({ label, onClick }), for a choice of
-// three (Herdr's confirm has two).
 export function confirmView({
   id,
   title,
@@ -75,7 +63,6 @@ export function confirmView({
   const t = theme();
   const shown = names.slice(0, CONFIRM.shown),
     more = names.length - shown.length;
-  // docs/REQUIREMENTS.md §2.2: one look for text buttons (raised, input border); only danger is red.
   const fill = danger ? t.blocked : t.raised;
   const button = (bid, label, bg, fg, border, act) =>
     h_flex()

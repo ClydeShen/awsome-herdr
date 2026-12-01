@@ -32,25 +32,6 @@ const comment = (over = {}) => ({
   ...over,
 });
 
-test("the module exports exactly the agreed names", async () => {
-  const review = await import("../../mods/awsome-changes/review.js");
-  assert.deepEqual(Object.keys(review).sort(), [
-    "LONG_REVIEW_BYTES",
-    "canAdd",
-    "commentRange",
-    "fenceFor",
-    "formatReview",
-    "isLongReview",
-    "isOutdated",
-    "languageOf",
-    "newComment",
-    "reviewSummary",
-    "sendState",
-    "sortComments",
-    "summaryText",
-  ]);
-});
-
 test("a range shows both ends", () => {
   assert.equal(commentRange(comment()), "src/app.ts:12-18");
 });

@@ -129,6 +129,10 @@ CASES = [
     dict(id="C20 (through a method)", tool="ui", expect="[C20]", what="a handler in a method the row renderer calls",
          edits={FILTREE: append('\nexport const probeMethods = {\n  rows(rows) {\n    return v_virtual_list("probe-rows", rows.length, [], (i) => i, (range) => range.map((i) => this.row(i)));\n  },\n'
                                 '  row(i) {\n    return div().on_mouse_down(() => {});\n  },\n};\n')}),
+    dict(id="C21", tool="ui", expect="[C21]", what="init() starting a timer without checking() guard",
+         edits={FILTREE: append('\nexport class ProbeInit {\n  init(cx) {\n    cx.timer.every(1000, () => {});\n  }\n}\n')}),
+    dict(id="C22", tool="ui", expect="[C22]", what="exec(\"git\", [\"status\", ...]) without --no-optional-locks",
+         edits={FILTREE: append('\nexport const probeGit = () => exec("git", ["status", "--porcelain"]);\n')}),
     dict(id="oxlint no-undef", tool="lint", expect=(FILTREE, "no-undef"), what="setTimeout in a mod (not a Herdr global)",
          edits={FILTREE: append("\nexport function probeLater() {\n  setTimeout(() => {}, 10);\n}\n")}),
     dict(id="oxlint no-unused-vars", tool="lint", expect=(FILTREE, "no-unused-vars"), what="an unused import added to a mod",
