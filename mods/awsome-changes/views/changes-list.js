@@ -26,7 +26,6 @@ export const changesListMethods = {
     const conflicts = this.files.filter((f) => f.conflict);
     const unstaged = this.files.filter((f) => f.unstaged && !f.conflict);
     const staged = this.files.filter((f) => f.staged);
-    if (!conflicts.length && !unstaged.length && !staged.length) if (this.loading || !this.root) list.child(Message("Loading changes…"));
     // VS Code's Source Control groups, named as the user chose (§4.5b B2). The upstream's
     // "Committed, not on origin" group is gone: History's button says what isn't pushed.
     this.addGroup(list, "conflict", "Conflicts", conflicts);

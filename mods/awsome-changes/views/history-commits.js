@@ -67,7 +67,7 @@ export const historyCommitsMethods = {
     const t = theme();
     const list = div().id("graph").flex_1().min_h(0).relative().px(P.inset);
     if (this.commitsError) return list.child(Message(this.commitsError, true));
-    if (!this.commits.length) return this.commitsLoading || !this.root ? list.child(Message("Loading history…")) : list;
+    if (!this.commits.length) return list;
     const commits = this.commits;
     // The last item is the loading row while there's more, else panel.end of space (§4.5b B4).
     const count = commits.length + 1;
@@ -169,7 +169,7 @@ export const historyCommitsMethods = {
   renderCommitList() {
     const list = v_flex().id("commit-list").flex_1().min_h(0).overflow_y_scrollbar().pb(P.end);
     if (this.commitsError) return list.child(Message(this.commitsError, true));
-    if (!this.commits.length) return this.commitsLoading || !this.root ? list.child(Message("Loading history…")) : list;
+    if (!this.commits.length) return list;
     const remote = this.committed;
     const more = this.commitsDone ? "" : "+";
     const local = this.branch ?? "HEAD";

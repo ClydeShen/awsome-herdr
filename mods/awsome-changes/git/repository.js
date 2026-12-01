@@ -81,6 +81,11 @@ export const gitMethods = {
     const token = ++this.refreshToken;
     const started = Date.now();
     this.loading = true;
+    cx.timer.after(300, (cx) => {
+      if (token !== this.refreshToken || !this.loading) return;
+      this.slowSpin = true;
+      cx.notify();
+    });
     cx.notify();
     cx.spawn(async (cx) => {
       try {
@@ -93,6 +98,7 @@ export const gitMethods = {
         this.pollEvery = Math.max(this.pollBase, took < 500 ? 0 : Math.min(60000, 5 * took));
         if (token === this.refreshToken) {
           this.loading = false;
+          if (!this.commitsLoading) this.slowSpin = false;
           if (this.refreshAgain) {
             this.refreshAgain = false;
             this.refresh(cx);
@@ -122,6 +128,7 @@ export const gitMethods = {
     this.error = null;
     this.note = null;
     this.noteKind = null;
+    this.slowSpin = false;
     this.stopWatching();
     this.resetCommits();
     if (this.input) {
@@ -356,6 +363,13 @@ export const gitMethods = {
     const git = (args) => this.git(args);
 
     this.commitsLoading = true;
+    if (!more) {
+      cx.timer.after(300, (cx) => {
+        if (token !== this.commitsToken || !this.commitsLoading) return;
+        this.slowSpin = true;
+        cx.notify();
+      });
+    }
     cx.notify();
     cx.spawn(async (cx) => {
       try {
@@ -378,6 +392,7 @@ export const gitMethods = {
       } finally {
         if (token === this.commitsToken) {
           this.commitsLoading = false;
+          if (!this.loading) this.slowSpin = false;
           cx.notify();
           this.finishRefreshSpin(cx);
         }

@@ -47,7 +47,7 @@ export const sidebarHeaderMethods = {
       id: "refresh",
       icon: "arrows-clockwise",
       label: "Refresh",
-      spinning: this.refreshSpinning,
+      spinning: Boolean(this.refreshSpinning || this.slowSpin),
       onClick: (cx) => this.refreshAll(cx),
     });
   },
