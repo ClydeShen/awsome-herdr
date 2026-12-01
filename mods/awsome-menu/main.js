@@ -181,9 +181,7 @@ export default class AwsomeMenu extends View {
     // needs when it renders, so it starts none either.
     if (checking() || this.scope() === "agent") return;
     cx.spawn(async (cx) => {
-      try {
-        this.settings = (await loadSettings(NAME, DEFAULT_SETTINGS)).settings;
-      } catch {}
+      this.settings = (await loadSettings(NAME, DEFAULT_SETTINGS)).settings;
       cx.notify();
       if (!stale && !unknownRepo) return;
       if (stale) checked.set(machineKey, Date.now());

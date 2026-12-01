@@ -4,6 +4,6 @@
   "ignoreDependencies": ["herdr", "gpui-kit", "gpui-base"],
   "ignoreExportsUsedInFile": true,
   "ignoreIssues": {
-    "mods/*/{file-icons,settings,syntax,menu,key-caption,confirm,git-status,trash}.js": ["exports"]
+    "mods/*/{file-icons,settings,syntax,menu,key-caption,confirm,git-status,trash,lru,later,request-queue}.js": ["exports"]
   }
 }

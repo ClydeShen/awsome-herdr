@@ -27,7 +27,7 @@ const FALLBACK_ENTER_MS = 1500;
 const REVIEW_BAR_HEIGHT = 36;
 
 function zoomScale() {
-  return settings().zoom ?? 1;
+  return settings().zoom;
 }
 
 function agentLabel(agent) {
@@ -622,12 +622,7 @@ export const viewerAiEditMethods = {
   aiDiffRow(row, h, t, SYNTAX, lang) {
     if (row.type === "hunk") return this.aiHunkHeaderRow(row, h, t);
     const { tint, prefix } = rowStyle(row.type, t);
-    let runs;
-    try {
-      runs = tokenizeLine(row.text, lang).runs;
-    } catch {
-      runs = [{ text: row.text, kind: null }];
-    }
+    const runs = tokenizeLine(row.text, lang).runs;
     return h_flex()
       .h(h)
       .w_full()

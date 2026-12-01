@@ -11,9 +11,9 @@ export const TEXT = { badge: 10, caption: 11, small: 12, tab: 12.8, body: 13 };
 // One turn of a spinning icon, the speed of Herdr's own spinner.
 export const SPIN_MS = 900;
 
-export const codeFont = () => settings().font_family ?? "JetBrains Mono";
+export const codeFont = () => settings().font_family;
 // The terminals' size, so a file reads like the terminal beside it.
-export const codeSize = () => settings().font_size ?? 14;
+export const codeSize = () => settings().font_size;
 
 export const Icon = (name, size = 14) => svg(`mods/awsome-viewer/icons/${name}.svg`).size(size).flex_none();
 

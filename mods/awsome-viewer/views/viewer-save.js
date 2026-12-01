@@ -110,9 +110,8 @@ export const viewerSaveMethods = {
     const file = this.file;
     if (this.dirty()) {
       const text = this.code.value();
-      if (text === this.draftText || Date.now() - (this.draftAt ?? 0) < DRAFT_MS) return;
+      if (text === this.draftText) return;
       this.draftText = text;
-      this.draftAt = Date.now();
       const { raw, eol } = this;
       this.draftWork(() => writeDraft(file, { raw: this.deleted ? null : raw, text, eol }));
     } else this.dropDraft();

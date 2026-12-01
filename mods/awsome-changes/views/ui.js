@@ -26,9 +26,9 @@ export const SPIN_MS = 900;
 // shortcut: icons resolve inside this mod, upgrade when the kit is copied into a second mod.
 const ICONS = "mods/awsome-changes/icons";
 
-export const codeFont = () => settings().font_family ?? "JetBrains Mono";
+export const codeFont = () => settings().font_family;
 // The terminals' size, which a layout can set. Rows and columns of code grow with it.
-export const codeSize = () => settings().font_size ?? 14;
+export const codeSize = () => settings().font_size;
 export const zoomScale = () => settings().zoom || 1;
 export const isLightTheme = () => settings().dark === false;
 

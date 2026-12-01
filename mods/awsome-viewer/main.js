@@ -46,21 +46,12 @@ const DEFAULT_SETTINGS = {
   trimTrailingWhitespace: false,
   insertFinalNewline: false,
 };
-const CLEANUP_KEY = "awsome-viewer.cleanup";
-const CLEANUP_OVERFLOW = "awsome-viewer.cleanupOverflow";
-const CLEANUP_GENERATION = "awsome-viewer.cleanupGeneration";
-const CLEANUP_LIMIT = 256;
-const CLEANUP_DELAY_MS = 10000;
-const CLEANUP_BATCH = 32;
-const CACHE_COPY = /^mods\/awsome-viewer\/\.cache\/[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/;
 const SWEEP_COPY = /^v[a-z0-9]+(?:-m\d+)?-(?:\d+|[0-9a-f]{16})-\d+\.(?:png|jpe?g|gif|webp|bmp|svg)(?:\.part)?$/i;
-// Shared by every copy on purpose (RULES.md R1.2 allows module data, not per-copy state): the
-// image cache is one folder for all viewer copies, so one cleanup worker runs at a time and the
-// copies that still show a cached image are known to all of them. Like the official Files mod's
-// module-level `scans` cache (herdr-app defaults/mods/files/main.js).
-let cleanupWorker = null;
+// Shared by every copy on purpose: the image cache is one folder for all viewer copies, so one
+// sweep runs at a time and the copies still showing a cached image are known to all of them.
+let cleanupRunning = false;
+let cleanupDirty = true;
 const cacheOwners = new Set();
-const cleanupProtectedOwners = new Set();
 
 class AwsomeViewer extends View {
   init(given, cx) {
@@ -266,184 +257,62 @@ class AwsomeViewer extends View {
     this.draftTimer?.cancel();
     this.draftTimer = null;
     this.stopWakes();
-    if (cleanupWorker?.owner === this) cleanupWorker = null;
     this.watchRequest?.cancel?.();
     this.watchRequest = null;
     this.fileWatch?.cancel?.();
     this.fileWatch = null;
     this.fileWakeUp?.();
-    if (this.imageReading || this.markdownLocalPending?.size) this.markCleanupPending(true);
+    if (this.imageReading || this.markdownLocalPending?.size) cleanupDirty = true;
     cacheOwners.delete(this.viewerId);
-    if (cleanupProtectedOwners.delete(this.viewerId)) this.markCleanupPending(false);
     const copies = [...new Set([this.imageCopy, ...(this.imageCopies ?? []), ...(this.markdownCopies?.values() ?? [])])].filter(
       (c) => c && !c.startsWith("mods/awsome-viewer/.cache/web-"),
     );
-    this.queueCleanup(copies);
     const drafted = draft && this.draftWork(() => writeDraft(draft.file, { raw: draft.raw, text: draft.text, eol: draft.eol }));
     const [dropped] = await Promise.all([this.dropCopies(copies), drafted]);
     if (dropped) {
       this.imageCopies?.clear();
       this.imageCopy = null;
-      const queue = shared(CLEANUP_KEY);
-      if (Array.isArray(queue))
-        setShared(
-          CLEANUP_KEY,
-          queue.filter((path) => !copies.includes(path)),
-        );
+    } else if (copies.length) {
+      cleanupDirty = true;
     }
   }
 
   queueCleanup(copies) {
-    const queue = shared(CLEANUP_KEY);
-    const previous = Array.isArray(queue) ? queue.filter((path) => typeof path === "string" && CACHE_COPY.test(path)) : [];
-    const all = [...new Set([...previous, ...copies.filter((path) => CACHE_COPY.test(path))])];
-    if (all.length > CLEANUP_LIMIT) this.markCleanupPending(false);
-    setShared(CLEANUP_KEY, all.slice(0, CLEANUP_LIMIT));
-  }
-
-  markCleanupPending(wait) {
-    setShared(CLEANUP_GENERATION, (Number(shared(CLEANUP_GENERATION)) || 0) + 1);
-    setShared(CLEANUP_OVERFLOW, true);
-    if (wait) setShared("awsome-viewer.cleanupNotBefore", Math.max(Number(shared("awsome-viewer.cleanupNotBefore")) || 0, Date.now() + 15000));
+    if (copies?.length) cleanupDirty = true;
   }
 
   releaseCacheOwner() {
     cacheOwners.delete(this.viewerId);
   }
 
-  // The owners that keep their copies, and the copies of the queue that may go now.
-  cleanupWork(queue) {
-    const viewers = shared("awsome-viewer.viewers") ?? {};
-    const active = [...Object.keys(viewers), ...cacheOwners];
-    if (this.mode === "viewer" && this.viewerId) active.push(this.viewerId);
-    const batch = (Array.isArray(queue) ? queue : [])
-      .filter((path) => typeof path === "string" && CACHE_COPY.test(path) && !active.some((id) => path.startsWith(`mods/awsome-viewer/.cache/${id}-`)))
-      .slice(0, CLEANUP_BATCH);
-    return { active, batch };
+  cacheSweepNeeded() {
+    return !this.closed && !cleanupRunning && cleanupDirty;
   }
 
-  // What retryCleanup would do now, without doing it: null when nothing (a finishing worker
-  // notifies, so this is asked again), "now", or the ms to wait out its cooldowns (a one-shot timer).
-  cleanupDue() {
-    if (this.closed || cleanupWorker) return null;
-    const queue = shared(CLEANUP_KEY);
-    if (Array.isArray(queue) && queue.length > CLEANUP_LIMIT) return "now";
-    const overflow = shared(CLEANUP_OVERFLOW) === true;
-    if (!Array.isArray(queue) && !overflow) return null;
-    if (!overflow && !this.cleanupWork(queue).batch.length) return null;
-    const gate = Math.max(this.cleanupNext ?? 0, Number(shared("awsome-viewer.cleanupNotBefore")) || 0);
-    return Date.now() < gate ? gate - Date.now() : "now";
-  }
-
-  retryCleanup(cx) {
-    if (this.closed) return;
-    let queue = shared(CLEANUP_KEY);
-    if (Array.isArray(queue) && queue.length > CLEANUP_LIMIT) {
-      this.queueCleanup([]);
-      queue = shared(CLEANUP_KEY);
-    }
-    if (this.cleanupDue() !== "now") return;
-    const overflow = shared(CLEANUP_OVERFLOW) === true;
-    const { active, batch } = this.cleanupWork(queue);
-    if (!batch.length && !overflow) return;
-    this.cleanupNext = Date.now() + CLEANUP_DELAY_MS;
-    const worker = { owner: this };
-    cleanupWorker = worker;
+  sweepCache(cx) {
+    if (!this.cacheSweepNeeded()) return;
+    cleanupRunning = true;
+    cleanupDirty = false;
     cx.spawn(async (cx) => {
       try {
-        if (batch.length) {
-          const failed = [];
-          for (const path of batch) {
-            const owners = [...cacheOwners, ...Object.keys(shared("awsome-viewer.viewers") ?? {})];
-            if (cleanupWorker !== worker) return;
-            if (owners.some((id) => path.startsWith(`mods/awsome-viewer/.cache/${id}-`)) || !(await this.dropCopies([path]))) failed.push(path);
-            if (cleanupWorker !== worker) return;
-          }
-          const latest = shared(CLEANUP_KEY);
-          if (Array.isArray(latest)) {
-            setShared(
-              CLEANUP_KEY,
-              latest.filter((path) => !batch.includes(path)),
-            );
-            this.queueCleanup(failed);
-          }
+        const { program, args } = pickCleanupListing(`${appHome()}/mods/awsome-viewer/.cache`, 0, window()?.platform);
+        const result = await exec(program, args, {}).catch(() => null);
+        if (result?.code !== 0) return;
+        const viewers = shared("awsome-viewer.viewers") ?? {};
+        const active = [...new Set([...cacheOwners, ...Object.keys(viewers)])];
+        const fields = result.stdout.split("\0");
+        const stale = [];
+        for (let i = 0; i + 1 < fields.length; i += 2) {
+          const name = fields[i + 1];
+          if (fields[i] !== "f" || !SWEEP_COPY.test(name)) continue;
+          if (!active.some((id) => name.startsWith(`${id}-`))) stale.push(`mods/awsome-viewer/.cache/${name}`);
         }
-        if (overflow && Date.now() >= (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)) await this.sweepCleanup(active, worker);
+        if (stale.length) await this.dropCopies(stale);
       } finally {
-        if (cleanupWorker === worker) cleanupWorker = null;
-        // A queue left over (a cooldown, or more than one batch) is asked for again on this redraw.
+        cleanupRunning = false;
         cx.notify();
       }
     });
-  }
-
-  async sweepCleanup(active, worker) {
-    const generation = Number(shared(CLEANUP_GENERATION)) || 0;
-    if (this.cleanupGeneration !== generation) {
-      this.cleanupGeneration = generation;
-      this.cleanupOffset = 0;
-      this.cleanupSawCopies = false;
-      this.cleanupSawProtected = false;
-      this.cleanupConfirmEmpty = false;
-    }
-    const offset = this.cleanupOffset ?? 0;
-    const { program, args } = pickCleanupListing(`${appHome()}/mods/awsome-viewer/.cache`, offset, window()?.platform);
-    const result = await exec(program, args, {}).catch(() => null);
-    if (
-      cleanupWorker !== worker ||
-      result?.code !== 0 ||
-      generation !== (Number(shared(CLEANUP_GENERATION)) || 0) ||
-      Date.now() < (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)
-    )
-      return;
-    const viewers = shared("awsome-viewer.viewers") ?? {};
-    active = [...new Set([...active, ...Object.keys(viewers), ...cacheOwners])];
-    for (const id of cleanupProtectedOwners) if (!active.includes(id)) cleanupProtectedOwners.delete(id);
-    const fields = result.stdout.split("\0");
-    const count = (fields.length - 1) / 2;
-    const consumed = Math.min(count, CLEANUP_BATCH);
-    const names = [];
-    for (let i = 0; i < consumed * 2; i += 2) {
-      const name = fields[i + 1];
-      if (fields[i] !== "f" || !SWEEP_COPY.test(name)) continue;
-      const owners = active.filter((id) => name.startsWith(`${id}-`));
-      if (owners.length) {
-        this.cleanupSawProtected = true;
-        for (const id of owners) cleanupProtectedOwners.add(id);
-      } else names.push(`mods/awsome-viewer/.cache/${name}`);
-    }
-    let removed = 0;
-    if (names.length) {
-      this.cleanupSawCopies = true;
-      this.cleanupConfirmEmpty = false;
-      for (const path of names) {
-        if (cleanupWorker !== worker || generation !== (Number(shared(CLEANUP_GENERATION)) || 0)) return;
-        const owners = [...cacheOwners, ...Object.keys(shared("awsome-viewer.viewers") ?? {})];
-        const protectedBy = owners.filter((id) => path.startsWith(`mods/awsome-viewer/.cache/${id}-`));
-        if (protectedBy.length) {
-          this.cleanupSawProtected = true;
-          for (const id of protectedBy) cleanupProtectedOwners.add(id);
-        } else {
-          if (await this.dropCopies([path])) removed++;
-          if (cleanupWorker !== worker || generation !== (Number(shared(CLEANUP_GENERATION)) || 0)) return;
-        }
-      }
-    }
-    if (count > consumed) this.cleanupOffset = offset + consumed - removed;
-    else {
-      this.cleanupOffset = 0;
-      if (!this.cleanupSawCopies && !this.cleanupSawProtected && !shared(CLEANUP_KEY)?.length) {
-        if (
-          this.cleanupConfirmEmpty &&
-          generation === (Number(shared(CLEANUP_GENERATION)) || 0) &&
-          Date.now() >= (Number(shared("awsome-viewer.cleanupNotBefore")) || 0)
-        )
-          setShared(CLEANUP_OVERFLOW, false);
-        else this.cleanupConfirmEmpty = true;
-      } else this.cleanupConfirmEmpty = false;
-      this.cleanupSawCopies = false;
-      this.cleanupSawProtected = false;
-    }
   }
 
   render(cx) {

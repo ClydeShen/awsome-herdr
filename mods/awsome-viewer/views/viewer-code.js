@@ -116,17 +116,12 @@ export const viewerCodeMethods = {
         jobs.shift();
         continue;
       }
-      try {
-        while (budget > 0 && job.runs.length < job.lines.length) {
-          const line = job.lines[job.runs.length];
-          const result = tokenizeLine(line, job.language, job.state);
-          job.state = result.state;
-          job.runs.push(result.runs);
-          budget -= line.length + 1;
-        }
-      } catch {
-        jobs.shift();
-        continue;
+      while (budget > 0 && job.runs.length < job.lines.length) {
+        const line = job.lines[job.runs.length];
+        const result = tokenizeLine(line, job.language, job.state);
+        job.state = result.state;
+        job.runs.push(result.runs);
+        budget -= line.length + 1;
       }
       if (job.runs.length < job.lines.length) break;
       jobs.shift();
@@ -145,11 +140,7 @@ export const viewerCodeMethods = {
   rowRuns(row, lineRuns) {
     const runs = lineRuns?.[row.number - 1];
     if (runs) return runs;
-    try {
-      return tokenizeLine(row.text, lexerLanguage(this.file.path)).runs;
-    } catch {
-      return [{ text: row.text, kind: null }];
-    }
+    return tokenizeLine(row.text, lexerLanguage(this.file.path)).runs;
   },
 
   fileRow(row, lineRuns) {

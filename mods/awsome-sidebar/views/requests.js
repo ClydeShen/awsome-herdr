@@ -3,8 +3,8 @@
 // (render) only queues the new entries; runRequests runs after the frame, and the keys written here are
 // this view's own. Mixed into Spaces (spaces.js).
 import { spaces, shared, setShared } from "herdr";
-import { later } from "./later.js";
-import { newRequests } from "./request-queue.js";
+import { later } from "../later.js";
+import { newRequests } from "../request-queue.js";
 import { GROUPS } from "./groups.js";
 import { LOOKS, lookKey } from "./spaces-rows.js";
 

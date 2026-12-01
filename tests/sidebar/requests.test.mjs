@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newRequests, REQUEST_GRACE_MS } from "../../mods/awsome-sidebar/views/request-queue.js";
+import { newRequests, REQUEST_GRACE_MS } from "../../mods/awsome-sidebar/request-queue.js";
 
 const START = 1_000_000;
 

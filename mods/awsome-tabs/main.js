@@ -10,6 +10,7 @@
 // actions/ holds the logic with no drawing, views/ui.js the shared look.
 import { View } from "gpui-kit";
 import { appHome, readTextFile, layout, shared, setShared, nextCommand, props, notify, openOverlay, spaces, agents, checking } from "herdr";
+import { later as runLater } from "./later.js";
 import { loadSettings } from "./settings.js";
 import { buttons, execute } from "./actions/engine.js";
 import { requiredMod } from "./actions/toolbar.js";
@@ -112,19 +113,7 @@ class Tabs extends View {
   // With a flag name, a queued task is not queued again. The flag clears first, so fn reads what
   // changed while the task waited, and a throw in fn cannot leave the flag set.
   later(cx, fn, flag) {
-    if (flag) {
-      if (this[flag]) return;
-      this[flag] = true;
-    }
-    cx.spawn(async (cx) => {
-      await null;
-      if (flag) this[flag] = false;
-      try {
-        fn(cx);
-      } finally {
-        cx.notify();
-      }
-    });
+    runLater(this, cx, fn, flag);
   }
 
   // A toolbar drag left in shared state is cleared once it is stale. The first frame that sees a

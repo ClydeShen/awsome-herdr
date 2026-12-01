@@ -99,6 +99,7 @@ export const discardMethods = {
       } finally {
         this.busy = false;
         this.refresh(cx, { force: true });
+        this.drainAfterGit();
         cx.notify();
       }
     });

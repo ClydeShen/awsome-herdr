@@ -10,6 +10,7 @@
 import { View } from "gpui-kit";
 import { TextareaState } from "gpui-base";
 import { props, shared, setShared, nextCommand, layout, run, notify, closeOverlay, checking, window } from "herdr";
+import { later as runLater } from "./later.js";
 import { loadSettings, duration } from "./settings.js";
 import { createLru } from "./git/diff-cache.js";
 import { followFileIcons } from "./file-icons.js";
@@ -171,15 +172,6 @@ class AwsomeChanges extends View {
     this.pollBase = this.pollEvery = STATUS_POLL_MS;
     this.resetCommits();
     if (this.mode === "sidebar") this.initCommitBox(cx);
-    if (this.mode === "sidebar") {
-      const req = Object.values(shared("awsome-changes.requests") ?? {})
-        .filter((r) => r?.kind === "openDiff" && r.n > this.seenRequest)
-        .sort((a, b) => b.n - a.n)[0];
-      if (req && !this.requestPending) {
-        this.seenRequest = req.n;
-        this.later(cx, (cx) => this.handleOpenDiffRequest(req, cx), "requestPending");
-      }
-    }
     if (this.mode === "diff") {
       this.diffCache = createLru(20);
       this.initDiffReview();
@@ -401,19 +393,7 @@ class AwsomeChanges extends View {
   // With a flag name, a queued task is not queued again. The flag clears first, so fn reads what
   // changed while the task waited, and a throw in fn cannot leave the flag set.
   later(cx, fn, flag) {
-    if (flag) {
-      if (this[flag]) return;
-      this[flag] = true;
-    }
-    cx.spawn(async (cx) => {
-      await null;
-      if (flag) this[flag] = false;
-      try {
-        fn(cx);
-      } finally {
-        cx.notify();
-      }
-    });
+    runLater(this, cx, fn, flag);
   }
 }
 

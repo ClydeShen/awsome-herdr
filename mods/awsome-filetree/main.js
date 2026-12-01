@@ -177,9 +177,7 @@ class FileTree extends View {
   }
 
   savePrefs() {
-    try {
-      localStorage.setItem("prefs", JSON.stringify({ showHidden: this.showHidden, detail: this.detail, view: this.view, ...this.searchPrefs() }));
-    } catch {}
+    localStorage.setItem("prefs", JSON.stringify({ showHidden: this.showHidden, detail: this.detail, view: this.view, ...this.searchPrefs() }));
   }
 
   // Render may not write storage: the save runs in a turn of its own, queued once.

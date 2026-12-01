@@ -12,6 +12,7 @@ import { h_flex } from "gpui-base";
 import { spaces, agents, theme, run, window, shared, setShared, openOverlay, settings, readTextFile, appHome, checking } from "herdr";
 import { keyFor } from "./key-caption.js";
 import { menuFrame } from "./menu.js";
+import { newRequests } from "./request-queue.js";
 import { hiddenOf, toggleHidden, visibilityChoices } from "./visibility.js";
 
 const ITEMS = "awsome-statusline.items";
@@ -23,7 +24,6 @@ const SHOW_ITEM = "awsome-statusline.show";
 const CHANGES_REQUESTS = "awsome-changes.requests";
 // awsome-menu's status choices come here as requests (docs/REQUIREMENTS.md §4.0); see follow().
 const REQUESTS = "awsome-statusline.requests";
-const REQUEST_GRACE_MS = 5000;
 const LAST_WIDTH = "width";
 const ICON = (name) => `mods/awsome-statusline/icons/${name}.svg`;
 
@@ -160,13 +160,7 @@ export default class AwsomeStatusline extends View {
   // Runs first in render. A requester (awsome-menu) writes its own entry in REQUESTS; a new entry is
   // handled once, and its click is written after the frame. Only this bar's own click key is written.
   follow(cx) {
-    const fresh = [];
-    for (const [from, req] of Object.entries(shared(REQUESTS) ?? {})) {
-      const n = Number(req?.n);
-      if (!Number.isFinite(n) || n < this.startedAt - REQUEST_GRACE_MS || n <= (this.handled[from] ?? 0)) continue;
-      this.handled[from] = n;
-      if (req.kind === "click") fresh.push(req);
-    }
+    const fresh = newRequests(shared(REQUESTS), this.handled, this.startedAt).filter((req) => req.kind === "click");
     if (!fresh.length) return;
     cx.spawn(async (_cx) => {
       await null;

@@ -77,9 +77,7 @@ export function frameLook() {
     if (n.content?.tab && n.content.pane) pane = n.content.pane;
     for (const c of n.children ?? []) walk(c);
   };
-  try {
-    walk(layout());
-  } catch {}
+  walk(layout());
   const radius = Number(pane?.radius ?? 6);
   return { radius: Math.max(0, Math.min(6, Number.isFinite(radius) ? radius : 6)), header: Math.max(26, Math.min(40, Number(pane?.header?.height) || 30)) };
 }

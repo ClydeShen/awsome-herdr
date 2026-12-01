@@ -738,23 +738,19 @@ export const diffMethods = {
     const runs = new Map();
     let before = null;
     let after = null;
-    try {
-      if (this.rows.length <= WHOLE_FILE_LINES)
-        for (const row of this.rows) {
-          if (row.kind === "@" || row.kind === "marker") {
-            before = after = null;
-            continue;
-          }
-          if (!["+", "-", " ", "yours", "incoming"].includes(row.kind)) continue;
-          const result = tokenizeLine(row.text ?? "", language, row.kind === "-" ? before : after);
-          runs.set(row, result.runs);
-          if (row.kind === "-") before = result.state;
-          else if (row.kind === " ") before = after = result.state;
-          else after = result.state;
+    if (this.rows.length <= WHOLE_FILE_LINES)
+      for (const row of this.rows) {
+        if (row.kind === "@" || row.kind === "marker") {
+          before = after = null;
+          continue;
         }
-    } catch {
-      runs.clear();
-    }
+        if (!["+", "-", " ", "yours", "incoming"].includes(row.kind)) continue;
+        const result = tokenizeLine(row.text ?? "", language, row.kind === "-" ? before : after);
+        runs.set(row, result.runs);
+        if (row.kind === "-") before = result.state;
+        else if (row.kind === " ") before = after = result.state;
+        else after = result.state;
+      }
     this.syntaxFor = this.rows;
     this.syntaxRuns = runs;
   },
@@ -765,11 +761,7 @@ export const diffMethods = {
     if (this.syntaxFor !== this.rows) this.highlightRows();
     const runs = this.syntaxRuns.get(row);
     if (runs) return runs;
-    try {
-      return tokenizeLine(row.text ?? "", languageOf(this.path)).runs;
-    } catch {
-      return [{ text: row.text ?? "", kind: null }];
-    }
+    return tokenizeLine(row.text ?? "", languageOf(this.path)).runs;
   },
 
   // Text that isn't a token takes the theme's own colour on a change: the background and

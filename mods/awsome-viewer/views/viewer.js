@@ -3,6 +3,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Editor } from "gpui-base";
 import { focused, layout, panes, run, setShared, shared, spaces, theme } from "herdr";
+import { later as runLater } from "../later.js";
 import { isImage } from "../files/model.js";
 import { fileCacheKey } from "../files/cache.js";
 import { OPENING_MS, PRUNE_AFTER_MS, REQUESTS, viewerEntries } from "../actions/open.js";
@@ -155,7 +156,7 @@ export const viewerMethods = {
       if (this.slotNeedsSync()) this.later(cx, (cx) => this.syncSlotSpace(cx), "slotSpacePending");
       this.followSlotFrame(cx);
     }
-    this.followCleanup(cx);
+    if (this.cacheSweepNeeded()) this.later(cx, (cx) => this.sweepCache(cx), "cleanupPending");
     this.followPrune(cx);
     this.watch(
       cx,
@@ -217,17 +218,7 @@ export const viewerMethods = {
   // Queues fn as a task of its own, after this frame, then redraws. Work never starts in render.
   // The flag keeps one such task queued at a time; it clears first, so fn reads what changed meanwhile.
   later(cx, fn, flag) {
-    if (this[flag]) return;
-    this[flag] = true;
-    cx.spawn(async (cx) => {
-      await null;
-      this[flag] = false;
-      try {
-        fn(cx);
-      } finally {
-        cx.notify();
-      }
-    });
+    runLater(this, cx, fn, flag);
   },
 
   // Queues fn when key() differs from what it was when fn last ran. The key is taken again after
@@ -277,13 +268,6 @@ export const viewerMethods = {
       () => JSON.stringify(viewerEntries()),
       () => this.pruneViewers(),
     );
-  },
-
-  // Each cleanup retry follows its own state (cleanupDue): a cooldown is a timer, work is a task.
-  followCleanup(cx) {
-    const due = this.cleanupDue();
-    if (typeof due === "number") this.wakeIn(cx, "cleanup", due, (cx) => this.later(cx, (cx) => this.retryCleanup(cx), "cleanupPending"));
-    else if (due === "now") this.later(cx, (cx) => this.retryCleanup(cx), "cleanupPending");
   },
 
   // A claim is asked again when what it depends on changes: the focused tab, the panes and spaces,

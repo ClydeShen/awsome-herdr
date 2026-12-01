@@ -401,6 +401,7 @@ export const gitMethods = {
       } finally {
         this.busy = false;
         this.refresh(cx, { force: true });
+        this.drainAfterGit();
         cx.notify();
       }
     });
@@ -601,6 +602,7 @@ export const gitMethods = {
         this.busy = false;
         this.operation = null;
         this.refresh(cx, { force: true });
+        this.drainAfterGit();
         cx.notify();
       }
     });

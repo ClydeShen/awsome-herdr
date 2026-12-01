@@ -10,7 +10,7 @@ import { findNode } from "./find-node.js";
 import { TEXT } from "./ui.js";
 import { groupMethods } from "./groups.js";
 import { requestMethods } from "./requests.js";
-import { later } from "./later.js";
+import { later } from "../later.js";
 import { AVATAR_COLORS } from "./spaces-shared.js";
 import { gitMethods } from "./spaces-git.js";
 import { orderMethods } from "./spaces-order.js";

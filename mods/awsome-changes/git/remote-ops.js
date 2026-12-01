@@ -95,6 +95,7 @@ export const remoteOpsMethods = {
         this.reload = Date.now();
         setShared("awsome-changes.reload", { root, on: on ?? null, at: this.reload });
         this.refresh(cx, { force: true });
+        this.drainAfterGit();
         cx.notify();
       }
     });
@@ -239,12 +240,17 @@ export const remoteOpsMethods = {
   },
 
   // Runs fn once the running Git operation has finished.
-  afterGit(fn, cx) {
-    const wait = () => {
-      if (this.busy) cx.timer.after(250, wait);
-      else fn();
-    };
-    wait();
+  afterGit(fn) {
+    if (!this.busy) {
+      fn();
+      return;
+    }
+    this.afterBusy = [...(this.afterBusy ?? []), fn];
+  },
+
+  drainAfterGit() {
+    const next = this.afterBusy?.shift();
+    if (next) next();
   },
 
   // Changes this mod's own settings in its mod.json, as Awsome Config does: only if nobody changed
