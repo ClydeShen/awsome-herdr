@@ -3,6 +3,7 @@
 // tab: it records the tab it was opened in, and the sidebar and menus act through that.
 import { panes, run, shared, setShared, spaces } from "herdr";
 import { baseName } from "../files/model.js";
+import { closeSlotForSpace, patchSlotForSpace } from "../files/slot.js";
 import { hideSlot } from "./zoom.js";
 
 const VIEWERS = "awsome-viewer.viewers";
@@ -16,7 +17,8 @@ export const viewerEntries = () => shared(VIEWERS) ?? {};
 export const openMethods = {
   setViewer(id, change) {
     if (this.slot) {
-      setShared("awsome-viewer.slot", { ...shared("awsome-viewer.slot"), ...change });
+      const space = spaces().find((s) => s.active)?.id ?? null;
+      setShared("awsome-viewer.slot", patchSlotForSpace(shared("awsome-viewer.slot"), space, change));
       return;
     }
     const entries = viewerEntries();
@@ -120,11 +122,15 @@ export const openMethods = {
       cx.spawn(async () => {
         await this.handOverEdits();
         this.newViewer(file, space, false, { carry: true });
+        setShared("awsome-viewer.slot", closeSlotForSpace(shared("awsome-viewer.slot"), space));
+        this.slotPending = { want: false, until: Date.now() + 1000 };
         hideSlot();
       });
       return;
     }
     this.openInNewTab(file, cx);
+    setShared("awsome-viewer.slot", closeSlotForSpace(shared("awsome-viewer.slot"), space));
+    this.slotPending = { want: false, until: Date.now() + 1000 };
     hideSlot();
   },
 };

@@ -229,6 +229,7 @@ class AwsomeViewer extends View {
     this.syncFileWatch();
     if (refocused) this.fileDirty = true;
     if (!active) return;
+    if (this.slot) this.syncSlotSpace(cx);
     if (this.slot && !this.slotShown()) return;
     // A read still in flight keeps the mark, so the change is picked up on the next tick.
     if (this.reading || this.diffing) return;

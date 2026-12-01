@@ -782,7 +782,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 **结构**
 - `config/layouts/awsome.json` 在 `work-body` 里 `panel` 和 `main` 之间加一个 `preview` 块：`content: { mod: "awsome-viewer", props: { mode: "slot" } }`，**`size.weight 4`、`min 280`，不设 `max`，不用 `px`**，`hidden: true`，外观（`surface` 底、1px `border`、圆角 10）和 `panel` 相同；同时 `main` 改成 `size.weight 3`、`min 360`。**默认宽度的依据**（用户要求宽一点，参考 VS Code 的代码宽度）：VS Code 的 `editor.wordWrapColumn` 默认 80；80 列代码加 viewer 的 6 列行号区，在默认 14px 字体、viewer 的字符宽度系数 0.62 下约 770px。布局只能写权重，所以按用户的窗口宽度（工作区 1334px）取 4 : 3：文件面板收起时预览位约 762px（≈ 80 列），文件面板展开时预览位约 547px、`main` 约 410px，仍高于 `main` 的 `min 360`。数值登记在 `design/tokens.json` 的 `preview`。大小、是否显示由 Herdr 记住（`layouts/.state`），不由我们存。为什么用权重不用像素，见下面"开、关、响应式、布局变化"。
 - `awsome-viewer` 新增 `slot` 模式：读 `shared("awsome-viewer.slot")`（`{ space, file }`）显示文件，**不走 tab 的认领和清理逻辑**（`claimTab`、`pruneViewers` 都不碰，避免和现有注册表互相干扰）。格式、Markdown 预览、图片、代码、diff 标记、刷新全部沿用现有 viewer，一行不重写。头部多两个按钮：`Open in tab`（等于双击）、收起 ×（`layout.hide`，tooltip `Close preview (Esc)`）。
-- 记在 `slot` 里的 `space` 和当前 space 不同时，预览位显示空白（不写字），切回来再显示。
+- 预览位按 space 记住各自状态（`bySpace[spaceId]: { open, file, goto }`）：切到没有开预览的 space 时自动 `layout.hide("preview")`（不留空白框），切回原 space 自动 `layout.show("preview")` 恢复；两个 space 都开着预览时切换直接换文件。未保存修改在切走时静默暂存草稿、切回恢复。
 
 **打开**
 
@@ -821,7 +821,7 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 | 情况 | 决定 |
 |---|---|
 | 预览位是全局的，会不会越用越多 | 不会：全局只有一个，不随 tab 增加；关掉 tab 不影响它 |
-| 切到别的 space，它还显示上一个项目的文件 | 记着自己属于哪个 space，不是当前 space 就显示空白（不写字）；回来恢复 |
+| 切到别的 space，它还显示上一个项目的文件 | 按 space 记住各自预览状态：切到未开预览的 space 自动收起预览位（不留空白），切回原 space 自动恢复；两个 space 都有预览时原地换文件；未保存修改在切走时静默写入草稿、切回恢复 |
 | 同一个文件已经固定在某个 tab 里 | 单击仍在预览位里显示（只是看，不切 tab、不打断你在做的事）；双击、Enter 切到那个 tab |
 | Herdr 重启 | 显示与否、宽度由 Herdr 的布局状态恢复；预览位的文件由持久化的共享状态恢复，文件不在了就由 viewer 显示原因（沿用现有） |
 | 显示 / 收起预览位会让 `main` 里的终端重排 | 固有的一次性代价：用户不收起它就不再变，所以不是"每次单击一次"。无法避免，推迟 250ms 已让双击不白重排一次 |

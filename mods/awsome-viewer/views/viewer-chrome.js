@@ -2,6 +2,7 @@ import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { focused, layout, panes, setShared, shared, theme } from "herdr";
 import { baseName, hunkKey, isMarkdown } from "../files/model.js";
+import { closeSlotForSpace } from "../files/slot.js";
 import { editorId, foundEditors } from "../actions/outside.js";
 import { fileIcon, isLight } from "../files/file-icons.js";
 import { hideSlot, zoomIn, zoomOut, zoomState, zoomStillFits } from "../actions/zoom.js";
@@ -221,7 +222,12 @@ export const viewerChromeMethods = {
   },
 
   closeSlot(cx) {
-    const hide = () => hideSlot();
+    const hide = () => {
+      const space = this.activeSpaceId();
+      setShared("awsome-viewer.slot", closeSlotForSpace(shared("awsome-viewer.slot"), space));
+      this.slotPending = { want: false, until: Date.now() + 1000 };
+      hideSlot();
+    };
     if (this.dirty()) this.askToLetGo(cx, hide);
     else hide();
   },

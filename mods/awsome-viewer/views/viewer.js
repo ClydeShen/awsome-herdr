@@ -2,9 +2,11 @@
 // saved (docs/REQUIREMENTS.md section 4.8), following the file as it changes on disk.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Editor } from "gpui-base";
-import { focused, layout, panes, setShared, shared, spaces, theme } from "herdr";
+import { focused, layout, panes, run, setShared, shared, spaces, theme } from "herdr";
 import { isImage } from "../files/model.js";
 import { OPENING_MS, PRUNE_AFTER_MS, REQUESTS, viewerEntries } from "../actions/open.js";
+import { hideSlot } from "../actions/zoom.js";
+import { normalizeSlot, openSlotForSpace, patchSlotForSpace, reconcileSlotVisibility, slotForSpace, switchSlotSpace } from "../files/slot.js";
 import { TEXT, FileIcon, Icon, Message } from "./ui.js";
 import { LINE_BAR } from "./viewer-shared.js";
 import { gotoOf } from "../files/goto.js";
@@ -16,18 +18,96 @@ export const SLOT = "awsome-viewer.slot";
 export const SLOT_NODE = "preview";
 
 export const viewerMethods = {
+  activeSpaceId() {
+    return spaces().find((s) => s.active)?.id ?? null;
+  },
+
+  slotNodeHidden() {
+    const find = (node) => (node?.id === SLOT_NODE ? node : (node?.children ?? []).map(find).find(Boolean));
+    const node = find(layout());
+    return node ? Boolean(node.hidden) : true;
+  },
+
   // What this tab shows: the registry, then what it was opened with, after a restart.
   viewerEntry() {
-    if (this.slot) return shared(SLOT) ?? null;
+    if (this.slot) return slotForSpace(shared(SLOT), this.activeSpaceId());
     return viewerEntries()[this.viewerId] ?? null;
   },
 
-  // The preview column reads and draws a file only while it is shown and the file belongs to the
-  // space on screen; another space's file comes back when that space does.
+  // The preview column reads and draws a file only while it is shown and the active space has an
+  // open preview entry.
   slotShown() {
-    const entry = shared(SLOT);
-    const find = (node) => (node?.id === SLOT_NODE ? node : (node?.children ?? []).map(find).find(Boolean));
-    return !find(layout()).hidden && Boolean(entry?.file) && entry.space === spaces().find((s) => s.active).id;
+    const entry = this.viewerEntry();
+    return !this.slotNodeHidden() && Boolean(entry?.open && entry?.file);
+  },
+
+  slotNeedsSync() {
+    if (!this.slot) return false;
+    const active = this.activeSpaceId();
+    if (active !== this.slotSpace) return true;
+    const nodeHidden = this.slotNodeHidden();
+    const entry = slotForSpace(shared(SLOT), active);
+    if (this.slotPending) {
+      return Date.now() >= this.slotPending.until || this.slotPending.want !== nodeHidden;
+    }
+    return Boolean(nodeHidden && entry?.open);
+  },
+
+  syncSlotSpace(cx) {
+    if (!this.slot || this.closed) return;
+    const active = this.activeSpaceId();
+    const nodeHidden = this.slotNodeHidden();
+    if (this.slotSpace === undefined) {
+      this.slotSpace = active;
+      const raw = shared(SLOT);
+      const normalized = normalizeSlot(raw);
+      if (raw && !raw.bySpace) setShared(SLOT, normalized);
+      if (normalized.space && active && normalized.space !== active) {
+        const { next, wantOpen } = switchSlotSpace(normalized, active);
+        setShared(SLOT, next);
+        if (wantOpen && nodeHidden) {
+          this.slotPending = { want: true, until: Date.now() + 1000 };
+          run("layout.show", { id: SLOT_NODE });
+        } else if (!wantOpen && !nodeHidden) {
+          this.slotPending = { want: false, until: Date.now() + 1000 };
+          hideSlot();
+        }
+        cx?.notify();
+      }
+      return;
+    }
+    if (active !== this.slotSpace) {
+      const prev = this.slotSpace;
+      this.slotSpace = active;
+      let cur = shared(SLOT);
+      if (this.dirty() && prev) {
+        this.stashSlotDraft();
+        cur = patchSlotForSpace(cur, prev, { silentDraft: true });
+      }
+      const { next, wantOpen } = switchSlotSpace(cur, active);
+      setShared(SLOT, next);
+      if (wantOpen && nodeHidden) {
+        this.slotPending = { want: true, until: Date.now() + 1000 };
+        run("layout.show", { id: SLOT_NODE });
+      } else if (!wantOpen && !nodeHidden) {
+        this.slotPending = { want: false, until: Date.now() + 1000 };
+        hideSlot();
+      }
+      cx?.notify();
+      return;
+    }
+    const res = reconcileSlotVisibility({
+      slot: shared(SLOT),
+      activeSpaceId: active,
+      nodeHidden,
+      pending: this.slotPending,
+      now: Date.now(),
+    });
+    this.slotPending = res.pending;
+    if (res.changed) {
+      setShared(SLOT, res.slot);
+      cx?.notify();
+    }
   },
 
   // Runs as the tab opens, which is when the focused tab is its own.
@@ -69,7 +149,10 @@ export const viewerMethods = {
   // is queued with later(), and what waits for a clock arms a one-shot timer with wakeIn().
   follow(cx) {
     if (this.closed || this.startedAt === undefined) return;
-    if (this.slot) this.followSlotFrame(cx);
+    if (this.slot) {
+      if (this.slotNeedsSync()) this.later(cx, (cx) => this.syncSlotSpace(cx), "slotSpacePending");
+      this.followSlotFrame(cx);
+    }
     this.followCleanup(cx);
     this.followPrune(cx);
     this.watch(
@@ -116,7 +199,11 @@ export const viewerMethods = {
         asks.filter((r) => r.kind === "preview"),
         shared(SLOT)?.n ?? 0,
       );
-      if (ask) setShared(SLOT, { ...shared(SLOT), space: ask.space, file: ask.file, n: ask.n, goto: gotoOf(ask) });
+      if (ask) {
+        this.slotSpace = ask.space;
+        this.slotPending = { want: true, until: Date.now() + 1000 };
+        setShared(SLOT, openSlotForSpace(shared(SLOT), { space: ask.space, file: ask.file, n: ask.n, goto: gotoOf(ask) }));
+      }
       return;
     }
     const mine = asks.filter((r) => (r.kind === "show" || r.kind === "keep") && r.viewer === this.viewerId);
@@ -237,8 +324,8 @@ export const viewerMethods = {
           cx,
           () => {},
           () => {
-            const entry = shared(SLOT);
-            if (entry) setShared(SLOT, { ...entry, file: { ...this.file } });
+            const active = this.activeSpaceId();
+            if (active && this.file) setShared(SLOT, patchSlotForSpace(shared(SLOT), active, { file: { ...this.file } }));
           },
         );
         return;

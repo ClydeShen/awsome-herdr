@@ -142,8 +142,24 @@ export const viewerSaveMethods = {
     this.draftText = draft.text;
     this.draftAt = Date.now();
     // A tab the preview column handed its edits to says nothing; anything else tells you.
-    if (this.viewerEntry()?.carry) this.setViewer(this.viewerId, { carry: false });
+    const entry = this.viewerEntry();
+    if (entry?.carry) this.setViewer(this.viewerId, { carry: false });
+    else if (entry?.silentDraft) this.setViewer(this.viewerId, { silentDraft: false });
     else notify({ title: `Restored unsaved changes to ${baseName(file.path)}`, level: "info" });
+  },
+
+  // Silently save unsaved edits in the preview column when switching spaces, so returning
+  // restores them without prompting.
+  stashSlotDraft() {
+    if (!this.code || !this.editable() || !this.dirty()) return;
+    const file = this.file;
+    const { raw, eol } = this;
+    const text = this.code.value();
+    this.draftWork(() => writeDraft(file, { raw: this.deleted ? null : raw, text, eol }));
+    this.draftText = undefined;
+    this.code.set_value(this.base);
+    this.text = this.base;
+    this.eol = this.baseEol;
   },
 
   // The preview column's edits go to the new tab through a draft; the column goes back to the
