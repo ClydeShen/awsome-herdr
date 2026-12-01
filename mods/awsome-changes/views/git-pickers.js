@@ -243,14 +243,19 @@ export const gitPickerMethods = {
       apply: () => this.stashApply(false, value, cx),
       pop: () => this.stashApply(true, value, cx),
       view: () => this.viewStash(value, cx),
-      drop: () =>
-        this.openAsk({
-          reply: "git:drop-confirmed",
-          paths: [value],
-          text: { title: `Drop stash ${label.split("  ")[0]}?`, names: [label.split("  ").slice(1).join("  ") || value], action: "Drop stash", danger: true },
-        }),
+      drop: () => this.askDropStash(value, label),
     };
     return handlers[extra?.kind]?.();
+  },
+
+  askDropStash(ref, label = ref) {
+    const titleNum = label.startsWith("#") ? label.split("  ")[0] : ref.replace(/^stash@\{(\d+)\}$/, "#$1");
+    const desc = label.includes("  ") ? label.split("  ").slice(1).join("  ") : label;
+    this.openAsk({
+      reply: "git:drop-confirmed",
+      paths: [ref],
+      text: { title: `Drop stash ${titleNum}?`, names: [desc || ref], action: "Drop stash", danger: true },
+    });
   },
 
   // A row of the checkout picker: a command, a typed new name, a remote branch or a local one.
@@ -347,12 +352,33 @@ export const gitPickerMethods = {
   },
 
   stashApply(pop, ref, cx) {
-    this.gitOperation("stash", (root, on) => this.localRun("Stash", ["stash", pop ? "pop" : "apply", ref], root, on), cx);
+    this.gitOperation(
+      "stash",
+      async (root, on) => {
+        await this.localRun("Stash", ["stash", pop ? "pop" : "apply", ref], root, on);
+        if (this.selectedCommit?.stashRef === ref) {
+          this.closeCommit(cx);
+          this.setTab("changes", cx);
+        }
+      },
+      cx,
+    );
   },
 
   stashDrop(paths, cx) {
     const ref = paths?.[0];
-    if (ref) this.gitOperation("stash", (root, on) => this.localRun("Stash", ["stash", "drop", ref], root, on), cx);
+    if (!ref) return;
+    this.gitOperation(
+      "stash",
+      async (root, on) => {
+        await this.localRun("Stash", ["stash", "drop", ref], root, on);
+        if (this.selectedCommit?.stashRef === ref) {
+          this.closeCommit(cx);
+          this.setTab("changes", cx);
+        }
+      },
+      cx,
+    );
   },
 
   // The stash in History's details block (§4.6a): a stash is a commit, so its files and diffs show there.
@@ -362,8 +388,9 @@ export const gitPickerMethods = {
       try {
         const [commit] = await readLog((args) => this.git(args, root, on), 1, 0, [ref]);
         if (!commit) return;
+        if (this.tab !== "commit") this.selectedCommit = null;
         this.setTab("commit", cx);
-        this.openCommit({ ...commit, subject: `Stash ${ref.replace(/^stash@\{(\d+)\}$/, "#$1")} · ${commit.subject}` }, cx);
+        this.openCommit({ ...commit, stashRef: ref, subject: `Stash ${ref.replace(/^stash@\{(\d+)\}$/, "#$1")} · ${commit.subject}` }, cx);
       } catch (error) {
         this.note = `View stash failed: ${error.message}`;
       }

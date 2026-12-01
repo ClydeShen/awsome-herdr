@@ -20,6 +20,7 @@ export const commitBoxMethods = {
       .pb(8)
       .gap(8)
       .when(Boolean(this.inProgress), (el) => el.child(this.renderInProgressBanner(t)))
+      .when(!this.inProgress && Boolean(this.branchInfo?.detached), (el) => el.child(this.renderDetachedBanner(t)))
       .when(Boolean(this.note), (el) => el.child(this.renderNote(t)))
       .child(
         h_flex()
@@ -98,8 +99,39 @@ export const commitBoxMethods = {
       );
   },
 
-  // The error in place (§4.11 section 9): Run in terminal when Git needs a sign-in, and a ×.
+  renderDetachedBanner(t) {
+    const busy = Boolean(this.busy);
+    return v_flex()
+      .id("detached-banner")
+      .w_full()
+      .px(10)
+      .py(8)
+      .gap(6)
+      .rounded(8)
+      .border_1()
+      .border_color(t.border)
+      .bg(t.raised)
+      .child(div().text_size(P.text).font_medium().text_color(t.foreground).child("Detached HEAD"))
+      .child(
+        h_flex()
+          .gap(8)
+          .items_center()
+          .child(
+            TextButton({
+              id: "detached-create-branch",
+              label: "Create branch…",
+              primary: true,
+              disabled: busy,
+              onClick: (cx) => this.openBranchInput(null, "", cx),
+            }),
+          )
+          .child(TextButton({ id: "detached-switch-branch", label: "Switch branch…", disabled: busy, onClick: (cx) => this.openCheckoutPicker(cx) })),
+      );
+  },
+
+  // The error in place (§4.11 section 9): one-click recovery when known, and a ×.
   renderNote(t) {
+    const recovery = this.noteRecovery();
     return h_flex()
       .gap(8)
       .items_start()
@@ -112,8 +144,16 @@ export const commitBoxMethods = {
           .whitespace_normal()
           .child(this.note ?? ""),
       )
-      .when(Boolean(this.signIn), (el) => el.child(TextButton({ id: "note-terminal", label: "Run in terminal", onClick: () => this.runInTerminal() })))
+      .when(Boolean(recovery), (el) => el.child(TextButton({ id: "note-recovery", label: recovery.label, onClick: (cx) => recovery.run(cx) })))
       .child(PaneButton({ id: "note-close", icon: "x", label: "Dismiss", onClick: (cx) => this.dismissNote(cx) }));
+  },
+
+  noteRecovery() {
+    if (this.signIn || this.noteKind === "auth") return { label: "Run in terminal", run: () => this.runInTerminal() };
+    if (this.noteKind === "rejected") return { label: "Pull", run: (cx) => this.pullNow(cx) };
+    if (this.noteKind === "no-upstream") return { label: "Publish branch", run: (cx) => this.askPublish(cx) };
+    if (this.noteKind === "dirty") return { label: "Stash…", run: (cx) => this.openStashInput({ untracked: true }, cx) };
+    return null;
   },
 
   // Generating, a fallback's reason, or an instruction file that wasn't found (§4.11 section 7).

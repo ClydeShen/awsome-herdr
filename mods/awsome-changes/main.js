@@ -118,6 +118,22 @@ class AwsomeChanges extends View {
       this.at = -1;
       return;
     }
+    if (p.stashMenu) {
+      this.mode = "stash-menu";
+      this.stashMenu = p.stashMenu;
+      this.menuHandle = cx.focus_handle();
+      this.menuHandle.focus();
+      this.at = -1;
+      return;
+    }
+    if (p.commitFileMenu) {
+      this.mode = "commit-file-menu";
+      this.commitFileMenu = p.commitFileMenu;
+      this.menuHandle = cx.focus_handle();
+      this.menuHandle.focus();
+      this.at = -1;
+      return;
+    }
     if (p.overlay) {
       this.mode = "panel-key";
       if (!checking()) this.runPanelKey(p.overlay, cx);

@@ -2,7 +2,18 @@
 // commit and amend. The reads themselves are in git-reads.js.
 import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, notify } from "herdr";
 import { batchMatters } from "./watch-filter.js";
-import { readStatus, readFileStatus, readBranchAndRepo, readCommitted, readRemoteHead, readBehind, readLog, readCommitFiles, readRemotes } from "./reads.js";
+import {
+  readStatus,
+  readFileStatus,
+  readBranchAndRepo,
+  readCommitted,
+  readRemoteHead,
+  readBehind,
+  readLog,
+  readCommitFiles,
+  readRemotes,
+  readStashes,
+} from "./reads.js";
 import { readInProgress } from "./conflict-ops.js";
 import { layoutLanes } from "./model.js";
 import { commitFailureNotification } from "./ops.js";
@@ -101,6 +112,7 @@ export const gitMethods = {
     this.inProgress = null;
     this.mergePrefilled = null;
     this.files = [];
+    this.stashes = [];
     this.committed = null;
     this.path = null;
     this.rows = [];
@@ -109,6 +121,7 @@ export const gitMethods = {
     this.selection = null;
     this.error = null;
     this.note = null;
+    this.noteKind = null;
     this.stopWatching();
     this.resetCommits();
     if (this.input) {
@@ -200,10 +213,12 @@ export const gitMethods = {
     const inProgress = await readInProgress(this.gitDir, this.on);
     const committed = await readCommitted(git, this.committed, this.settings.limits.files);
     const { branch, repo } = await readBranchAndRepo(git);
+    const stashes = await readStashes(git);
     // The remotes matter only when there is no upstream: whether Publish Branch can be offered.
     const remotes = this.branchInfo?.upstream ? null : await readRemotes(git);
     if (!this.isCurrent(context)) return;
     this.inProgress = inProgress;
+    this.stashes = stashes;
     if (inProgress?.kind === "merge" && inProgress.mergeMessage && this.input && !this.message.trim() && this.mergePrefilled !== inProgress.mergeHead) {
       this.mergePrefilled = inProgress.mergeHead;
       this.message = inProgress.mergeMessage;
@@ -563,7 +578,7 @@ export const gitMethods = {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const files = await readCommitFiles((args) => this.git(args), commit.hash);
+        const files = await readCommitFiles((args) => this.git(args), commit.hash, commit.stashRef ?? null);
         if (token !== this.commitToken || !this.isCurrent(context)) return;
         this.commitFiles = files;
       } catch (error) {

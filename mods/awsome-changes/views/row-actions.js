@@ -56,6 +56,8 @@ function rowMenuEntries(m, act) {
   ];
 }
 
+const liveScope = (file, scope) => (scope !== "head" ? scope : file.unstaged ? "unstaged" : "staged");
+
 export const rowActionMethods = {
   openRowMenu(file, scope, key, cx) {
     this.point(key);
@@ -128,7 +130,7 @@ export const rowActionMethods = {
     const file = this.files.find((f) => f.path === path);
     if (!file) return;
     const abs = `${this.root}/${path}`;
-    if (action === "diff") this.pick(file, scope, cx);
+    if (action === "diff") this.pick(file, liveScope(file, scope), cx);
     if (action === "preview") this.openFile(path, cx);
     if (action === "open-head") this.pick(file, "head", cx);
     if (action === "accept-current") this.resolveWholeFile(path, "current", cx);

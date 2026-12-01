@@ -728,6 +728,21 @@
         "keys": "Esc",
         "code": ["closeOverlay(", "menuKey("]
       }
+    },
+    {
+      "id": "changes-stashes-group",
+      "mod": "awsome-changes",
+      "to": "a stash's details and in-place Pop/Apply/Drop actions from Changes",
+      "forward": {
+        "mouse": "click a stash row in Changes Stashes group",
+        "keys": "",
+        "code": ["addStashesGroup(", "viewStash("]
+      },
+      "back": {
+        "mouse": "Pop, Apply, Drop…, or Details Close button",
+        "keys": "Esc",
+        "code": ["stashApply(", "closeCommit("]
+      }
     }
   ]
 }

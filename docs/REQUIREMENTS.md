@@ -1678,6 +1678,10 @@ Comment: <body>
   - `Stash ▸` 补 `Stash staged`（`git stash push --staged`）与 `Drop all stashes…`（红色二次确认后 `git stash clear`）。
 - **History 提交右键菜单**（列表与图谱统一支持）：`Checkout`（`git switch --detach <hash>`，未提交改动时走 §4.11 的三选一确认）、`Create branch from…`（复用 §4.11 建分支输入框）、`Cherry pick`（`git cherry-pick <hash>`，冲突直接进 P7）、分隔线、`Copy full hash`。
 - **Open file (HEAD)**：变更文件右键菜单（非未跟踪/新增文件）补 `Open file (HEAD)`，以只读单栏视图展示 `git show HEAD:<path>` 内容（标签标题 `<name> (HEAD)`，禁用 inline review）。
+- **行为动线闭环（I13）**：
+  - **Stash**：`readCommitFiles` 对 `stashRef` 走 `git stash show --include-untracked`（Diff 回退 `^3` 未跟踪文件）；Stash 详情顶部提供 `Pop` / `Apply` / `Drop…` 原地操作，完成后自动关详情并切回 Changes；Changes 底部在 `stashes.length > 0` 时条件展示可折叠 `Stashes` 分组（点击打开详情，右键提供 `View` / `Pop` / `Apply` / `Drop…`）。
+  - **History / Commit Details**：详情顶部提供 `Create branch…` / `Cherry pick` / `Checkout` 原地按钮；文件行支持右键 `Open diff` / `Preview` / `Copy relative path`；任意操作遇到冲突自动切回 Changes 并展开 `Conflicts`。
+  - **Diff / HEAD / 游离 HEAD / 错误恢复**：`unstaged` / `staged` / `head` Diff 顶部提供原地 `Stage` / `Discard…` / `Unstage` / `Open diff` / `Preview`；游离 HEAD 在 Commit 框上方显示轻横幅（`Create branch…` / `Switch branch…`）；错误行按类型提供一键恢复（`Pull` / `Publish branch` / `Stash…` / `Run in terminal`）。
 
 ---
 

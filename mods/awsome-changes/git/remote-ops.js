@@ -70,6 +70,7 @@ export const remoteOpsMethods = {
     this.busy = true;
     this.operation = kind;
     this.note = null;
+    this.noteKind = null;
     this.signIn = null;
     cx.notify();
     cx.spawn(async (cx) => {
@@ -80,7 +81,13 @@ export const remoteOpsMethods = {
       } catch (failure) {
         if (this.isCurrent(context)) {
           this.note = failure?.message ?? String(failure);
+          this.noteKind = failure?.kind ?? null;
           this.signIn = failure?.signIn ? { args: failure.retry, root, on } : null;
+          if (failure?.kind === "conflict") {
+            this.tab = "changes";
+            localStorage.setItem("tab", "changes");
+            if (this.collapsed?.delete("conflict")) localStorage.setItem("collapsed", JSON.stringify([...this.collapsed]));
+          }
         }
       } finally {
         this.busy = false;
@@ -269,6 +276,7 @@ export const remoteOpsMethods = {
 
   dismissNote(cx) {
     this.note = null;
+    this.noteKind = null;
     this.signIn = null;
     cx.notify();
   },

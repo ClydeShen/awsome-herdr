@@ -57,6 +57,8 @@ export const sidebarMethods = {
     if (this.mode === "diff") return this.renderDiff();
     if (this.mode === "menu") return this.renderRowMenu();
     if (this.mode === "commit-menu") return this.renderHistoryCommitMenu();
+    if (this.mode === "stash-menu") return this.renderStashMenu();
+    if (this.mode === "commit-file-menu") return this.renderCommitFileMenu();
     if (this.mode === "ask") return this.renderAsk();
     if (this.mode === "more") return this.renderMoreMenu();
     if (this.mode === "pick") return this.renderPicker();

@@ -1,7 +1,7 @@
 import { div } from "gpui-kit";
-import { v_flex } from "gpui-base";
+import { v_flex, h_flex } from "gpui-base";
 import { theme, shared } from "herdr";
-import { fileTree, grouped } from "../git/model.js";
+import { fileTree, grouped, shortAgo } from "../git/model.js";
 import { gitColor, GIT_ORDER, GIT_WORD } from "../git-status.js";
 import { commentCountsByFile } from "../review-store.js";
 import { FileIcon, Message, PANEL as P, PaneButton } from "./ui.js";
@@ -32,6 +32,7 @@ export const changesListMethods = {
     this.addGroup(list, "conflict", "Conflicts", conflicts);
     this.addGroup(list, "staged", "Staged", staged);
     this.addGroup(list, "unstaged", "Unstaged", unstaged);
+    this.addStashesGroup(list);
     const limit = this.settings.limits.files;
     if (this.total > limit)
       list.child(
@@ -205,6 +206,51 @@ export const changesListMethods = {
     const width = this.panelWidth ?? 360;
     const chevron = flat ? 0 : P.chevron + P.treeGap;
     return width - 2 * (P.inset + P.rowPx) - depth * P.indent - chevron - P.fileIcon - 3 * P.treeGap - P.delta;
+  },
+
+  addStashesGroup(list) {
+    const stashes = this.stashes ?? [];
+    if (!stashes.length) return;
+    const collapsed = this.collapsed.has("stashes");
+    list.child(
+      GroupTitle({
+        id: "group-stashes",
+        open: !collapsed,
+        title: [div().flex_none().child("Stashes")],
+        count: grouped(stashes.length),
+        hovered: this.hoverKey === "group:stashes",
+        onHover: this.hover("group:stashes"),
+        actions: [],
+        onClick: (cx) => this.toggleGroup("stashes", cx),
+      }),
+    );
+    if (collapsed) return;
+    list.child(
+      v_flex()
+        .px(P.inset)
+        .children(stashes.map((s) => this.stashRow(s))),
+    );
+  },
+
+  stashRow(stash) {
+    const t = theme();
+    return h_flex()
+      .id(`stash-${stash.index}`)
+      .h(P.line)
+      .px(P.rowPx)
+      .gap(P.gap)
+      .items_center()
+      .rounded(P.radius)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => this.viewStash(stash.ref, cx))
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        this.openStashMenu(stash, cx);
+      })
+      .child(div().flex_none().text_size(P.secondary).text_color(t.muted).child(`#${stash.index}`))
+      .child(div().flex_1().min_w(0).truncate().text_size(P.body).child(stash.message))
+      .child(div().flex_none().text_size(P.secondary).text_color(t.dim).child(shortAgo(stash.at)));
   },
 
   ringed(key) {

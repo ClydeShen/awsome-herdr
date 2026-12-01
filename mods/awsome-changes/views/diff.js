@@ -8,6 +8,7 @@ import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.
 import { commentsForFile } from "../review-store.js";
 import { WHOLE_FILE_LINES, languageOf, syntaxColors, tokenizeLine } from "../syntax.js";
 import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL, UiIcon, isLightTheme, zoomScale } from "./ui.js";
+import { TextButton } from "./ui-controls.js";
 import { fileIcon } from "../file-icons.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
@@ -80,8 +81,8 @@ export const diffMethods = {
       at: Date.now(),
     };
     if (scope === "commit") {
-      const { hash, short, subject } = this.selectedCommit;
-      selected.commit = { hash, short, subject };
+      const { hash, short, subject, stashRef } = this.selectedCommit;
+      selected.commit = { hash, short, subject, stashRef: stashRef ?? null };
       selected.file = file;
     }
     if (scope === "committed") {
@@ -337,6 +338,18 @@ export const diffMethods = {
     const all = result.stdout.replace(/\r?\n$/, "").split(/\r?\n/);
     const first = all.findIndex((line) => line.startsWith("@@"));
     if (first >= 0) return all.slice(first);
+    if (this.scope === "commit" && this.commitRef?.stashRef) {
+      const untracked = await this.git(
+        ["--literal-pathspecs", "show", "--root", "--format=", "--no-ext-diff", "--no-textconv", "--no-color", `${this.commitRef.hash}^3`, "--", path],
+        root,
+        on,
+      );
+      if (untracked.code === 0) {
+        const uLines = untracked.stdout.replace(/\r?\n$/, "").split(/\r?\n/);
+        const uFirst = uLines.findIndex((line) => line.startsWith("@@"));
+        if (uFirst >= 0) return uLines.slice(uFirst);
+      }
+    }
     return [file.binary ? "Binary file changed" : "No text diff (mode or submodule change)"];
   },
 
@@ -424,6 +437,7 @@ export const diffMethods = {
     const showResult = Boolean(file?.conflict && this.resultRows?.length > 0);
     if (!this.layoutUsesOurHeader()) root.child(this.renderFileRow());
     if (file?.conflict) root.child(this.renderConflictBar(file));
+    else if (["unstaged", "staged", "head"].includes(this.scope)) root.child(this.renderScopeBar(file));
     if (this.error || this.note) root.child(Message(this.error || this.note, true));
     if (this.diffLoading && !this.rows.length) root.child(Message("Loading diff…"));
     if (showResult) {
@@ -457,6 +471,43 @@ export const diffMethods = {
       root.child(Message(`Showing the first ${limit} lines.`));
     }
     return root;
+  },
+
+  // In-place actions for unstaged, staged, and HEAD views (§4.11b).
+  renderScopeBar(file) {
+    const t = theme();
+    const busy = Boolean(this.busy);
+    const send = (action) => setShared("awsome-changes.row-action", { action, path: this.path, scope: this.scope, context: this.context, at: Date.now() });
+    const btns = [];
+    if (this.scope === "unstaged" && file) {
+      btns.push(TextButton({ id: "diff-stage", label: "Stage", primary: true, disabled: busy, onClick: () => send("stage") }));
+      btns.push(TextButton({ id: "diff-discard", label: "Discard…", disabled: busy, onClick: () => send("discard") }));
+    } else if (this.scope === "staged" && file) {
+      btns.push(TextButton({ id: "diff-unstage", label: "Unstage", disabled: busy, onClick: () => send("unstage") }));
+    } else if (this.scope === "head" && file) {
+      btns.push(TextButton({ id: "diff-open-diff", label: "Open diff", primary: true, onClick: () => send("diff") }));
+    }
+    btns.push(TextButton({ id: "diff-preview", label: "Preview", onClick: () => send("preview") }));
+    return h_flex()
+      .id("diff-scope-bar")
+      .h(36)
+      .flex_none()
+      .px(12)
+      .gap(8)
+      .items_center()
+      .bg(t.raised)
+      .border_b(1)
+      .border_color(t.border)
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .text_size(TEXT.small)
+          .text_color(t.muted)
+          .child(this.scope === "head" ? "Read-only HEAD" : this.scope === "staged" ? "Staged changes" : "Unstaged changes"),
+      )
+      .children(btns);
   },
 
   // For a layout that uses Herdr's own pane header.

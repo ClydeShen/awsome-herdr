@@ -117,6 +117,29 @@ export function historyCommitMenuEntries(m, act) {
   ];
 }
 
+// A stash row's right-click menu in Changes (docs/REQUIREMENTS.md §4.11b).
+export function stashMenuEntries(m, act) {
+  const busy = m.busy ? BUSY : null;
+  return [
+    { id: "view", label: "View stash", run: () => act("stash-view") },
+    "-",
+    { id: "pop", label: "Pop stash", disabled: Boolean(busy), reason: busy, run: () => act("stash-pop") },
+    { id: "apply", label: "Apply stash", disabled: Boolean(busy), reason: busy, run: () => act("stash-apply") },
+    "-",
+    { id: "drop", label: "Drop stash…", danger: true, disabled: Boolean(busy), reason: busy, run: () => act("stash-drop") },
+  ];
+}
+
+// A changed file's right-click menu inside Commit Details (docs/REQUIREMENTS.md §4.11b).
+export function commitFileMenuEntries(act) {
+  return [
+    { id: "diff", label: "Open diff", icon: UI("git-diff"), run: () => act("commit-file-diff") },
+    { id: "preview", label: "Preview", icon: UI("eye"), run: () => act("commit-file-preview") },
+    "-",
+    { id: "copy-rel", label: "Copy relative path", icon: UI("copy"), run: () => act("commit-file-copy-rel") },
+  ];
+}
+
 export const gitMenuMethods = {
   // Opens the menu under the pointer. The stash count is read first: it decides four entries.
   openMoreMenu(cx) {
@@ -221,6 +244,80 @@ export const gitMenuMethods = {
       .child(menuView({ id: "changes-commit-menu", entries, at: this.at, run: runEntry }));
   },
 
+  openStashMenu(stash, cx) {
+    if (!this.root || !stash) return;
+    const m = { ref: stash.ref, label: `#${stash.index}  ${stash.message}`, busy: Boolean(this.busy), context: this.context };
+    const entries = stashMenuEntries(m, () => {});
+    openOverlay({ mod: "awsome-changes", kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { stashMenu: m } });
+    cx.notify();
+  },
+
+  renderStashMenu() {
+    const close = () => closeOverlay(props().overlay);
+    const m = this.stashMenu;
+    const act = (id) =>
+      setShared("awsome-changes.row-action", {
+        action: `git:${id}`,
+        value: m.ref,
+        extra: { label: m.label },
+        context: m.context,
+        at: Date.now(),
+      });
+    const entries = stashMenuEntries(m, act);
+    const runEntry = (e) => {
+      close();
+      e.run();
+    };
+    return div()
+      .size_full()
+      .track_focus(this.menuHandle)
+      .on_key_down((ev, cx) => {
+        const next = menuKey(entries, this.at, ev.key, runEntry, close);
+        if (next === null) return;
+        this.at = next;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .child(menuView({ id: "changes-stash-menu", entries, at: this.at, run: runEntry }));
+  },
+
+  openCommitFileMenu(file, cx) {
+    if (!this.root || !file) return;
+    const m = { file, path: file.path, context: this.context };
+    const entries = commitFileMenuEntries(() => {});
+    openOverlay({ mod: "awsome-changes", kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { commitFileMenu: m } });
+    cx.notify();
+  },
+
+  renderCommitFileMenu() {
+    const close = () => closeOverlay(props().overlay);
+    const m = this.commitFileMenu;
+    const act = (id) =>
+      setShared("awsome-changes.row-action", {
+        action: `git:${id}`,
+        value: m.path,
+        extra: { file: m.file },
+        context: m.context,
+        at: Date.now(),
+      });
+    const entries = commitFileMenuEntries(act);
+    const runEntry = (e) => {
+      close();
+      e.run();
+    };
+    return div()
+      .size_full()
+      .track_focus(this.menuHandle)
+      .on_key_down((ev, cx) => {
+        const next = menuKey(entries, this.at, ev.key, runEntry, close);
+        if (next === null) return;
+        this.at = next;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .child(menuView({ id: "changes-commit-file-menu", entries, at: this.at, run: runEntry }));
+  },
+
   // A confirmation as a dialog copy (§2.6). `reply` is the action its yes hands back; the dialog's
   // "Don't ask again" and its extra button come back with it.
   openAsk({ reply, text, paths = [], extra = null }) {
@@ -303,10 +400,20 @@ export const gitMenuMethods = {
       "drop-all": () => this.askDropAllStashes(cx),
       "drop-all-confirmed": () => this.stashDropAll(cx),
       view: () => this.openStashPicker("view", cx),
+      "stash-view": () => this.viewStash(a.value, cx),
+      "stash-pop": () => this.stashApply(true, a.value, cx),
+      "stash-apply": () => this.stashApply(false, a.value, cx),
+      "stash-drop": () => this.askDropStash(a.value, a.extra?.label ?? a.value),
       "commit-checkout": () => this.switchTo({ detach: true, ref: a.value, name: a.extra?.short ?? a.value }, cx),
       "commit-create-branch": () => this.openBranchInput(a.value, "", cx),
       "commit-cherry-pick": () => this.cherryPickCommit(a.value, a.extra?.short ?? a.value, cx),
       "commit-copy-hash": () => {
+        cx.write_to_clipboard(a.value);
+        notify({ title: "Copied", body: a.value, level: "info", timeout: 2000 });
+      },
+      "commit-file-diff": () => a.extra?.file && this.selectedCommit && this.pick(a.extra.file, "commit", cx),
+      "commit-file-preview": () => this.openFile(a.value, cx),
+      "commit-file-copy-rel": () => {
         cx.write_to_clipboard(a.value);
         notify({ title: "Copied", body: a.value, level: "info", timeout: 2000 });
       },

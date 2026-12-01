@@ -39,6 +39,55 @@ export function messageMarkdown(commit) {
 }
 
 export const commitDetailsMethods = {
+  renderDetailActions(commit) {
+    if (commit.stashRef) {
+      return h_flex()
+        .id("stash-detail-actions")
+        .px(P.px)
+        .pt(8)
+        .gap(6)
+        .items_center()
+        .child(
+          TextButton({
+            id: "stash-pop",
+            label: "Pop",
+            primary: true,
+            disabled: Boolean(this.busy),
+            onClick: (cx) => this.stashApply(true, commit.stashRef, cx),
+          }),
+        )
+        .child(TextButton({ id: "stash-apply", label: "Apply", disabled: Boolean(this.busy), onClick: (cx) => this.stashApply(false, commit.stashRef, cx) }))
+        .child(
+          TextButton({ id: "stash-drop", label: "Drop…", disabled: Boolean(this.busy), onClick: () => this.askDropStash(commit.stashRef, commit.subject) }),
+        );
+    }
+    const busy = Boolean(this.busy);
+    return h_flex()
+      .id("commit-detail-actions")
+      .px(P.px)
+      .pt(8)
+      .gap(6)
+      .items_center()
+      .child(TextButton({ id: "commit-create-branch", label: "Create branch…", disabled: busy, onClick: (cx) => this.openBranchInput(commit.hash, "", cx) }))
+      .child(
+        TextButton({
+          id: "commit-cherry-pick",
+          label: "Cherry pick",
+          disabled: busy || Boolean(this.inProgress),
+          tip: this.inProgress ? "Finish the current Git operation first" : null,
+          onClick: (cx) => this.cherryPickCommit(commit.hash, commit.short, cx),
+        }),
+      )
+      .child(
+        TextButton({
+          id: "commit-checkout",
+          label: "Checkout",
+          disabled: busy,
+          onClick: (cx) => this.switchTo({ detach: true, ref: commit.hash, name: commit.short }, cx),
+        }),
+      );
+  },
+
   // A commit's details (§4.5b B1): the message, the author, time, hash and refs, then the files.
   // One scroll region. Two vertical lines: icons at x 10, text at x 30.
   renderCommitBody() {
@@ -84,6 +133,7 @@ export const commitDetailsMethods = {
                 .text_color(t.foreground),
             ),
         )
+        .child(this.renderDetailActions(commit))
         .child(
           v_flex()
             .pt(P.section)
@@ -238,6 +288,7 @@ export const commitDetailsMethods = {
         file.binary ? "Binary file" : "",
       ]),
       onHover: this.hover(key),
+      onMenu: (cx) => this.openCommitFileMenu(file, cx),
       onClick: (cx) => this.pick(file, "commit", cx),
     });
   },

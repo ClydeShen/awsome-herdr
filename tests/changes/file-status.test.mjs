@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileStatus } from "../../mods/awsome-changes/git/reads.js";
+import { commitFiles } from "../../mods/awsome-changes/git/model.js";
 
 // A fake `git` runner: answers each call by what the arguments ask for, and records the calls.
 function fakeGit({ status = "", cached = "", unstaged = "", code = 0, stderr = "" }) {
@@ -88,4 +89,9 @@ test("the path is literal and last, so names with brackets are not patterns", as
 test("a failed status read throws its message", async () => {
   const { git } = fakeGit({ code: 128, stderr: "fatal: boom" });
   await assert.rejects(readFileStatus(git, "a.js", "staged"), /fatal: boom/);
+});
+
+test("commitFiles ignores trailing CRLF emitted by git stash show -z", () => {
+  const files = commitFiles("2\t0\tstash-demo.txt\0\r\n", "A\0stash-demo.txt\0\r\n");
+  assert.deepEqual(files, [{ path: "stash-demo.txt", add: 2, del: 0, binary: false, status: "A", from: null }]);
 });

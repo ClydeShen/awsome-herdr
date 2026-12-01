@@ -412,12 +412,11 @@ export function layoutLanes(commits) {
 // Combine `show --numstat -z` and `show --name-status -z` output for one commit.
 // Binary files report "-" counts. Status falls back to M when a path is missing.
 // A commit's files from `--numstat -z` and `--name-status -z`, with renames (-M): a rename is
-// "R100\0old\0new" in name-status and "add\tdel\t\0old\0new" in numstat (§4.5b B1).
-export function commitFiles(numstat, nameStatus) {
+function commitStatusMap(nameStatus) {
   const status = new Map();
   const fields = nameStatus.split("\0");
   for (let i = 0; i < fields.length;) {
-    const code = fields[i];
+    const code = fields[i].trim();
     if (!code) break;
     if (code[0] === "R" || code[0] === "C") {
       status.set(fields[i + 2], { status: gitLetter(code[0]), from: fields[i + 1] });
@@ -427,16 +426,23 @@ export function commitFiles(numstat, nameStatus) {
       i += 2;
     }
   }
+  return status;
+}
+
+// "R100\0old\0new" in name-status and "add\tdel\t\0old\0new" in numstat (§4.5b B1).
+export function commitFiles(numstat, nameStatus) {
+  const status = commitStatusMap(nameStatus);
   const files = [];
   const parts = numstat.split("\0");
   for (let i = 0; i < parts.length; i++) {
-    if (!parts[i]) continue;
+    if (!parts[i].trim()) continue;
     const [add, del, inline] = parts[i].split("\t");
     let path = inline;
     if (!inline) {
       path = parts[i + 2];
       i += 2;
     }
+    if (!path) continue;
     const binary = add === "-";
     const named = status.get(path);
     files.push({

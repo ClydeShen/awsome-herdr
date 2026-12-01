@@ -1,7 +1,7 @@
 // Reading from Git, with no view state: each function takes a `git(args)` runner
 // and returns plain data. Nothing here fetches, so it all reads the last fetch.
 import { changedFiles, parseLog, commitFiles, githubRepo } from "./model.js";
-import { parseBranchLine } from "./ops.js";
+import { parseBranchLine, parseStashList, STASH_FORMAT } from "./ops.js";
 
 const NO_HELPERS = ["--no-renames", "--no-ext-diff", "--no-textconv"];
 // The committer (%cn, %ct) is shown when it isn't the author, as after a rebase (§4.5b B1).
@@ -155,9 +155,17 @@ export async function readLog(git, count, skip, revs = []) {
   return parseLog(log.stdout);
 }
 
-export async function readCommitFiles(git, hash) {
+export async function readStashes(git) {
+  const out = await git(["stash", "list", "-z", `--format=${STASH_FORMAT}`]);
+  return out.code === 0 ? parseStashList(out.stdout) : [];
+}
+
+export async function readCommitFiles(git, hash, stashRef = null) {
   // Together, --numstat and --name-status print only the last, so ask twice.
-  const show = (flag) => git(["show", "--diff-merges=first-parent", "--format=", "-M", "--no-ext-diff", "--no-textconv", flag, "-z", hash]);
+  const show = (flag) =>
+    stashRef
+      ? git(["stash", "show", "--include-untracked", "-M", "--no-ext-diff", "--no-textconv", flag, "-z", stashRef])
+      : git(["show", "--diff-merges=first-parent", "--format=", "-M", "--no-ext-diff", "--no-textconv", flag, "-z", hash]);
   const numstat = await show("--numstat");
   const names = await show("--name-status");
   if (numstat.code !== 0 || names.code !== 0) {
