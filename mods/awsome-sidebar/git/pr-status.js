@@ -113,13 +113,12 @@ export class PRStatusObserver {
       return [{ ...pr, repository: binding[1] }];
     }
 
-    const remotes = await git(["remote"]);
+    const remotes = await git(["remote", "-v"]);
     if (remotes.code !== 0) throw new Error("Cannot read Git remotes");
     const repositories = new Set();
-    for (const name of remotes.stdout.trim().split(/\r?\n/).filter(Boolean)) {
-      const result = await git(["remote", "get-url", name]);
-      if (result.code !== 0) throw new Error("Cannot read Git remote URL");
-      const repository = githubRepository(result.stdout);
+    for (const line of remotes.stdout.trim().split(/\r?\n/).filter(Boolean)) {
+      const url = line.split(/\s+/)[1];
+      const repository = url ? githubRepository(url) : null;
       if (repository) repositories.add(repository);
     }
 

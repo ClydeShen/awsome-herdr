@@ -91,7 +91,10 @@ async function discoverTerminals(on, cwd) {
   const out = [];
   const opt = { on, cwd: cwd || undefined, timeout: 10000 };
   if (!on && platform === "windows") {
-    const r = await exec("where.exe", ["pwsh", "powershell", "cmd", "bash"], opt).catch(() => null);
+    const [r, w] = await Promise.all([
+      exec("where.exe", ["pwsh", "powershell", "cmd", "bash"], opt).catch(() => null),
+      exec("wsl.exe", ["-l", "-q"], opt).catch(() => null),
+    ]);
     const found = String(r?.stdout ?? "")
       .split(/\r?\n/)
       .map((l) => l.trim())
@@ -102,7 +105,6 @@ async function discoverTerminals(on, cwd) {
     if (has("cmd.exe")) out.push({ id: "cmd", label: "Command Prompt", argv: ["cmd"] });
     const gitBash = found.find((p) => /git/i.test(p) && p.toLowerCase().endsWith(BACKSLASH + "bash.exe"));
     if (gitBash) out.push({ id: "gitbash", label: "Git Bash", argv: [gitBash, "--login", "-i"] });
-    const w = await exec("wsl.exe", ["-l", "-q"], opt).catch(() => null);
     const distros = String(w?.stdout ?? "")
       // oxlint-disable-next-line no-control-regex -- wsl.exe's distro list can carry NUL bytes, which this strips
       .replace(/\u0000/g, "")
@@ -112,8 +114,7 @@ async function discoverTerminals(on, cwd) {
     for (const d of distros) out.push({ id: `wsl-${d}`, label: d, argv: ["wsl.exe", "-d", d], tag: "WSL" });
     if (out[0]) out[0].default = true;
   } else {
-    const r = await exec("cat", ["/etc/shells"], opt).catch(() => null);
-    const sh = await exec("sh", ["-c", 'printf %s "$SHELL"'], opt).catch(() => null);
+    const [r, sh] = await Promise.all([exec("cat", ["/etc/shells"], opt).catch(() => null), exec("sh", ["-c", 'printf %s "$SHELL"'], opt).catch(() => null)]);
     const mine = String(sh?.stdout ?? "").trim();
     const seen = new Set();
     for (const path of String(r?.stdout ?? "")

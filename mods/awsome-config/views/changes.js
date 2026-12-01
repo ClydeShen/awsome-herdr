@@ -1,5 +1,5 @@
 import { mkdir } from "fs/promises";
-import { appHome, pickFiles, readTextFile, writeTextFile } from "herdr";
+import { appHome, pickFiles, readTextFile, window, writeTextFile } from "herdr";
 import { changedValues, equal, fieldsOf, editManifest, editFileList, getPath, rebind } from "../model.js";
 
 export const changesMethods = {

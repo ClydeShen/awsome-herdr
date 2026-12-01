@@ -153,6 +153,43 @@ class AwsomeConfig extends View {
     }
   }
 
+  async scanMod(name) {
+    const path = `${appHome()}/mods/${name}/mod.json`;
+    const keptPath = `${this.keptFolder()}/${name}.json`;
+    const [raw, schemaRaw, keptRaw] = await Promise.all([
+      readTextFile(path),
+      readTextFile(`${appHome()}/mods/${name}/mod.schema.json`),
+      readTextFile(keptPath),
+    ]);
+    if (raw === null) return { entry: { name, manifest: null, missing: true }, mod: null };
+    let manifest = null;
+    let error = null;
+    try {
+      manifest = JSON.parse(raw);
+    } catch (e) {
+      error = `mod.json isn't valid JSON, so nothing here can be changed until it's fixed: ${e.message}`;
+    }
+    const entry = { name, manifest };
+    let schema = null;
+    try {
+      schema = JSON.parse(schemaRaw ?? "null");
+    } catch {}
+    const fields = fieldsOf(schema, manifest?.settings, window()?.platform);
+    if (manifest && !fields.length) return { entry, mod: null };
+    if (!manifest && !schema?.properties?.settings && !/"settings"/.test(raw)) return { entry, mod: null };
+    let kept = null;
+    try {
+      kept = keptRaw ? JSON.parse(keptRaw) : null;
+    } catch {}
+    const mod = { name, path, raw, manifest, schema, fields, error, keptPath, keptRaw, kept, lost: {} };
+    if (manifest) {
+      mod.lost = lostValues(kept, fields, manifest);
+      // Nothing lost: the copy follows the file, including edits made by hand.
+      if (!Object.keys(mod.lost).length) await this.keep(mod);
+    }
+    return { entry, mod };
+  }
+
   async scan() {
     const { program, args } = pickListMods(`${appHome()}/mods`, window()?.platform);
     const listing = await exec(program, args, { timeout: 10000 });
@@ -160,47 +197,17 @@ class AwsomeConfig extends View {
       .split("\n")
       .map((n) => n.replace(/\/$/, ""))
       .filter(Boolean);
-    const mods = [];
-    const entries = [];
-    for (const name of names) {
-      const path = `${appHome()}/mods/${name}/mod.json`;
-      const raw = await readTextFile(path);
-      if (raw === null) {
-        entries.push({ name, manifest: null, missing: true });
-        continue;
-      }
-      let manifest = null;
-      let error = null;
-      try {
-        manifest = JSON.parse(raw);
-      } catch (e) {
-        error = `mod.json isn't valid JSON, so nothing here can be changed until it's fixed: ${e.message}`;
-      }
-      entries.push({ name, manifest });
-      let schema = null;
-      try {
-        schema = JSON.parse((await readTextFile(`${appHome()}/mods/${name}/mod.schema.json`)) ?? "null");
-      } catch {}
-      const fields = fieldsOf(schema, manifest?.settings, window()?.platform);
-      if (manifest && !fields.length) continue;
-      if (!manifest && !schema?.properties?.settings && !/"settings"/.test(raw)) continue;
-      const keptPath = `${this.keptFolder()}/${name}.json`;
-      const keptRaw = await readTextFile(keptPath);
-      let kept = null;
-      try {
-        kept = keptRaw ? JSON.parse(keptRaw) : null;
-      } catch {}
-      const mod = { name, path, raw, manifest, schema, fields, error, keptPath, keptRaw, kept, lost: {} };
-      if (manifest) {
-        mod.lost = lostValues(kept, fields, manifest);
-        // Nothing lost: the copy follows the file, including edits made by hand.
-        if (!Object.keys(mod.lost).length) await this.keep(mod);
-      }
-      mods.push(mod);
-    }
-    mods.sort((a, b) => this.titleOf(a).localeCompare(this.titleOf(b)));
-    const installed = installedRows(entries, shippedMods(await this.readJson(`${appHome()}/installed.json`)));
-    const keys = await this.readJson(`${appHome()}/keys.json`);
+    const [scanned, installedRaw, keys] = await Promise.all([
+      Promise.all(names.map((name) => this.scanMod(name))),
+      this.readJson(`${appHome()}/installed.json`),
+      this.readJson(`${appHome()}/keys.json`),
+    ]);
+    const entries = scanned.map((s) => s.entry);
+    const mods = scanned
+      .map((s) => s.mod)
+      .filter(Boolean)
+      .sort((a, b) => this.titleOf(a).localeCompare(this.titleOf(b)));
+    const installed = installedRows(entries, shippedMods(installedRaw));
     const shown = layout();
     const shape = (list, rows, k, l) => JSON.stringify([list.map((m) => [m.name, m.raw, m.keptRaw]), rows, k, l]);
     const before = shape(this.mods, this.installed, this.keys, this.layout);

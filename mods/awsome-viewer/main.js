@@ -104,6 +104,7 @@ class AwsomeViewer extends View {
       this.setViewer(this.viewerId, { space: p.space, file: p.file, preview: p.preview, tab: null, others: p.others, at: p.at, goto: p.goto ?? null });
     this.viewerSpace = p.space;
     this.viewerFile = p.file;
+    this.lastStatusClickAt = shared("awsome-statusline.click")?.at ?? 0;
     this.gutterOn = DEFAULT_SETTINGS.gutter;
     this.markdownDefault = DEFAULT_SETTINGS.markdown;
     this.wrapSetting = DEFAULT_SETTINGS.wrap;

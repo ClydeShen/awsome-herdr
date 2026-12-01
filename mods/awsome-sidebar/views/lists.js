@@ -103,7 +103,11 @@ export class Lists {
     // One row lit: a space whose focused agent or tab shows beneath it leaves it to that row.
     this.spaces.quiet = (w) => all.some((a) => a.space === w.id && a.focused) || w.tabs.some((tab) => tab.id === shownTab && plain(tab));
     const body = this.spaces.body(t, false, snap);
-    setAgentOrder(order);
+    const orderKey = order.join("\0");
+    if (orderKey !== this.lastAgentOrderKey) {
+      this.lastAgentOrderKey = orderKey;
+      setAgentOrder(order);
+    }
     return root.child(body);
   }
 

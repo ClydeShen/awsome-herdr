@@ -142,13 +142,13 @@ export const viewerStatusMethods = {
   // otherwise be refused: a click moves focus off the editor.
   clickWaiting() {
     const click = shared(CLICK);
-    return Boolean(click?.item?.startsWith(ITEM_PREFIX) && this.isActive() && this.code);
+    return Boolean(click?.item?.startsWith(ITEM_PREFIX) && click.at > (this.lastStatusClickAt ?? 0) && this.isActive() && this.code);
   },
 
   takeStatusClick(cx) {
+    if (!this.clickWaiting()) return;
     const click = shared(CLICK);
-    if (!click?.item?.startsWith(ITEM_PREFIX) || !this.isActive() || !this.code) return;
-    setShared(CLICK, null);
+    this.lastStatusClickAt = click.at;
     this.statusClick(click, cx);
   },
 

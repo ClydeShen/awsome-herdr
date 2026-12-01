@@ -1,6 +1,6 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
-import { theme, notify, shared } from "herdr";
+import { theme, notify } from "herdr";
 import { grouped, stamp, stampFull, timeAgo } from "../git/model.js";
 import { gitColor, GIT_WORD } from "../git-status.js";
 import { codeFont, FileIcon, PANEL as P, PaneButton, UiIcon } from "./ui.js";
@@ -267,7 +267,7 @@ export const commitDetailsMethods = {
     const parts = file.path.split("/");
     const name = parts.pop();
     const key = `commit-file:${file.path}`;
-    const open = shared("awsome-changes.selection");
+    const open = this.activeSelection();
     return TreeRow({
       id: key,
       flat: true,

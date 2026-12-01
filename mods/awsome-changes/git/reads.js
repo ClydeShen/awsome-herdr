@@ -18,18 +18,19 @@ export async function readRemotes(git) {
 // `--branch` adds a first record with the branch, its upstream and how far apart they are
 // (§4.11), so the sync counts cost no extra process.
 export async function readStatus(git) {
-  const status = await git(["status", "--porcelain=v1", "-z", "--branch", "--no-renames", "--untracked-files=all"]);
+  const [status, staged, unstaged, head] = await Promise.all([
+    git(["status", "--porcelain=v1", "-z", "--branch", "--no-renames", "--untracked-files=all"]),
+    git(["diff", "--cached", "--numstat", "-z", ...NO_HELPERS]),
+    git(["diff", "--numstat", "-z", ...NO_HELPERS]),
+    git(["rev-parse", "--verify", "HEAD"]),
+  ]);
   if (status.code !== 0) throw Error(status.stderr || "Cannot read changes");
+  if (staged.code !== 0) throw Error(staged.stderr || "Cannot read change statistics");
+  if (unstaged.code !== 0) throw Error(unstaged.stderr || "Cannot read change statistics");
   const records = status.stdout.split("\0");
   const branchInfo = parseBranchLine(records[0] ?? "");
   const entries = branchInfo ? records.slice(1).join("\0") : status.stdout;
 
-  const staged = await git(["diff", "--cached", "--numstat", "-z", ...NO_HELPERS]);
-  const unstaged = await git(["diff", "--numstat", "-z", ...NO_HELPERS]);
-  if (staged.code !== 0) throw Error(staged.stderr || "Cannot read change statistics");
-  if (unstaged.code !== 0) throw Error(unstaged.stderr || "Cannot read change statistics");
-
-  const head = await git(["rev-parse", "--verify", "HEAD"]);
   return {
     files: changedFiles(entries, [staged.stdout, unstaged.stdout]),
     hasHead: head.code === 0,
@@ -60,9 +61,8 @@ export async function readFileStatus(git, path, scope) {
 
 // The current branch, and "owner/repo" when origin is on GitHub.
 export async function readBranchAndRepo(git) {
-  const branch = await git(["rev-parse", "--abbrev-ref", "HEAD"]);
   // shortcut: only GitHub remotes get a commit link, upgrade when another host is needed.
-  const origin = await git(["remote", "get-url", "origin"]);
+  const [branch, origin] = await Promise.all([git(["rev-parse", "--abbrev-ref", "HEAD"]), git(["remote", "get-url", "origin"])]);
   return {
     branch: branch.code === 0 ? branch.stdout.trim() : null,
     repo: origin.code === 0 ? githubRepo(origin.stdout) : null,
@@ -91,16 +91,17 @@ export async function readCommitted(git, previous, fileLimit) {
     const against = await comparisonRef(git);
     if (!against) return null;
 
-    const base = await git(["merge-base", "HEAD", against.ref]);
-    const head = await git(["rev-parse", "--verify", "HEAD"]);
+    const [base, head] = await Promise.all([git(["merge-base", "HEAD", against.ref]), git(["rev-parse", "--verify", "HEAD"])]);
     if (base.code !== 0 || head.code !== 0) return null;
     const from = base.stdout.trim();
     const key = `${from}:${head.stdout.trim()}`;
     if (previous?.key === key) return previous;
 
-    const numstat = await git(["diff", ...NO_HELPERS, "--numstat", "-z", from, "HEAD"]);
-    const names = await git(["diff", ...NO_HELPERS, "--name-status", "-z", from, "HEAD"]);
-    const commits = await git(["rev-list", `${from}..HEAD`]);
+    const [numstat, names, commits] = await Promise.all([
+      git(["diff", ...NO_HELPERS, "--numstat", "-z", from, "HEAD"]),
+      git(["diff", ...NO_HELPERS, "--name-status", "-z", from, "HEAD"]),
+      git(["rev-list", `${from}..HEAD`]),
+    ]);
     if (numstat.code !== 0 || names.code !== 0 || commits.code !== 0) return null;
 
     const files = commitFiles(numstat.stdout, names.stdout);
@@ -128,8 +129,7 @@ export async function readRemoteHead(git, committed) {
 
   const base = await git(["merge-base", "HEAD", ref]);
   if (base.code !== 0) return null;
-  const behind = await git(["rev-list", "--count", `HEAD..${ref}`]);
-  const ahead = await git(["rev-list", `${base.stdout.trim()}..HEAD`]);
+  const [behind, ahead] = await Promise.all([git(["rev-list", "--count", `HEAD..${ref}`]), git(["rev-list", `${base.stdout.trim()}..HEAD`])]);
   if (behind.code !== 0 || ahead.code !== 0) return null;
 
   return {

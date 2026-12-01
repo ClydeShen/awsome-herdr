@@ -77,15 +77,19 @@ export const askMethods = {
     // The report is the dialog's own box, which openOverlay sized to the confirmation's height.
     return div()
       .size_full()
-      .on_size_change((s) =>
+      .on_size_change((s) => {
+        const width = Math.round(s.width);
+        const height = Math.round(s.height);
+        if (this.lastAskSize?.scope === kind && this.lastAskSize.width === width && this.lastAskSize.height === height) return;
+        this.lastAskSize = { scope: kind, width, height };
         setShared("awsome-viewer.rendered", {
           scope: kind,
-          width: Math.round(s.width),
-          height: Math.round(s.height),
+          width,
+          height,
           expected: { width: CONFIRM.width, height: confirmHeight(question) },
           at: Date.now(),
-        }),
-      )
+        });
+      })
       .track_focus(this.askFocus)
       .on_key_down((e, cx) => {
         if (

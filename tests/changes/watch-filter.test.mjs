@@ -34,6 +34,10 @@ test("backslashes and drive-letter case are the same path", () => {
   const sorted = sortPaths([["c:", "repo", "src", "a.js"].join(BACKSLASH)], ROOT);
   assert.equal(sorted.all, false);
   assert.deepEqual(sorted.worktree, ["src/a.js"]);
+
+  const verbatim = sortPaths([`${BACKSLASH}${BACKSLASH}?${BACKSLASH}${["c:", "repo", "src", "b.js"].join(BACKSLASH)}`], ROOT);
+  assert.equal(verbatim.all, false);
+  assert.deepEqual(verbatim.worktree, ["src/b.js"]);
 });
 
 test("a batch only under an ignored top-level folder does not matter, in one check", async () => {

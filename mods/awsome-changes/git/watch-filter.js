@@ -7,7 +7,11 @@ const QUIET_GIT = [/^objects\//, /^logs\//, /^refs\/awsome-changes\//, /\.lock$/
 // More paths than this left after the top-level check: reading again is cheaper than asking.
 const MAX_CHECKED = 200;
 
-const clean = (path) => path.replace(SLASH, "/").replace(/\/$/, "");
+const clean = (path) =>
+  path
+    .replace(SLASH, "/")
+    .replace(/^\/+\?\//, "")
+    .replace(/\/$/, "");
 
 // Splits a batch into what needs a check: `all` when the batch can't be judged path by path,
 // `git` when Git's own state changed, and the worktree paths relative to the root.

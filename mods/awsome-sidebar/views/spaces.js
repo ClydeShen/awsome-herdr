@@ -135,7 +135,11 @@ export class Spaces {
     const now = Date.now();
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
-    if (inFront()) {
+    const front = inFront();
+    const refocused = front && this.wasInFront === false;
+    this.wasInFront = front;
+    if (front && (refocused || now - (this.lastDueCheckAt ?? 0) >= 1000)) {
+      this.lastDueCheckAt = now;
       const snap = this.snapshot(sp);
       if (this.settings.pull_request_status) this.prObserver.refresh(this.placesOf(snap), cx);
       const due = this.due(now, snap);

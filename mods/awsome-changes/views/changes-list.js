@@ -1,6 +1,6 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, shared } from "herdr";
+import { theme } from "herdr";
 import { fileTree, grouped, shortAgo } from "../git/model.js";
 import { gitColor, GIT_ORDER, GIT_WORD } from "../git-status.js";
 import { commentCountsByFile } from "../review-store.js";
@@ -140,7 +140,7 @@ export const changesListMethods = {
     const name = parts.pop();
     const stats = scope === "staged" ? file.stagedStats : scope === "unstaged" ? file.unstagedStats : file;
     const status = (SCOPE_STATUS[scope] ?? ((f) => f.status))(file) ?? (file.conflict ? "U" : null);
-    const open = shared("awsome-changes.selection");
+    const open = this.activeSelection();
     const key = `file:${scope}:${file.path}`;
     this.navRows.push({ key, file, scope });
     const hovered = this.hoverKey === key;

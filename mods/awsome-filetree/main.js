@@ -138,9 +138,15 @@ class FileTree extends View {
 
   // The settings the view draws with, read at start. A broken mod.json keeps the defaults.
   async readSettings(cx) {
+    const [ownRaw, viewerManifest, changesManifest, loaded] = await Promise.all([
+      readTextFile(`${appHome()}/mods/${NAME}/mod.json`).catch(() => null),
+      readTextFile(`${appHome()}/mods/awsome-viewer/mod.json`).catch(() => null),
+      readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null),
+      loadSettings(NAME, { confirm: { delete: true }, limits: SEARCH_DEFAULTS }),
+    ]);
     let modSettings = {};
     try {
-      modSettings = JSON.parse(await readTextFile(`${appHome()}/mods/${NAME}/mod.json`))?.settings ?? {};
+      modSettings = JSON.parse(ownRaw)?.settings ?? {};
     } catch {}
     // The schema limits these (mod.schema.json), so they are taken as given.
     const { preview = "slot", previewDelay = 250, double = "awsome-viewer" } = modSettings.open ?? {};
@@ -150,8 +156,8 @@ class FileTree extends View {
     const rowCfg = modSettings.row ?? {};
     this.statusLetter = Boolean(rowCfg.statusLetter);
     // open.double "awsome-viewer" needs Awsome Viewer; without it, the preview here.
-    this.hasAwsomeViewer = Boolean(await readTextFile(`${appHome()}/mods/awsome-viewer/mod.json`).catch(() => null));
-    const changesInstalled = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
+    this.hasAwsomeViewer = Boolean(viewerManifest);
+    const changesInstalled = Boolean(changesManifest);
     this.hasAwsomeChanges = changesInstalled;
     this.gitDecor = gitDecorOn(rowCfg.git, changesInstalled);
     this.detail ??= Boolean(rowCfg.detail);
@@ -159,7 +165,6 @@ class FileTree extends View {
     this.lineDelta = rowCfg.lineDelta !== false;
     this.recentMinutes = typeof rowCfg.recentMinutes === "number" && rowCfg.recentMinutes >= 0 ? rowCfg.recentMinutes : 10;
     this.detailMinWidth = typeof rowCfg.detailMinWidth === "number" && rowCfg.detailMinWidth >= 100 ? rowCfg.detailMinWidth : 300;
-    const loaded = await loadSettings(NAME, { confirm: { delete: true }, limits: SEARCH_DEFAULTS });
     this.confirmDelete = loaded.settings.confirm.delete;
     this.limits = loaded.settings.limits;
     cx.notify();
@@ -464,12 +469,13 @@ class FileTree extends View {
   }
 
   tick(cx) {
+    if (window()?.active === false) return;
     if (this.rowDisplayState().column === "size" && this.view === "tree") this.pumpSizes(cx);
   }
 
   // The 1 s size tick runs only while the size column is shown: started and cancelled with that setting.
   syncSizeTimer(cx) {
-    const need = this.rowDisplayState().column === "size";
+    const need = !windows(this.on) && this.rowDisplayState().column === "size";
     if (need && !this.sizeTimer) this.sizeTimer = cx.timer.every(1000, (cx) => this.tick(cx));
     else if (!need && this.sizeTimer) {
       this.sizeTimer.cancel();

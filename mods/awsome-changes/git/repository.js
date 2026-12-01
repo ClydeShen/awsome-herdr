@@ -329,7 +329,7 @@ export const gitMethods = {
           state.request = watchFolder(root);
           // A change is only marked: the poll's tick reads once for a whole burst, and not while
           // the window is inactive (as Herdr's own Changes does; main.js pollIfDue).
-          const git = (args) => exec("git", args, { cwd: root });
+          const git = (args) => this.git(args, root, null);
           if (await batchMatters(git, paths, root)) {
             this.changed = true;
             this.changedAt = Date.now();

@@ -16,12 +16,13 @@ const narrow = () => (findNode(layout(), "sidebar")?.size?.px ?? Infinity) < 160
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
   const width = findNode(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
+  const wasNarrow = narrow();
+  if (!wasNarrow && shared("sidebar.width") !== width) setShared("sidebar.width", width);
   // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
+  if (shared("sidebar.collapsed") !== !wasNarrow) setShared("sidebar.collapsed", !wasNarrow);
   run("layout.resize", {
     id: "sidebar",
-    px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44,
+    px: wasNarrow ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44,
   });
 }
 

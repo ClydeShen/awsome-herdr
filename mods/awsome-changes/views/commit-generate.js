@@ -123,11 +123,13 @@ export const commitGenerateMethods = {
     const staged = this.stagedCount > 0;
     // Staged changes, else every change (HEAD may not exist yet in a new repository).
     const against = !staged && this.hasHead ? ["HEAD"] : ["--cached"];
-    const diff = await git(["diff", ...against, ...NO_DIFF]);
     const untracked = staged ? [] : this.allFiles.filter((f) => f.fresh).map((f) => `New file: ${f.path}`);
-    const subjects = await git(["log", "-5", "--format=%s"]);
+    const [diff, subjects, instructions] = await Promise.all([
+      git(["diff", ...against, ...NO_DIFF]),
+      git(["log", "-5", "--format=%s"]),
+      this.readInstructions(root, on),
+    ]);
     const { text, truncated } = truncateDiff([diff.stdout, ...untracked].filter(Boolean).join("\n"), diffLimit(this.gitPlatform(on), agent.key));
-    const instructions = await this.readInstructions(root, on);
     const prompt = messagePrompt({
       repo: this.repoName(),
       branch: this.branchInfo?.branch ?? this.branch ?? "",

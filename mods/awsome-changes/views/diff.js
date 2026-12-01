@@ -76,6 +76,11 @@ export const diffMethods = {
     return panes().find((p) => p.mod === "awsome-changes" && ids.has(p.tab))?.tab;
   },
 
+  activeSelection() {
+    const space = spaces().find((s) => s.active);
+    return space ? ((shared("awsome-changes.diff-tabs") ?? {})[space.id]?.selection ?? null) : null;
+  },
+
   openDiffSelection(space, source, context, root, on, file, scope, cx) {
     const selected = {
       context,
@@ -100,7 +105,6 @@ export const diffMethods = {
     const name = scope === "head" ? `${baseName} (HEAD)` : baseName;
     // Published before the tab opens so its copy sees the latest pick. The
     // pending time keeps rapid clicks from opening two tabs.
-    setShared("awsome-changes.selection", selected);
     setShared("awsome-changes.diff-tabs", {
       ...entries,
       [space.id]: {
