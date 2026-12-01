@@ -92,6 +92,7 @@ export const viewerChromeMethods = {
       this.setViewer(this.viewerId, { markdown: view });
       cx.notify();
     };
+    const canAiEdit = this.editable() && !previewing && !this.gutterOn && !this.aiReviewActive();
     // Only changes that replaced something have old lines to show.
     const openable = this.gutterOn && !previewing ? (this.hunks ?? []).filter((hunk) => hunk.old.length).map(hunkKey) : [];
     const allOpen = openable.length > 0 && openable.every((key) => this.openHunks.has(key));
@@ -100,6 +101,17 @@ export const viewerChromeMethods = {
       .flex_none()
       .gap(6)
       .items_center()
+      .when(canAiEdit, (el) =>
+        el.child(
+          PaneButton({
+            id: "viewer-ai-edit",
+            icon: "sparkle",
+            label: "Edit with agent",
+            active: Boolean(this.aiBarOpen || this.aiWaiting),
+            onClick: (cx) => this.openAiBar(cx),
+          }),
+        ),
+      )
       .when(markdown, (el) =>
         el.child(
           h_flex()
@@ -152,9 +164,9 @@ export const viewerChromeMethods = {
       .when(Boolean(openIn), (el) => el.child(openIn));
   },
 
-  // Whether this viewer has the keyboard: its editor, its line bar, or the column itself.
+  // Whether this viewer has the keyboard: its editor, its line bar, its AI bar, or the column itself.
   hasKeyboard() {
-    return Boolean(this.editorFocused || this.lineFocused || this.slotFocus?.is_focused());
+    return Boolean(this.editorFocused || this.lineFocused || this.aiFocused || this.slotFocus?.is_focused());
   },
 
   // The preview column draws its own focus border (a layout block's `focus` only follows panes)

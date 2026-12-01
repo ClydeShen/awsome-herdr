@@ -743,6 +743,36 @@
         "keys": "Esc",
         "code": ["stashApply(", "closeCommit("]
       }
+    },
+    {
+      "id": "viewer-ai-edit-bar",
+      "mod": "awsome-viewer",
+      "to": "the AI edit instruction bar under the viewer header",
+      "forward": {
+        "mouse": "click Edit with agent button",
+        "keys": "Ctrl+K (Cmd+K)",
+        "code": ["openAiBar(", "aiEditBar("]
+      },
+      "back": {
+        "mouse": "Close or Cancel button",
+        "keys": "Esc",
+        "code": ["closeAiBar(", "Close (Esc)"]
+      }
+    },
+    {
+      "id": "viewer-ai-review",
+      "mod": "awsome-viewer",
+      "to": "the in-place hunk review view for agent edits",
+      "forward": {
+        "mouse": "send instruction and wait for agent file edit",
+        "keys": "Enter in AI edit bar",
+        "code": ["onDiskTextForAi(", "aiReviewView("]
+      },
+      "back": {
+        "mouse": "Done, Keep all, Revert all, or resolve the last hunk",
+        "keys": "Esc",
+        "code": ["finishAiReview(", "keepAllHunks(", "revertAllHunks("]
+      }
     }
   ]
 }

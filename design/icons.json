@@ -199,8 +199,8 @@
       "labels": ["Publish branch"]
     },
     "sparkle": {
-      "meaning": "generate with AI",
-      "labels": ["Generate commit message"]
+      "meaning": "generate or edit with AI",
+      "labels": ["Generate commit message", "Edit with agent"]
     },
     "file-text": {
       "meaning": "the instructions an agent follows",

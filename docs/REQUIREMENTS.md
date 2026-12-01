@@ -1415,6 +1415,25 @@ New file、New folder 没有默认键（VS Code 的资源管理器也没有）�
 
 ---
 
+### 4.8b awsome-viewer：AI 改代码（P6c；规格与实现 2026-12-01，交互待你试）
+
+**边界**（§4.0）：全部由 `awsome-viewer` 独立完成，不依赖 `awsome-changes` 也不写 Git；即使文件已有未提交改动或不在 Git 仓库内，也能精准隔离“本次 agent 改动”。只支持本机可编辑文件（远程与截断文件只读、`writeTextFile` 无 `on`）。因 Herdr `EditorState` 不支持行内红绿 diff 装饰与行内按钮，输入阶段复用 §4.8 顶部操作条（与 `Go to line` 互斥），审查阶段切入原地 `v_virtual_list` Hunk Review 模式。发送复用 P5 验证的 `hc send --json` + 1.5s 兜底回车，不识别具体 agent CLI。
+
+**触发与输入（顶部操作条）**
+- 入口：标题栏 / 悬浮工具组 `sparkle` 按钮（`Edit with agent`），或 `mod:awsome-viewer` 快捷键 `Ctrl+K`（macOS `Cmd+K`）。
+- 范围：取编辑器当前选区（1-based 整行范围 `Lines N–M`，无选区时为光标所在行 `Line N`）。
+- 操作条：沿用 `Go to line` 的条形容器（`p 10`、`gap 8`、圆角 8、`32px` 输入框），依次为范围徽标、`Ask agent to edit…` 输入框、当前 space 的 agent 下拉选择器（默认聚焦 / 最近用过的 agent，复用 P5 状态映射）、`Send`（`working` 时 `Send anyway`；文件有未保存改动时先保存再取 `beforeText` 快照并发送）、`Close (Esc)`。`blocked` / 未知 / 无 agent 时禁用发送并显示状态提示。
+- 发送与等待：发出纯 Markdown 指令（含文件路径、行范围、代码围栏与用户指令，剔除 `ESC[201~`），条进入等待态（`Waiting for <Agent>…` + `Cancel`）。
+
+**原地逐块审查（Hunk Review）**
+- `watchFolder` / 轮询检测到磁盘内容相对 `beforeText` 变化时，用纯 JS 行级 diff 计算 hunks 并切入审查模式（若 agent 仍在继续写入，自动重算最新 diff）。
+- 顶部 `36px` 审查栏（同 P7 冲突栏规格）：`AI edit · N hunks`（或 `Agent working · N hunks`）、`Prev` / `Next`（多块时）、`Undo`、`Revert all`、`Keep all`（主色）、`Done (Esc)`。
+- 虚拟列表展示带语法高亮的统一 diff；每个 hunk 顶部 `28px` 标题行右侧提供 `Keep`（保留）与 `Revert`（恢复 `beforeText` 对应片段并写回磁盘，支持 `Undo` 撤回）。全部处理完或退出后自动回到普通 `Editor`。
+
+**有去有回**（登记 `design/flows.json`）：AI 编辑操作条（去：`Ctrl+K` / `sparkle`；回：Esc、`Close (Esc)`、`Cancel`）；AI 审查模式（去：磁盘产生改动；回：`Done (Esc)`、`Keep all`、`Revert all`、全部 hunk 处理完）。
+
+---
+
 ### 4.9 awsome-statusline：底部状态栏，按模块组装（2026-11-27，方向已确认，预览待确认）
 
 **决定的经过**：用户要编辑器的状态（光标位置、缩进、行尾……）像 VS Code 一样放在最下面的状态栏，要紧凑、尽量用图标，因为以后别的 mod 也要往这条栏上放东西（比如 agent 的详细信息）。两个办法里选了"新开一个 mod，把状态栏按模块装进去"。
@@ -1743,7 +1762,7 @@ Comment: <body>
 | P5 | diff 行选择 + review + 发给 agent | P4 | **最大** |
 | P6a | 预览变成编辑器：直接编辑、保存、冲突、外部改动、未保存提示和草稿、跳行、注释、移动和复制行、Markdown 默认源码（§4.8） | P2 | 中高（写用户的文件；行尾写错会让整个文件出现在 diff 里） |
 | ~~P6b~~ | ~~和 agent 打通~~：2026-11-29 用户决定不做（Herdr 的编辑器没有行号槽和行内插入的接口），review 只在 diff 里做（P5，§4.10） | — | — |
-| P6c | AI 改代码：让运行中的 agent 改选区，逐块审查它的改动 | P6a | 中高 |
+| P6c | AI 改代码：让运行中的 agent 改选区，逐块审查它的改动（§4.8b，2026-12-01 已实现并装好，交互待你试） | P6a | 中高 |
 | P7 | 冲突解决（待规划，用户 2026-11-29 提出）：看得出正在 merge / rebase / cherry-pick，`Continue` / `Abort`；每个冲突块"采用当前 / 采用传入 / 两边都要"，整文件取一边；照 VS Code 的源代码管理和合并编辑器设计 | P5 | 高（改用户的文件和 Git 状态） |
 | P8 | 补齐 VS Code 源代码管理的 Git 操作（待规划，用户 2026-11-29 提出）：commit 按钮和 `…` 菜单对齐 VS Code（Commit / Commit Staged / Commit All / Amend / Undo Last Commit）；Pull、Push、Sync、Fetch；分支（新建、切换、改名、删除、merge、rebase）；Stash（存、取、应用、删除）；逐个规划 | P5 | 高 |
 
@@ -1831,6 +1850,7 @@ Comment: <body>
 | Changes：下一个有改动的 repo | 待定 | Changes 有焦点 | **实测后定** |
 | 取消 / 清空选中 | `Esc` | 当前面板 | |
 | 编辑器：保存 | `Ctrl+S`（macOS `Cmd+S`） | viewer 有焦点 | §4.8 |
+| 编辑器：AI 改代码 | `Ctrl+K`（macOS `Cmd+K`） | viewer 有焦点 | §4.8b |
 | 编辑器：跳到行 | `Ctrl+G`（macOS 也是 `Ctrl+G`） | viewer 有焦点 | §4.8 |
 | 编辑器：注释 | `Ctrl+/`（macOS `Cmd+/`） | viewer 有焦点 | §4.8 |
 | 编辑器：上移 / 下移行 | `Ctrl+Shift+↑` / `↓`（macOS `Cmd+Ctrl+↑` / `↓`） | viewer 有焦点 | Sublime Text 的键；VS Code 的 `Alt+↑↓` 被 Herdr 占用 |

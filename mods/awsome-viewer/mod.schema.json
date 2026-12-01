@@ -64,6 +64,15 @@
               "default": "ctrl-s",
               "x-default-macos": "cmd-s"
             },
+            "aiEdit": {
+              "title": "Edit with agent",
+              "type": "string",
+              "format": "key",
+              "x-action": "awsome-viewer.aiEdit",
+              "x-section": "mod:awsome-viewer",
+              "default": "ctrl-k",
+              "x-default-macos": "cmd-k"
+            },
             "goto": {
               "title": "Go to line",
               "type": "string",

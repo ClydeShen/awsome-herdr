@@ -254,6 +254,7 @@ export const viewerMethods = {
       this.code = null;
       // The operation bar closes silently: it belonged to the file before this one.
       if (this.lineInput) this.lineInput.release();
+      this.resetAiEdit();
       Object.assign(this, {
         raw: undefined,
         base: undefined,
@@ -323,22 +324,26 @@ export const viewerMethods = {
     // The operation bar shows over the editor only; the image, problem, preview and changed-lines
     // views have no editor for it to work on.
     const editorShown = !(this.file && isImage(this.file.path)) && !this.problem && this.text !== undefined && !this.showsPreview() && !this.gutterOn;
-    const barShown = editorShown && Boolean(this.lineInput);
-    if (barShown) root.child(this.lineBar(t));
+    const aiReviewShown = editorShown && this.aiReviewActive();
+    const aiBarShown = editorShown && !aiReviewShown && Boolean(this.aiBarOpen || this.aiWaiting);
+    const barShown = editorShown && !aiReviewShown && !aiBarShown && Boolean(this.lineInput);
+    if (aiBarShown) root.child(this.aiEditBar(t));
+    else if (barShown) root.child(this.lineBar(t));
     if (this.file && isImage(this.file.path)) root.child(this.imageView());
     else if (this.problem) root.child(Message(this.problem));
     else if (this.text === undefined) root.child(Message(head ? "Loading…" : "This tab has no file."));
     else if (this.showsPreview()) root.child(this.previewView(cx));
     else if (this.gutterOn) root.child(this.linesView(cx));
+    else if (aiReviewShown) root.child(this.aiReviewView(cx));
     else root.child(v_flex().flex_1().min_h(0).child(Editor.new(this.code).flex_1().min_h(0)));
     // There's no row of its own to sit in, so the actions float over the file's corner, under the
     // operation bar when it shows. On the file's own colour, nearly opaque, so the text under it
     // fades out without a box.
-    if (inHeader)
+    if (inHeader && !aiReviewShown)
       root.child(
         div()
           .absolute()
-          .top(6 + (barShown ? 2 * LINE_BAR.pad + LINE_BAR.input + 1 : 0))
+          .top(6 + (barShown || aiBarShown ? 2 * LINE_BAR.pad + LINE_BAR.input + 1 : 0))
           .right(18)
           .p(3)
           .rounded(7)

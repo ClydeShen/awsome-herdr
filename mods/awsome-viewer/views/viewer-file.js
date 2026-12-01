@@ -104,6 +104,7 @@ export const viewerFileMethods = {
           this.code.set_value(text);
           this.code.set_selected_range({ start: Math.min(start, text.length), end: Math.min(end, text.length) });
         } else this.code = this.newCode(file, text);
+        if ((this.aiWaiting || this.aiSession) && !this.aiWriting) this.onDiskTextForAi(text, cx);
       }
       if (changed) {
         this.readMarkdownImages(cx);

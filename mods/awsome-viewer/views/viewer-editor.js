@@ -25,6 +25,7 @@ export const viewerEditorMethods = {
   runCommand(command, cx) {
     if (!this.code || this.gutterOn || this.showsPreview()) return;
     if (command === "save") return this.save(cx);
+    if (command === "aiEdit") return this.openAiBar(cx);
     if (command === "goto") return this.openLineBar(cx);
     if (command === "wrap") return this.toggleWrap();
     const text = this.code.value();
@@ -81,6 +82,12 @@ export const viewerEditorMethods = {
   // Ctrl+G: the operation bar under the header, for "line" or "line:column". Open already, it
   // takes the keyboard again with its text selected.
   openLineBar(cx) {
+    if (this.aiBarOpen && !this.aiWaiting) {
+      this.aiInput?.release();
+      this.aiInput = null;
+      this.aiBarOpen = false;
+      this.aiFocused = false;
+    }
     if (this.lineInput) {
       this.lineInput.focus();
       this.lineInput.set_selected_range({ start: 0, end: this.lineInput.value().length });

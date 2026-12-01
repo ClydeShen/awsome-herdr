@@ -13,6 +13,7 @@
   },
   "mod:awsome-viewer": {
     "ctrl-s": "awsome-viewer.save",
+    "ctrl-k": "awsome-viewer.aiEdit",
     "ctrl-g": "awsome-viewer.goto",
     "ctrl-/": "awsome-viewer.comment",
     "ctrl-shift-up": "awsome-viewer.moveUp",

@@ -31,6 +31,7 @@ import { viewerChromeMethods } from "./views/viewer-chrome.js";
 import { viewerCodeMethods } from "./views/viewer-code.js";
 import { viewerPreviewMethods } from "./views/viewer-preview.js";
 import { viewerGotoMethods } from "./views/viewer-goto.js";
+import { viewerAiEditMethods } from "./views/viewer-ai-edit.js";
 import { askMethods, ANSWER } from "./views/ask.js";
 import { pruneDrafts, writeDraft } from "./files/drafts.js";
 import { folderOf, samePath } from "./files/paths.js";
@@ -111,6 +112,7 @@ class AwsomeViewer extends View {
     this.openHunks = new Set();
     // The preview's position, so an `#anchor` link can scroll it. A handle must be made here.
     this.previewScroll = ScrollHandle.new();
+    this.initAiEdit(cx);
     // The preview column's own focus, for when it shows no editor (docs/REQUIREMENTS.md 4.4b).
     if (this.slot) this.slotFocus = cx.focus_handle();
     // A zoom doesn't outlive the column: after a restart, a layout switch or a reload the blocks
@@ -255,6 +257,7 @@ class AwsomeViewer extends View {
     // Its items leave the status bar with it.
     if (this.mode === "viewer" && this.isActive()) this.writeStatus(null, []);
     this.closed = true;
+    this.resetAiEdit();
     this.stopCursorWatch();
     this.draftTimer?.cancel();
     this.draftTimer = null;
@@ -460,6 +463,7 @@ Object.assign(
   viewerCodeMethods,
   viewerPreviewMethods,
   viewerGotoMethods,
+  viewerAiEditMethods,
   askMethods,
 );
 
