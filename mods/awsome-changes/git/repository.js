@@ -21,6 +21,7 @@ import { commitFailureNotification } from "./ops.js";
 // Reads must not take optional index locks or start fsmonitor helpers.
 const READ_ONLY = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 const BULK_PATHS = 200; // Per command, to stay under the system's argument limit.
+const SLOW_REFRESH_MS = 800;
 
 // The active terminal's folder, or the repository saved for our own diff tab,
 // since a mod pane has no terminal folder.
@@ -81,10 +82,8 @@ export const gitMethods = {
     const token = ++this.refreshToken;
     const started = Date.now();
     this.loading = true;
-    cx.timer.after(300, (cx) => {
-      if (token !== this.refreshToken || !this.loading) return;
-      this.slowSpin = true;
-      cx.notify();
+    cx.timer.after(SLOW_REFRESH_MS, (cx) => {
+      if (token === this.refreshToken && this.loading) this.startRefreshSpin(cx);
     });
     cx.notify();
     cx.spawn(async (cx) => {
@@ -98,7 +97,6 @@ export const gitMethods = {
         this.pollEvery = Math.max(this.pollBase, took < 500 ? 0 : Math.min(60000, 5 * took));
         if (token === this.refreshToken) {
           this.loading = false;
-          if (!this.commitsLoading) this.slowSpin = false;
           if (this.refreshAgain) {
             this.refreshAgain = false;
             this.refresh(cx);
@@ -128,7 +126,8 @@ export const gitMethods = {
     this.error = null;
     this.note = null;
     this.noteKind = null;
-    this.slowSpin = false;
+    this.refreshSpinning = false;
+    this.spinStopArmed = false;
     this.stopWatching();
     this.resetCommits();
     if (this.input) {
@@ -364,10 +363,8 @@ export const gitMethods = {
 
     this.commitsLoading = true;
     if (!more) {
-      cx.timer.after(300, (cx) => {
-        if (token !== this.commitsToken || !this.commitsLoading) return;
-        this.slowSpin = true;
-        cx.notify();
+      cx.timer.after(SLOW_REFRESH_MS, (cx) => {
+        if (token === this.commitsToken && this.commitsLoading) this.startRefreshSpin(cx);
       });
     }
     cx.notify();
@@ -392,7 +389,6 @@ export const gitMethods = {
       } finally {
         if (token === this.commitsToken) {
           this.commitsLoading = false;
-          if (!this.loading) this.slowSpin = false;
           cx.notify();
           this.finishRefreshSpin(cx);
         }

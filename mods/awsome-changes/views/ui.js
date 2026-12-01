@@ -170,7 +170,7 @@ export function PaneButton({ id, icon, label, onClick, active = false, spinning 
       cx.stop_propagation();
       onClick(cx);
     })
-    .child(spinning ? UiIcon(icon, P.icon).spin(SPIN_MS) : UiIcon(icon, P.icon));
+    .child((spinning ? UiIcon(icon, P.icon).spin(SPIN_MS) : UiIcon(icon, P.icon)).id(`${id}-icon`));
 }
 
 // Files' header (§4.3, §2.9): the name, the view buttons, a separator, that view's tools.

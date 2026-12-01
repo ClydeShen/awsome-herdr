@@ -47,7 +47,7 @@ export const sidebarHeaderMethods = {
       id: "refresh",
       icon: "arrows-clockwise",
       label: "Refresh",
-      spinning: Boolean(this.refreshSpinning || this.slowSpin),
+      spinning: Boolean(this.refreshSpinning),
       onClick: (cx) => this.refreshAll(cx),
     });
   },
@@ -96,31 +96,37 @@ export const sidebarHeaderMethods = {
   },
 
   refreshAll(cx) {
+    this.startRefreshSpin(cx);
     this.refresh(cx);
     if (this.tab === "commit") this.loadCommits(cx);
+    if (!this.loading && !this.commitsLoading) this.finishRefreshSpin(cx);
+  },
+
+  startRefreshSpin(cx) {
     if (this.refreshSpinning) return;
     this.refreshSpinning = true;
+    this.spinStartedAt = Date.now();
+    this.spinStopArmed = false;
     cx.notify();
-    cx.timer.after(SPIN_MS, (cx) => this.stopSpinningWhenRead(cx));
   },
 
-  // Git usually answers at once, so the icon always makes a full turn to be seen. One turn is
-  // a one-shot delay, not an animation; a read still running after it stops the spinner when
-  // it ends (finishRefreshSpin), so no timer re-arms while waiting.
-  stopSpinningWhenRead(cx) {
-    if (this.loading || this.commitsLoading) {
-      this.spinHeld = true;
+  // Wait for the current full 360° turn to finish before stopping, so the icon never snaps back.
+  finishRefreshSpin(cx) {
+    if (!this.refreshSpinning || this.spinStopArmed || this.loading || this.commitsLoading) return;
+    const elapsed = Date.now() - (this.spinStartedAt ?? 0);
+    const rem = elapsed < SPIN_MS ? SPIN_MS - elapsed : (SPIN_MS - (elapsed % SPIN_MS)) % SPIN_MS;
+    if (rem <= 30) {
+      this.refreshSpinning = false;
+      cx.notify();
       return;
     }
-    this.refreshSpinning = false;
-    cx.notify();
-  },
-
-  // Called when a read ends: a spinner held past its turn stops now.
-  finishRefreshSpin(cx) {
-    if (!this.spinHeld || this.loading || this.commitsLoading) return;
-    this.spinHeld = false;
-    this.refreshSpinning = false;
-    cx.notify();
+    this.spinStopArmed = true;
+    cx.timer.after(rem, (cx) => {
+      this.spinStopArmed = false;
+      if (!this.loading && !this.commitsLoading) {
+        this.refreshSpinning = false;
+        cx.notify();
+      }
+    });
   },
 };
