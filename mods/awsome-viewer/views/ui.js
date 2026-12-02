@@ -2,14 +2,17 @@ import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popover, TextView } from "gpui-base";
 import { theme, settings } from "herdr";
 import { fileIcon, isLight } from "../files/file-icons.js";
+import { HSCROLL_BAR_HEIGHT, HSCROLL_TRACK_PAD, offsetFromTrackClick, thumbMetrics } from "../hscroll.js";
 
 export const TEXT = { badge: 10, caption: 11, small: 12, tab: 12.8, body: 13 };
 
 export const SPIN_MS = 900;
 
-export const codeFont = () => settings().font_family;
+export const zoomScale = () => settings().zoom || 1;
 
-export const codeSize = () => settings().font_size;
+export const codeFont = () => settings().font_family ?? "JetBrains Mono";
+
+export const codeSize = () => settings().font_size ?? 14;
 
 export const Icon = (name, size = 14) => svg(`mods/awsome-viewer/icons/${name}.svg`).size(size).flex_none();
 
@@ -65,7 +68,7 @@ export function PaneButton({ id, icon, label, onClick, active = false }) {
     .child(svg(`mods/awsome-icons/ui/${icon}.svg`).size(14));
 }
 
-export function TextButton({ id, icon, label, onClick, disabled = false, active = false }) {
+export function TextButton({ id, icon, label, tip = null, onClick, disabled = false, active = false }) {
   const t = theme();
   return h_flex()
     .id(id)
@@ -78,6 +81,7 @@ export function TextButton({ id, icon, label, onClick, disabled = false, active 
     .text_size(TEXT.caption)
     .text_color(active ? t.foreground : t.dim)
     .when(active, (el) => el.bg(t.selected))
+    .when(Boolean(tip), (el) => el.tooltip(tip))
     .when(!disabled, (el) =>
       el
         .cursor_pointer()
@@ -215,4 +219,54 @@ export function Select({
     .on_open_change((value, cx) => onOpenChange(value, cx))
     .trigger(button)
     .when(open, (el) => el.content(MenuBody({ id, width, focus, children: options, onKey })));
+}
+
+export function HScrollbar({ id, offset, contentW, viewportW, trackW, dragging, hovered, onHover, onStartDrag }) {
+  const metrics = thumbMetrics({ offset, contentW, viewportW, trackW });
+  if (!metrics) return null;
+  const t = theme();
+  let thumbColor = t.dim;
+  if (dragging) thumbColor = t.foreground;
+  else if (hovered) thumbColor = t.muted;
+  return div()
+    .id(id)
+    .h(HSCROLL_BAR_HEIGHT)
+    .w_full()
+    .flex_none()
+    .relative()
+    .bg(t.background)
+    .border_t(1)
+    .border_color(t.border)
+    .cursor_pointer()
+    .on_hover((over, cx) => onHover?.(over, cx))
+    .on_mouse_down("left", (e, cx) => {
+      cx.stop_propagation();
+      const zoom = zoomScale();
+      const localX = (e.local_position?.x ?? 0) / zoom;
+      const screenX = (e.position?.x ?? 0) / zoom;
+      const thumbStart = HSCROLL_TRACK_PAD + metrics.thumbX;
+      const thumbEnd = thumbStart + metrics.thumbW;
+      const inside = localX >= thumbStart && localX <= thumbEnd;
+      const jumped = inside ? null : offsetFromTrackClick(localX, metrics);
+      onStartDrag(
+        {
+          startX: screenX,
+          startOffset: inside ? offset : jumped,
+          maxThumbX: metrics.maxThumbX,
+          maxOffset: metrics.maxOffset,
+          jumped,
+        },
+        cx,
+      );
+    })
+    .child(
+      div()
+        .absolute()
+        .top(2)
+        .left(HSCROLL_TRACK_PAD + metrics.thumbX)
+        .w(metrics.thumbW)
+        .h(6)
+        .rounded(3)
+        .bg(thumbColor),
+    );
 }

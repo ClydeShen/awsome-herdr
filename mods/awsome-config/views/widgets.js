@@ -12,7 +12,7 @@ export const widgetMethods = {
       .flex()
       .items_center()
       .justify_center()
-      .tooltip(tip)
+      .when(Boolean(tip), (el) => el.tooltip(tip))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .when(disabled, (el) => el.opacity(0.5))
       .when(!disabled, (el) =>

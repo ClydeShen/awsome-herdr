@@ -186,7 +186,7 @@ export const tabBarMethods = {
       .min_w(0)
       .px(10)
       .pl(this.leftPadding())
-      .pt(BAR_PADDING / 2)
+      .pt(Math.floor(BAR_PADDING / 2))
       .gap(TAB_GAP)
       .items_start()
       .bg(t.chrome)
@@ -210,7 +210,7 @@ export const tabBarMethods = {
       })
       .child(this.renderTabList(t))
       .child(this.renderToolbar(t));
-    if (window()?.buttons) bar.children(this.windowButtons());
+    if (window()?.buttons) bar.child(h_flex().h(TAB_HEIGHT).flex_none().gap(TAB_GAP).items_center().children(this.windowButtons()));
     const preview = this.dragPreview(t);
     if (preview) bar.child(preview);
     return bar;
@@ -305,7 +305,9 @@ export const tabBarMethods = {
     const windows = w.platform === "windows";
     return [
       this.simple("minimize", windows ? Icon("win-min", 16) : "−", "Minimize", () => run("window.minimize")),
-      this.simple("maximize", windows ? Icon(w.maximized ? "win-restore" : "win-max", 16) : "□", "Maximize", () => run("window.maximize")),
+      this.simple("maximize", windows ? Icon(w.maximized ? "win-restore" : "win-max", 16) : "□", w.maximized ? "Restore" : "Maximize", () =>
+        run("window.maximize"),
+      ),
       this.simple("close-window", Icon("close", 13), "Close window", () => run("window.close")),
     ];
   },

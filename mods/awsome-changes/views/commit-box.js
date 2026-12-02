@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme } from "herdr";
+import { theme, window } from "herdr";
 import { PANEL as P, PaneButton } from "./ui.js";
 import { Menu, MenuOption, TextBox, SplitButton, SplitTrigger, TextButton } from "./ui-controls.js";
 import { inProgressLabel } from "../git/conflict.js";
@@ -29,7 +29,7 @@ export const commitBoxMethods = {
           .rounded(8)
           .border_1()
           .border_color(this.typing ? t.accent : t.border)
-          .child(TextBox({ id: "commit-message", state: this.input, focused: this.typing, label: "Commit message", height: 94, embedded: true }))
+          .child(TextBox({ id: "commit-message", state: this.input, focused: this.typing, label: "Commit message", height: P.box, embedded: true }))
           .child(div().flex_none().p(4).child(this.generateButton())),
       )
       .child(this.renderCommitButton())
@@ -208,7 +208,7 @@ export const commitBoxMethods = {
         icon: UI("cloud-arrow-up"),
         label: "Publish branch",
         enabled: !this.busy,
-        tip: `Publish branch "${b.branch}"`,
+        tip: this.busy ? "Busy" : `Push ${b.branch} to origin and set upstream`,
         onClick: (cx) => this.askPublish(cx),
         menu: this.renderCommitMenu(),
       });
@@ -222,11 +222,15 @@ export const commitBoxMethods = {
         onClick: (cx) => this.askSync(cx),
         menu: this.renderCommitMenu(),
       });
+    const keys = window()?.platform === "macos" ? "Cmd+Enter" : "Ctrl+Enter";
+    const commitCount = this.stagedCount || this.total || 0;
+    const commitTip = amend ? `Amend last commit (${keys})` : `Commit ${commitCount} changes to ${b.branch || "HEAD"} (${keys})`;
     return SplitButton({
       id: "commit",
       icon: amend ? "pencil-simple" : "check",
       label: this.commitButtonLabel(),
       enabled: this.canCommit(),
+      tip: commitTip,
       reason: this.commitBlocker(),
       onClick: (cx) => this.commitOrAsk(cx),
       menu: this.renderCommitMenu(),

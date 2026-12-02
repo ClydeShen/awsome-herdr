@@ -1,7 +1,8 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Popover, Textarea } from "gpui-base";
 import { theme } from "herdr";
-import { TEXT, RADIUS, SIZE, SPIN_MS, PANEL as P, Icon, UiIcon } from "./ui.js";
+import { TEXT, RADIUS, SIZE, SPIN_MS, PANEL as P, Icon, UiIcon, zoomScale } from "./ui.js";
+import { HSCROLL_BAR_HEIGHT, HSCROLL_TRACK_PAD, offsetFromTrackClick, thumbMetrics } from "../hscroll.js";
 
 export function TextButton({ id, label, onClick, disabled = false, primary = false, tip = null }) {
   const t = theme();
@@ -158,4 +159,54 @@ export function MenuOption({ id, icon, label, selected, onClick }) {
     .child((icon.includes("/") ? UiIcon(icon, 14) : Icon(icon, 14)).text_color(t.muted))
     .child(div().flex_1().child(label))
     .when(selected, (el) => el.child(Icon("check", 14)));
+}
+
+export function HScrollbar({ id, offset, contentW, viewportW, trackW, dragging, hovered, onHover, onStartDrag }) {
+  const metrics = thumbMetrics({ offset, contentW, viewportW, trackW });
+  if (!metrics) return null;
+  const t = theme();
+  let thumbColor = t.dim;
+  if (dragging) thumbColor = t.foreground;
+  else if (hovered) thumbColor = t.muted;
+  return div()
+    .id(id)
+    .h(HSCROLL_BAR_HEIGHT)
+    .w_full()
+    .flex_none()
+    .relative()
+    .bg(t.background)
+    .border_t(1)
+    .border_color(t.border)
+    .cursor_pointer()
+    .on_hover((over, cx) => onHover?.(over, cx))
+    .on_mouse_down("left", (e, cx) => {
+      cx.stop_propagation();
+      const zoom = zoomScale();
+      const localX = (e.local_position?.x ?? 0) / zoom;
+      const screenX = (e.position?.x ?? 0) / zoom;
+      const thumbStart = HSCROLL_TRACK_PAD + metrics.thumbX;
+      const thumbEnd = thumbStart + metrics.thumbW;
+      const inside = localX >= thumbStart && localX <= thumbEnd;
+      const jumped = inside ? null : offsetFromTrackClick(localX, metrics);
+      onStartDrag(
+        {
+          startX: screenX,
+          startOffset: inside ? offset : jumped,
+          maxThumbX: metrics.maxThumbX,
+          maxOffset: metrics.maxOffset,
+          jumped,
+        },
+        cx,
+      );
+    })
+    .child(
+      div()
+        .absolute()
+        .top(2)
+        .left(HSCROLL_TRACK_PAD + metrics.thumbX)
+        .w(metrics.thumbW)
+        .h(6)
+        .rounded(3)
+        .bg(thumbColor),
+    );
 }

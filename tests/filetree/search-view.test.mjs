@@ -132,7 +132,7 @@ test("buildRows: summary, file rows with name and folder, match rows", () => {
   assert.equal(file.folder, "src/app");
   assert.equal(file.count, 2);
   assert.equal(rows[4].folder, "");
-  assert.equal(rows[2].tip, "src/app/main.js:4");
+  assert.equal(rows[2].tip, "src/app/main.js:4\nx follow");
   assert.deepEqual(rows[2].range, [2, 8]);
 });
 

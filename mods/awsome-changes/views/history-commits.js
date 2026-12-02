@@ -1,7 +1,7 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, v_virtual_list, Scrollbar, v_resizable, resizable_panel } from "gpui-base";
 import { theme } from "herdr";
-import { grouped, shortAgo, stamp, timeAgo } from "../git/model.js";
+import { grouped, layoutLanes, shortAgo, stamp, timeAgo } from "../git/model.js";
 import { Message, PaneButton, codeFont, PANEL as P, HISTORY as H } from "./ui.js";
 import { GroupTitle } from "./ui-tree.js";
 import { LaneCell, RefLabel } from "./ui-history.js";
@@ -61,8 +61,10 @@ export const historyCommitsMethods = {
     const t = theme();
     const list = div().id("graph").flex_1().min_h(0).relative().px(P.inset);
     if (this.commitsError) return list.child(Message(this.commitsError, true));
+    if (!this.commits.length && !this.root && this.error) return list.child(Message(this.error, true));
     if (!this.commits.length) return list;
     const commits = this.commits;
+    if (this.graph.rows.length !== commits.length) this.graph = layoutLanes(commits);
 
     const count = commits.length + 1;
     const sizes = this.commitsDone ? [...commits.map(() => P.list), P.end] : P.list;
@@ -158,6 +160,7 @@ export const historyCommitsMethods = {
   renderCommitList() {
     const list = v_flex().id("commit-list").flex_1().min_h(0).overflow_y_scrollbar().pb(P.end);
     if (this.commitsError) return list.child(Message(this.commitsError, true));
+    if (!this.commits.length && !this.root && this.error) return list.child(Message(this.error, true));
     if (!this.commits.length) return list;
     const remote = this.committed;
     const more = this.commitsDone ? "" : "+";
@@ -258,6 +261,7 @@ export const historyCommitsMethods = {
       .items_center()
       .rounded(P.radius)
       .cursor_pointer()
+      .tooltip(`${commit.subject}\n${commit.author} · ${timeAgo(commit.at)} · ${commit.short}`)
       .when(this.selectedCommit?.hash === commit.hash, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => this.openCommit(commit, cx))

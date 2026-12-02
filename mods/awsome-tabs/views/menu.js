@@ -6,13 +6,22 @@ import { menuHeight } from "./arrangement.js";
 import { DRAG_KEY } from "./drags.js";
 import { TEXT, Icon, DropLine } from "./ui.js";
 
+function actionTooltip(entry, label, active, menu) {
+  let tip = entry.tooltip;
+  if (!tip) {
+    if (entry.action?.type === "panel") tip = active ? `Hide ${label} panel` : `Show ${label} panel`;
+    else tip = label;
+  }
+  return menu ? `${tip} · Drag out or pin to show in toolbar` : tip;
+}
+
 export const menuMethods = {
   actionButton(entry, menu = false) {
     const t = theme();
     const drag = this.actionDrag();
     const active = isActive(entry.action);
     const label = entry.label ?? entry.id;
-    const tooltip = entry.tooltip ?? label;
+    const tooltip = actionTooltip(entry, label, active, menu);
     const dropHere = !menu && drag?.active && drag.target?.kind === "toolbar" && drag.target.id === entry.id;
     const button = h_flex()
       .id(`action-${entry.id}`)
@@ -27,7 +36,7 @@ export const menuMethods = {
       .text_size(menu ? TEXT.menu : TEXT.button)
       .bg(active ? t.selected : menu ? t.popover : t.chrome)
       .text_color(active ? t.foreground : t.muted)
-      .tooltip(menu ? `${tooltip} · Drag out or pin to show in toolbar` : tooltip)
+      .tooltip(tooltip)
       .accessibility_label(label)
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))

@@ -470,3 +470,28 @@ export function orderSpacesAfter(spaceList, activeId) {
   }
   return out;
 }
+
+function diffTabSource(paneList, tab, space, diffTabs) {
+  if (!paneList.some((p) => p.tab === tab && p.mod === "awsome-changes")) return null;
+  return diffTabs?.[space?.id]?.source ?? null;
+}
+
+function focusedSpaceCwd(focused, space) {
+  if (!focused) return undefined;
+  return focused.pane === null || !space || focused.space === space.id ? focused.cwd : undefined;
+}
+
+export function resolveActiveLocation({ spaces, panes, focused, diffTabs } = {}) {
+  const paneList = panes ?? [];
+  const space = (spaces ?? []).find((s) => s.active);
+  const tab = space?.tabs?.find((t) => t.active)?.id;
+  const candidates = paneList.filter((p) => p.tab === tab && p.cwd);
+  if (!candidates.length) {
+    const source = diffTabSource(paneList, tab, space, diffTabs);
+    if (source) return source;
+  }
+  return {
+    cwd: candidates.find((p) => p.focused)?.cwd ?? candidates[0]?.cwd ?? focusedSpaceCwd(focused, space) ?? space?.folder,
+    on: space?.machine ?? null,
+  };
+}

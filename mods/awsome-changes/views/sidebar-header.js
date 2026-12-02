@@ -44,7 +44,7 @@ export const sidebarHeaderMethods = {
     return PaneButton({
       id: "refresh",
       icon: "arrows-clockwise",
-      label: "Refresh",
+      label: "Refresh Git status",
       spinning: Boolean(this.refreshSpinning),
       onClick: (cx) => this.refreshAll(cx),
     });

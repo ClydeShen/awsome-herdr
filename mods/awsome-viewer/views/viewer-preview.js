@@ -5,6 +5,7 @@ import { baseName, isImage, isMarkdown, REFERENCE, markdownBlocks, parentOf, res
 import { WHOLE_FILE_LINES, fenceLanguage, syntaxColors } from "../syntax.js";
 import { BUSY, pickCopyImage, pickFetchImage, pickRm } from "../files/shell.js";
 import { TEXT, IconButton, Markdown, Message, codeFont, codeSize } from "./ui.js";
+import { maxVisualLength } from "../hscroll.js";
 import { CHAR_WIDTH, rowHeight } from "./viewer-shared.js";
 
 const CACHE = "mods/awsome-viewer/.cache";
@@ -246,7 +247,7 @@ export const viewerPreviewMethods = {
         );
     }
     const blockRuns = block.runs ?? lines.map((line) => [{ text: line, kind: null }]);
-    const widest = lines.reduce((n, line) => Math.max(n, line.length), 0);
+    const widest = maxVisualLength(lines, this.indent?.amount || 4);
     const copied = this.copiedCode === i;
     return v_flex()
       .id(`viewer-code-${i}`)
@@ -294,8 +295,9 @@ export const viewerPreviewMethods = {
           .id(`viewer-code-lines-${i}`)
           .w_full()
           .overflow_x_scrollbar()
+          .mode("always")
           .px(10)
-          .pb(8)
+          .pb(10)
           .child(
             v_flex()
               .min_w(Math.ceil(widest * CHAR_WIDTH * codeSize()))

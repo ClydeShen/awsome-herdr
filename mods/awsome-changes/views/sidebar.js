@@ -65,7 +65,7 @@ export const sidebarMethods = {
         }
       });
     }
-    return Panel({ id: "awsome-changes" })
+    return Panel({ id: "awsome-changes", framed: false })
       .on_size_change((size, cx) => {
         const zoom = zoomScale();
         const height = size.height / zoom;

@@ -156,7 +156,13 @@ class AwsomeChanges extends View {
     this.collapsed = new Set(savedCollapsed());
     this.files = [];
     this.rows = [];
-    this.splitOffset = 0;
+    this.diffScrollX = 0;
+    this.diffHScrollDrag = null;
+    this.diffHScrollHover = false;
+    this.resultScrollX = 0;
+    this.resultViewportWidth = 600;
+    this.resultHScrollDrag = null;
+    this.resultHScrollHover = false;
     this.diffToken = 0;
     this.refreshToken = 0;
 
@@ -189,7 +195,6 @@ class AwsomeChanges extends View {
   }
 
   close() {
-    this.closed = true;
     stopFileIcons(this);
     this.stopWatching();
   }
@@ -226,8 +231,7 @@ class AwsomeChanges extends View {
   makeInput(value) {
     this.inputBranch = this.branch ?? null;
     const keys = window()?.platform === "macos" ? "Cmd+Enter" : "Ctrl+Enter";
-    const on = this.inputBranch ? ` on ${this.inputBranch}` : "";
-    this.input = TextareaState.new({ placeholder: `Message (${keys} to commit${on})`, rows: 4, value });
+    this.input = TextareaState.new({ placeholder: `Commit message (${keys})`, rows: 4, value });
     this.input.on("change", (_e, cx) => {
       this.message = this.input.value();
       this.messageRevision++;

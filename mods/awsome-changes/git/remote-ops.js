@@ -233,8 +233,7 @@ export const remoteOpsMethods = {
   },
 
   drainAfterGit() {
-    const next = this.afterBusy?.shift();
-    if (next) next();
+    while (!this.busy && this.afterBusy?.length) this.afterBusy.shift()();
   },
 
   async writeOwnSettings(edits) {

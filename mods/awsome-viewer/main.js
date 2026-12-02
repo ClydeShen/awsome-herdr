@@ -89,6 +89,12 @@ class AwsomeViewer extends View {
     this.finalNewlineOnSave = DEFAULT_SETTINGS.insertFinalNewline;
     this.hunks = [];
     this.openHunks = new Set();
+    this.viewerViewportWidth = 600;
+    this.editorScrollX = 0;
+    this.linesScrollX = 0;
+    this.aiScrollX = 0;
+    this.hScrollDrag = null;
+    this.hScrollHover = false;
 
     this.previewScroll = ScrollHandle.new();
     this.fileCache = createLru(12);

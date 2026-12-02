@@ -8,17 +8,16 @@ import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.
 import { commentsForFile } from "../review-store.js";
 import { WHOLE_FILE_LINES, languageOf, syntaxColors, tokenizeLine } from "../syntax.js";
 import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL, UiIcon, isLightTheme, zoomScale } from "./ui.js";
-import { TextButton } from "./ui-controls.js";
+import { HScrollbar, TextButton } from "./ui-controls.js";
+import { applyWheelHorizontal, clampScrollOffset, contentWidth, maxScrollOffset, maxVisualLength, wheelHorizontalDelta } from "../hscroll.js";
 import { fileIcon } from "../file-icons.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
 const NO_PATCH = "No text diff: GitHub leaves out binary and very large files.";
 
 const CHAR_WIDTH = 0.62;
-const GUTTERS = 10;
 const GUTTER_PLUS = 20;
 const rowHeight = () => Math.round(codeSize() * 1.5);
-const scrollWidth = (lengths) => Math.max(300, ...lengths.map((length) => (length * CHAR_WIDTH + GUTTERS) * codeSize()));
 
 function itemKey(item) {
   if (item.type === "row") return `row-${item.index}`;
@@ -162,7 +161,10 @@ export const diffMethods = {
     this.scope = selected.scope;
     this.commitRef = selected.commit ?? null;
     this.commitFile = selected.file ?? null;
-    this.splitOffset = 0;
+    this.diffScrollX = 0;
+    this.resultScrollX = 0;
+    this.diffHScrollDrag = null;
+    this.resultHScrollDrag = null;
     this.note = null;
     this.diffToken++;
     this.diffLoading = false;
@@ -276,14 +278,15 @@ export const diffMethods = {
     this.truncated = false;
     this.rows = rows;
     this.pairedRows = paired;
-    const lengths = rows.map((row) => row.text.length);
-    this.width = scrollWidth(lengths);
+    this.maxInlineCols = maxVisualLength(rows.map((row) => row.text ?? ""));
+    this.maxSplitCols = maxVisualLength((paired ?? []).flatMap((row) => (row.kind === "pair" ? [row.left?.text ?? "", row.right?.text ?? ""] : [])));
   },
 
   applyDiffContent(content) {
     this.freshLines = content.freshLines ?? null;
     this.conflictCount = content.conflict?.count ?? 0;
     this.resultRows = content.resultRows ?? [];
+    this.maxResultCols = maxVisualLength(this.resultRows.map((row) => row.text ?? ""));
     if (content.conflict) this.showRows(content.conflict.inline, content.conflict.split);
     else this.showLines(content.lines);
   },
@@ -395,7 +398,8 @@ export const diffMethods = {
     const visible = lines.slice(0, maxLines).map((line) => (line.length > maxLength ? `${line.slice(0, maxLength)}…` : line));
     this.rows = diffRows(visible);
     this.pairedRows = splitDiffRows(this.rows);
-    this.width = scrollWidth(visible.map((line) => line.length));
+    this.maxInlineCols = maxVisualLength(this.rows.map((row) => row.text ?? ""));
+    this.maxSplitCols = maxVisualLength(this.pairedRows.flatMap((row) => (row.kind === "pair" ? [row.left?.text ?? "", row.right?.text ?? ""] : [])));
   },
 
   conflictLabel() {
@@ -523,7 +527,7 @@ export const diffMethods = {
       .id("diff-scope-bar")
       .h(36)
       .flex_none()
-      .px(12)
+      .px(10)
       .gap(8)
       .items_center()
       .bg(t.raised)
@@ -592,6 +596,11 @@ export const diffMethods = {
     const numW = Math.round(codeSize() * 3.5);
     const codeX = split ? GUTTER_PLUS + numW + codeSize() + 12 : GUTTER_PLUS + (this.conflictCount ? 1 : 2) * numW + codeSize() + 24;
     const layoutWidth = Math.max(320, this.diffViewportWidth || 600);
+    const codeViewportW = split ? Math.max(40, Math.floor(layoutWidth / 2) - codeX) : Math.max(40, layoutWidth - codeX);
+    const codeContentW = contentWidth(split ? (this.maxSplitCols ?? 0) : (this.maxInlineCols ?? 0), codeSize() * CHAR_WIDTH);
+    const maxOffset = maxScrollOffset(codeContentW, codeViewportW);
+    const scrollX = clampScrollOffset(this.diffScrollX ?? 0, maxOffset);
+    const codeInnerW = Math.max(codeViewportW, codeContentW);
     const { items, sizes } = layoutRows({
       rows,
       split,
@@ -613,56 +622,76 @@ export const diffMethods = {
         items.slice(range.start, range.end).map((item, offset) => {
           if (item.type === "form") return this.renderFormRow(item.draft, layoutWidth, codeX);
           if (item.type === "note") return this.renderNoteRow(item.comment, item.outdated, layoutWidth, codeX, sizes[range.start + offset]);
-          return split ? this.splitRow(item.row, markedLines, layoutWidth) : this.inlineRow(item.row, markedLines, layoutWidth);
+          return split
+            ? this.splitRow(item.row, markedLines, layoutWidth, scrollX, codeInnerW)
+            : this.inlineRow(item.row, markedLines, layoutWidth, scrollX, codeInnerW);
         }),
     )
       .track_scroll(this.diffScroll)
       .size_full();
-    return div()
-      .id("diff-viewport")
-      .flex_1()
-      .min_h(0)
-      .relative()
-      .font_family(codeFont())
-      .text_size(codeSize())
-      .on_size_change((size, cx) => {
-        const width = size.width / zoomScale();
-        if (Math.abs(width - this.diffViewportWidth) > 1) {
-          this.diffViewportWidth = width;
+    const hscroll = HScrollbar({
+      id: "diff-hscroll",
+      offset: scrollX,
+      contentW: codeContentW,
+      viewportW: codeViewportW,
+      trackW: layoutWidth,
+      dragging: Boolean(this.diffHScrollDrag),
+      hovered: this.diffHScrollHover,
+      onHover: (over, cx) => {
+        if (this.diffHScrollHover !== over) {
+          this.diffHScrollHover = over;
           cx.notify();
         }
-      })
-      .on_mouse_move((e, cx) => this.handleDiffMouseMove(e, cx, sizes, items, split, layoutWidth, codeX))
-      .on_mouse_down("left", (e, cx) => this.handleDiffMouseDown(e, cx, sizes, items, split, layoutWidth, codeX))
-      .on_hover((over, cx) => this.handleDiffHover(over, cx))
-      .on_scroll_wheel((e, cx) => this.onDiffWheel(e, cx, sizes, rows))
-      .child(split ? this.scrollsTogether(list) : this.scrollsSideways(list))
-      .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0());
-  },
-
-  scrollsTogether(list) {
-    return list.on_scroll_wheel((e, cx) => {
-      const delta = e.delta.x || (e.modifiers?.shift ? e.delta.y : 0);
-      if (!delta) return;
-      const furthest = Math.max(0, (this.width || 300) - 160);
-      this.splitOffset = Math.max(0, Math.min(furthest, this.splitOffset - delta));
-      cx.stop_propagation();
-      cx.notify();
+      },
+      onStartDrag: (drag, cx) => {
+        this.diffHScrollDrag = drag;
+        if (drag.jumped !== null) this.diffScrollX = drag.jumped;
+        cx.notify();
+      },
     });
-  },
-
-  scrollsSideways(list) {
-    return div()
-      .id("diff-x")
-      .size_full()
-      .overflow_x_scrollbar()
+    return v_flex()
+      .flex_1()
+      .min_h(0)
+      .min_w(0)
+      .w_full()
       .child(
         div()
+          .id("diff-viewport")
+          .flex_1()
+          .min_h(0)
+          .min_w(0)
           .w_full()
-          .min_w(this.width || 300)
-          .h_full()
-          .child(list),
-      );
+          .relative()
+          .font_family(codeFont())
+          .text_size(codeSize())
+          .on_size_change((size, cx) => {
+            const width = size.width / zoomScale();
+            if (Math.abs(width - this.diffViewportWidth) > 1) {
+              this.diffViewportWidth = width;
+              this.diffScrollX = clampScrollOffset(this.diffScrollX ?? 0, maxOffset);
+              cx.notify();
+            }
+          })
+          .on_mouse_move((e, cx) => this.handleDiffMouseMove(e, cx, sizes, items, split, layoutWidth, codeX))
+          .on_mouse_down("left", (e, cx) => this.handleDiffMouseDown(e, cx, sizes, items, split, layoutWidth, codeX))
+          .on_hover((over, cx) => this.handleDiffHover(over, cx))
+          .on_scroll_wheel((e, cx) => {
+            const dx = wheelHorizontalDelta(e);
+            if (dx && maxOffset > 0) {
+              const next = applyWheelHorizontal(scrollX, dx, maxOffset);
+              if (next !== this.diffScrollX) {
+                this.diffScrollX = next;
+                cx.notify();
+              }
+              cx.stop_propagation();
+              return;
+            }
+            this.onDiffWheel(e, cx, sizes, rows);
+          })
+          .child(list)
+          .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0()),
+      )
+      .when(Boolean(hscroll), (el) => el.child(hscroll));
   },
 
   rowLook(kind) {
@@ -676,7 +705,7 @@ export const diffMethods = {
     return { color: t.foreground, background: null };
   },
 
-  inlineRow(row, markedLines, layoutWidth) {
+  inlineRow(row, markedLines, layoutWidth, scrollX, codeInnerW) {
     const t = theme();
     if (row.kind === "@") return this.conflictHeadingRow(row, layoutWidth);
     const { color, background } = this.rowLook(row.kind);
@@ -701,7 +730,13 @@ export const diffMethods = {
       .when(!this.conflictCount, (el) => el.child(plusGutter(anchor, this.hoverAnchor, markedLines, t)).child(gutter(row.old)))
       .child(gutter(row.next))
       .child(div().w(codeSize()).flex_none().text_color(color).child(sign))
-      .child(div().flex_1().min_w(0).whitespace_nowrap().child(this.codeText(row, color)));
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .overflow_hidden()
+          .child(div().w(codeInnerW).flex_none().ml(-scrollX).whitespace_nowrap().child(this.codeText(row, color))),
+      );
   },
 
   highlightRows() {
@@ -753,7 +788,7 @@ export const diffMethods = {
     );
   },
 
-  splitRow(row, markedLines, layoutWidth) {
+  splitRow(row, markedLines, layoutWidth, scrollX, codeInnerW) {
     const t = theme();
     if (row.kind === "@") return this.conflictHeadingRow(row, layoutWidth);
     if (row.kind !== "pair") return div().h(rowHeight()).px(12).w_full().bg(t.raised).text_color(t.dim).truncate().child(row.text);
@@ -789,14 +824,7 @@ export const diffMethods = {
             .flex_1()
             .min_w(0)
             .overflow_hidden()
-            .child(
-              div()
-                .w(this.width || 300)
-                .flex_none()
-                .ml(-this.splitOffset)
-                .whitespace_nowrap()
-                .child(this.codeText(entry, color)),
-            ),
+            .child(div().w(codeInnerW).flex_none().ml(-scrollX).whitespace_nowrap().child(this.codeText(entry, color))),
         );
     };
     return h_flex()

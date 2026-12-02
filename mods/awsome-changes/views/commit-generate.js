@@ -162,7 +162,7 @@ export const commitGenerateMethods = {
       ? PaneButton({ id: "generate", icon: this.generating ? "stop" : "sparkle", label: this.generateTip(), onClick: (cx) => this.toggleGenerate(cx) })
       : div()
           .opacity(0.4)
-          .child(PaneButton({ id: "generate", icon: "sparkle", label: "Generate commit message", onClick: () => {} }));
+          .child(PaneButton({ id: "generate", icon: "sparkle", label: "No changes to describe", onClick: () => {} }));
   },
 
   generateHint() {

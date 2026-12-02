@@ -18,6 +18,19 @@ const REQUESTS = "awsome-statusline.requests";
 const LAST_WIDTH = "width";
 const ICON = (name) => `mods/awsome-statusline/icons/${name}.svg`;
 
+function agentStatusTip(list) {
+  const counts = { working: 0, blocked: 0, idle: 0, done: 0 };
+  for (const a of list) counts[a.status] = (counts[a.status] ?? 0) + 1;
+  return [
+    counts.working ? `${counts.working} working` : "",
+    counts.blocked ? `${counts.blocked} needs you` : "",
+    counts.done ? `${counts.done} done` : "",
+    counts.idle ? `${counts.idle} idle` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 const CHAR_PX = 6.6,
   ICON_PX = 13,
   DOT_PX = 6,
@@ -116,20 +129,22 @@ export default class AwsomeStatusline extends View {
   }
 
   branchChip(branch, t) {
-    return h_flex()
-      .id("statusline-branch")
-      .mx(-6)
-      .px(6)
-      .py(2)
-      .gap(6)
-      .items_center()
-      .rounded(5)
-      .cursor_pointer()
-      .hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .tooltip(`${branch}, Checkout branch…`)
-      .on_click(() => setShared(CHANGES_REQUESTS, { ...shared(CHANGES_REQUESTS), "awsome-statusline": { kind: "checkout", n: Date.now() } }))
-      .child(svg(ICON("branch")).size(13))
-      .child(branch);
+    return div().child(
+      h_flex()
+        .id("statusline-branch")
+        .mx(-6)
+        .px(6)
+        .py(2)
+        .gap(6)
+        .items_center()
+        .rounded(5)
+        .cursor_pointer()
+        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .tooltip(`${branch}, Checkout branch…`)
+        .on_click(() => setShared(CHANGES_REQUESTS, { ...shared(CHANGES_REQUESTS), "awsome-statusline": { kind: "checkout", n: Date.now() } }))
+        .child(svg(ICON("branch")).size(13))
+        .child(branch),
+    );
   }
 
   follow(cx) {
@@ -166,6 +181,9 @@ export default class AwsomeStatusline extends View {
     const branch = space?.branch ?? null;
     const hint = this.hint();
 
+    const machineTip = space?.folder ? `${machine ?? "This computer"} · ${space.folder}` : (machine ?? "This computer");
+    const agentTip = agentStatusTip(list);
+
     const natives = [
       {
         key: "machine",
@@ -174,7 +192,11 @@ export default class AwsomeStatusline extends View {
         order: 10,
         icon: ICON(machine ? "server" : "monitor"),
         text: machine ?? "This computer",
-        draw: (mode) => iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode),
+        draw: (mode) =>
+          div()
+            .id("statusline-machine")
+            .tooltip(machineTip)
+            .child(iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode)),
       },
       ...(branch
         ? [
@@ -198,8 +220,10 @@ export default class AwsomeStatusline extends View {
         text: needs ? `${count} ${needText}` : count,
         draw: () =>
           h_flex()
+            .id("statusline-agents")
             .gap(6)
             .items_center()
+            .when(Boolean(agentTip), (el) => el.tooltip(agentTip))
             .child(div().size(6).rounded(3).bg(t.dim))
             .child(count)
             .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child(needText))),
@@ -214,6 +238,9 @@ export default class AwsomeStatusline extends View {
         div()
           .id("palette")
           .text_color(t.dim)
+          .cursor_pointer()
+          .tooltip("Open command palette")
+          .hover((s) => s.text_color(t.foreground))
           .on_click(() => run("app.palette"))
           .child(hint),
     };

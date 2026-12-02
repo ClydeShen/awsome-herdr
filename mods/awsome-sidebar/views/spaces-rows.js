@@ -159,12 +159,14 @@ export const rowMethods = {
 
   compact({ w, i }, t, facts) {
     const badge = this.prBadge(w, t, true, facts);
+    const tip = [w.name, w.branch, w.folder].filter(Boolean).join(" · ");
     return h_flex()
       .id(`space-${w.id}`)
       .h(26)
       .flex_none()
       .justify_center()
       .gap(4)
+      .when(Boolean(tip), (el) => el.tooltip(tip))
       .when(w.active, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("space.select", { id: w.id }))

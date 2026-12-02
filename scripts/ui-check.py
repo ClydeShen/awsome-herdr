@@ -18,7 +18,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = lambda *a: os.path.join(ROOT, *a)
-SHARED = ["file-icons.js", "settings.js", "syntax.js", "menu.js", "key-caption.js", "confirm.js", "git-status.js", "trash.js", "lru.js", "later.js", "request-queue.js"]
+SHARED = ["file-icons.js", "settings.js", "syntax.js", "menu.js", "key-caption.js", "confirm.js", "git-status.js", "trash.js", "lru.js", "later.js", "request-queue.js", "hscroll.js"]
 BASELINE = P("scripts", "ui-check-baseline.json")
 CJK = re.compile(r"[　-〿㐀-䶿一-鿿＀-￯]")
 
@@ -1216,7 +1216,33 @@ def c30_no_render_widget_creation():
                      "create InputState/ScrollHandle/EditorState once in init() or an action handler, never in render()")
 
 
-CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers, c21_checking_guard, c22_git_no_optional_locks, c23_english_docs, c24_no_local_paths, c25_oxlint_hygiene, c26_layout_and_manifests, c27_no_project_tool_exec, c28_no_comments, c29_no_overlay_close_in_teardown, c30_no_render_widget_creation]
+ECHO_TOOLTIP_RE = re.compile(r'\.tooltip\(\s*"([^"\\]+)"\s*\)[^;{}]*?\.child\(\s*"\1"\s*\)', re.DOTALL)
+
+
+def c33_echo_tooltips():
+    """Never set a static tooltip that duplicates the element's own visible static label (L20)."""
+    for path, src in mod_js():
+        code = strip_comments(src)
+        for m in ECHO_TOOLTIP_RE.finditer(code):
+            line = code[: m.start()].count("\n") + 1
+            fail("C33", "L20", f"{path}:{line} repeats visible label {m[1]!r} in .tooltip()",
+                 "remove the echo tooltip or explain state/target/shortcut instead")
+
+
+NULLABLE_CHILD_RE = re.compile(r"\.child\(\s*HScrollbar\(")
+
+
+def c34_nullable_child():
+    """Never pass nullable HScrollbar(...) directly into .child(); guard with .when(Boolean(hscroll), ...)."""
+    for path, src in mod_js():
+        code = strip_comments(src)
+        for m in NULLABLE_CHILD_RE.finditer(code):
+            line = code[: m.start()].count("\n") + 1
+            fail("C34", "R1.15", f"{path}:{line} passes HScrollbar() directly to .child() without a null guard",
+                 "assign const hscroll = HScrollbar(...) and attach with .when(Boolean(hscroll), (el) => el.child(hscroll))")
+
+
+CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers, c21_checking_guard, c22_git_no_optional_locks, c23_english_docs, c24_no_local_paths, c25_oxlint_hygiene, c26_layout_and_manifests, c27_no_project_tool_exec, c28_no_comments, c29_no_overlay_close_in_teardown, c30_no_render_widget_creation, c33_echo_tooltips, c34_nullable_child]
 
 
 def main():

@@ -48,6 +48,7 @@ export const dropdownMethods = {
       .id(`${id}-menu`)
       .w(200)
       .max_h(300)
+      .overflow_y_scrollbar()
       .p(5)
       .gap(1)
       .rounded(7)

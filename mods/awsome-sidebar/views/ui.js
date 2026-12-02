@@ -57,7 +57,7 @@ export function IconButton({ id, icon, label, onClick, iconSize = 15, muted = fa
     .child(Icon(icon, iconSize));
 }
 
-export function GroupHeader({ id, label, count, labelColor, folded = false, mono = false, action, onClick }) {
+export function GroupHeader({ id, label, labelColor, folded = false, mono = false, action, tip = null, onClick }) {
   const t = theme();
   return h_flex()
     .id(id)
@@ -69,7 +69,7 @@ export function GroupHeader({ id, label, count, labelColor, folded = false, mono
     .text_size(11)
     .text_color(t.muted)
     .cursor_pointer()
-    .tooltip(`${count} agent${count === 1 ? "" : "s"}`)
+    .when(Boolean(tip), (el) => el.tooltip(tip))
     .hover((s) => s.text_color(t.foreground))
     .on_click((_e, cx) => onClick(cx))
     .child(Icon(folded ? "chevron-right" : "chevron-down", 12).text_color(t.muted))

@@ -19,7 +19,8 @@ import {
   pickAgent,
   selectionSpec,
 } from "../files/ai-edit.js";
-import { Icon, PaneButton, Select, SPIN_MS, TEXT, codeFont, codeSize } from "./ui.js";
+import { HScrollbar, Icon, PaneButton, Select, SPIN_MS, TEXT, codeFont, codeSize } from "./ui.js";
+import { applyWheelHorizontal, clampScrollOffset, contentWidth, maxScrollOffset, maxVisualLength, wheelHorizontalDelta } from "../hscroll.js";
 import { CHAR_WIDTH, LINE_BAR, LINE_COLUMNS, rowHeight } from "./viewer-shared.js";
 
 const FALLBACK_ENTER_MS = 1500;
@@ -618,7 +619,7 @@ export const viewerAiEditMethods = {
       );
   },
 
-  aiDiffRow(row, h, t, SYNTAX, lang) {
+  aiDiffRow(row, h, t, SYNTAX, lang, scrollX, codeInnerW) {
     if (row.type === "hunk") return this.aiHunkHeaderRow(row, h, t);
     const { tint, prefix } = rowStyle(row.type, t);
     const runs = tokenizeLine(row.text, lang).runs;
@@ -651,18 +652,25 @@ export const viewerAiEditMethods = {
           .child(prefix),
       )
       .child(
-        h_flex()
+        div()
           .flex_1()
           .min_w(0)
-          .whitespace_nowrap()
-          .children(
-            runs.map((run) =>
-              div()
-                .flex_none()
-                .whitespace_nowrap()
-                .text_color(SYNTAX[run.kind] ?? t.foreground)
-                .child(run.text || " "),
-            ),
+          .overflow_hidden()
+          .child(
+            h_flex()
+              .w(codeInnerW)
+              .flex_none()
+              .ml(-scrollX)
+              .whitespace_nowrap()
+              .children(
+                runs.map((run) =>
+                  div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .text_color(SYNTAX[run.kind] ?? t.foreground)
+                    .child(run.text || " "),
+                ),
+              ),
           ),
       );
   },
@@ -677,21 +685,56 @@ export const viewerAiEditMethods = {
     const SYNTAX = syntaxColors(t);
     const lang = lexerLanguage(this.file.path);
     const listId = `viewer-ai-review-${this.viewerId}-${this.file.path}`;
-    const widest = rows.reduce((m, r) => Math.max(m, r.text.length), 0);
+    const trackW = Math.max(320, this.aiReviewWidth || 600);
+    const gutterW = Math.round(LINE_COLUMNS * codeSize());
+    const codeViewportW = Math.max(40, trackW - gutterW);
+    const maxCols = maxVisualLength(
+      rows.filter((r) => r.type !== "hunk").map((r) => r.text),
+      this.indent?.amount || 4,
+    );
+    const codeContentW = contentWidth(maxCols, codeSize() * CHAR_WIDTH);
+    const maxOffset = maxScrollOffset(codeContentW, codeViewportW);
+    const scrollX = clampScrollOffset(this.aiScrollX ?? 0, maxOffset);
+    const codeInnerW = Math.max(codeViewportW, codeContentW);
     const list = v_virtual_list(
       listId,
       rows.length,
       sizes,
       (i) => rows[i].key,
-      (range) => rows.slice(range.start, range.end).map((row) => this.aiDiffRow(row, row.type === "hunk" ? HUNK_HEADER_HEIGHT : h, t, SYNTAX, lang)),
+      (range) =>
+        rows
+          .slice(range.start, range.end)
+          .map((row) => this.aiDiffRow(row, row.type === "hunk" ? HUNK_HEADER_HEIGHT : h, t, SYNTAX, lang, scrollX, codeInnerW)),
     )
       .track_scroll(this.aiReviewScroll)
       .size_full();
+    const hscroll = HScrollbar({
+      id: "viewer-ai-hscroll",
+      offset: scrollX,
+      contentW: codeContentW,
+      viewportW: codeViewportW,
+      trackW,
+      dragging: this.hScrollDrag?.target === "ai",
+      hovered: this.hScrollHover === "ai",
+      onHover: (over, cx) => {
+        const next = over ? "ai" : false;
+        if (this.hScrollHover !== next) {
+          this.hScrollHover = next;
+          cx.notify();
+        }
+      },
+      onStartDrag: (drag, cx) => {
+        this.hScrollDrag = { ...drag, target: "ai" };
+        if (drag.jumped !== null) this.aiScrollX = drag.jumped;
+        cx.notify();
+      },
+    });
     return v_flex()
       .id("viewer-ai-review")
       .flex_1()
       .min_h(0)
       .min_w(0)
+      .w_full()
       .on_key_down((e, cx) => {
         if (e.key === "escape") {
           this.finishAiReview(cx);
@@ -700,67 +743,75 @@ export const viewerAiEditMethods = {
       })
       .child(this.aiReviewBar(t, pending, rows))
       .child(
-        div()
-          .id("viewer-ai-review-body")
+        v_flex()
           .flex_1()
           .min_h(0)
           .min_w(0)
-          .relative()
-          .font_family(codeFont())
-          .text_size(codeSize())
-          .on_size_change((size, cx) => {
-            const w = size.width / zoomScale();
-            if (Math.abs(w - this.aiReviewWidth) >= 1) {
-              this.aiReviewWidth = w;
-              cx.notify();
-            }
-          })
-          .on_hover((over, cx) => {
-            if (!over && this.aiHoverBtn) {
-              this.aiHoverBtn = null;
-              cx.notify();
-            }
-          })
-          .on_mouse_move((event, cx) => {
-            const coords = this.aiPointerCoords(event);
-            if (!coords) return;
-            const hit = itemAt(coords.listY, sizes);
-            const row = hit ? rows[hit.index] : null;
-            const btn =
-              row && row.type === "hunk"
-                ? hitHunkButton(coords.x, coords.listY - hit.top, this.aiReviewWidth, sizes[hit.index], this.aiSession?.mode ?? "ai")
-                : null;
-            const next = btn ? { hunkId: row.hunkId, id: btn } : null;
-            if (next?.hunkId !== this.aiHoverBtn?.hunkId || next?.id !== this.aiHoverBtn?.id) {
-              this.aiHoverBtn = next;
-              cx.notify();
-            }
-          })
-          .on_mouse_down("left", (event, cx) => {
-            const coords = this.aiPointerCoords(event);
-            if (!coords) return;
-            const hit = itemAt(coords.listY, sizes);
-            const row = hit ? rows[hit.index] : null;
-            if (!row || row.type !== "hunk") return;
-            const btn = hitHunkButton(coords.x, coords.listY - hit.top, this.aiReviewWidth, sizes[hit.index], this.aiSession?.mode ?? "ai");
-            if (!btn) return;
-            cx.stop_propagation();
-            this.applyAiDecision(row.hunkId, btn, cx);
-          })
+          .w_full()
           .child(
             div()
-              .id("viewer-ai-review-x")
-              .size_full()
-              .overflow_x_scrollbar()
-              .child(
-                div()
-                  .w_full()
-                  .min_w(Math.max(300, (widest * CHAR_WIDTH + LINE_COLUMNS) * codeSize()))
-                  .h_full()
-                  .child(list),
-              ),
+              .id("viewer-ai-review-body")
+              .flex_1()
+              .min_h(0)
+              .min_w(0)
+              .w_full()
+              .relative()
+              .font_family(codeFont())
+              .text_size(codeSize())
+              .on_size_change((size, cx) => {
+                const w = size.width / zoomScale();
+                if (Math.abs(w - this.aiReviewWidth) >= 1) {
+                  this.aiReviewWidth = w;
+                  this.aiScrollX = clampScrollOffset(this.aiScrollX ?? 0, maxOffset);
+                  cx.notify();
+                }
+              })
+              .on_scroll_wheel((e, cx) => {
+                const dx = wheelHorizontalDelta(e);
+                if (!dx || maxOffset <= 0) return;
+                const next = applyWheelHorizontal(scrollX, dx, maxOffset);
+                if (next !== this.aiScrollX) {
+                  this.aiScrollX = next;
+                  cx.notify();
+                }
+                cx.stop_propagation();
+              })
+              .on_hover((over, cx) => {
+                if (!over && this.aiHoverBtn) {
+                  this.aiHoverBtn = null;
+                  cx.notify();
+                }
+              })
+              .on_mouse_move((event, cx) => {
+                const coords = this.aiPointerCoords(event);
+                if (!coords) return;
+                const hit = itemAt(coords.listY, sizes);
+                const row = hit ? rows[hit.index] : null;
+                const btn =
+                  row && row.type === "hunk"
+                    ? hitHunkButton(coords.x, coords.listY - hit.top, this.aiReviewWidth, sizes[hit.index], this.aiSession?.mode ?? "ai")
+                    : null;
+                const next = btn ? { hunkId: row.hunkId, id: btn } : null;
+                if (next?.hunkId !== this.aiHoverBtn?.hunkId || next?.id !== this.aiHoverBtn?.id) {
+                  this.aiHoverBtn = next;
+                  cx.notify();
+                }
+              })
+              .on_mouse_down("left", (event, cx) => {
+                const coords = this.aiPointerCoords(event);
+                if (!coords) return;
+                const hit = itemAt(coords.listY, sizes);
+                const row = hit ? rows[hit.index] : null;
+                if (!row || row.type !== "hunk") return;
+                const btn = hitHunkButton(coords.x, coords.listY - hit.top, this.aiReviewWidth, sizes[hit.index], this.aiSession?.mode ?? "ai");
+                if (!btn) return;
+                cx.stop_propagation();
+                this.applyAiDecision(row.hunkId, btn, cx);
+              })
+              .child(list)
+              .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0()),
           )
-          .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0()),
+          .when(Boolean(hscroll), (el) => el.child(hscroll)),
       );
   },
 };

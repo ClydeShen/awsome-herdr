@@ -10,12 +10,14 @@ export async function loadFileIcons(view, reread = false) {
 }
 
 export function stopFileIcons(view) {
+  view.fileIconStopped = true;
   view.fileIconWatch?.cancel();
   view.fileIconWatch = null;
 }
 
 export function followFileIcons(view, cx, { watch = true } = {}) {
   view.fileIcons ??= null;
+  view.fileIconStopped = false;
   if (checking()) return;
   const show = async (cx, reread) => {
     const next = await loadFileIcons(view, reread);
@@ -25,7 +27,7 @@ export function followFileIcons(view, cx, { watch = true } = {}) {
   };
   cx.spawn(async (cx) => {
     await show(cx, false);
-    if (!watch || view.closed) return;
+    if (!watch || view.fileIconStopped) return;
     for (;;) {
       try {
         const pending = watchFolder(`${appHome()}/${PACK}`);
@@ -36,7 +38,7 @@ export function followFileIcons(view, cx, { watch = true } = {}) {
       } finally {
         view.fileIconWatch = null;
       }
-      if (view.closed) return;
+      if (view.fileIconStopped) return;
       if (window()?.active === false) continue;
       await show(cx, true);
     }

@@ -1,4 +1,4 @@
-import { setShared, shared } from "herdr";
+import { focused, setShared, shared } from "herdr";
 import { flushStatus, planStatusWrite } from "../files/status.js";
 import { CURSOR_MS, STATUS, CLICK, ITEM_PREFIX, INDENT_ICON, WRAP_ICON, READ_ONLY_ICON } from "./viewer-shared.js";
 
@@ -14,9 +14,24 @@ const cursorAt = (text, range) => {
 export const viewerStatusMethods = {
   statusItems() {
     if (!this.isActive()) return null;
-    if (!this.editorShown()) return this.statusShown ? [] : null;
+    if (!this.editorShown() || (focused()?.terminal && !this.editorFocused)) return this.statusShown ? [] : null;
+    const range = this.code.selected_range();
+    const text = this.text ?? this.code.value();
+    const cur = cursorAt(text, range);
+    const totalLines = this.fileLines().length;
+    const { type, amount } = this.indentOf();
+    const indLabel = `${type === "tab" ? "Tabs" : "Spaces"}: ${amount} · Change indentation`;
+    const eolLabel = this.eol === "\r\n" ? "CRLF (Windows) · Switch to LF" : "LF (Unix) · Switch to CRLF";
     return [
-      { id: "pos", name: "Cursor position", side: "left", order: 30, keep: 90, text: this.cursorText(), tip: "Go to line" },
+      {
+        id: "pos",
+        name: "Cursor position",
+        side: "left",
+        order: 30,
+        keep: 90,
+        text: this.cursorText(),
+        tip: `Line ${cur.line} of ${totalLines}, Col ${cur.column} · Go to line`,
+      },
       {
         id: "ind",
         name: "Indentation",
@@ -25,10 +40,10 @@ export const viewerStatusMethods = {
         keep: 60,
         icon: INDENT_ICON,
         text: this.indentText(),
-        tip: "Indentation",
+        tip: indLabel,
         choices: this.indentChoices(),
       },
-      { id: "enc", name: "Encoding", side: "left", order: 50, keep: 40, text: this.bom ? "UTF-8 BOM" : "UTF-8", tip: "Encoding" },
+      { id: "enc", name: "Encoding", side: "left", order: 50, keep: 40, text: this.bom ? "UTF-8 BOM" : "UTF-8" },
       {
         id: "eol",
         name: "Line endings",
@@ -36,13 +51,22 @@ export const viewerStatusMethods = {
         order: 60,
         keep: 70,
         text: this.eol === "\r\n" ? "CRLF" : "LF",
-        tip: "Line endings",
+        tip: eolLabel,
         choices: [
           { id: "lf", label: "LF", checked: this.eol !== "\r\n" },
           { id: "crlf", label: "CRLF", checked: this.eol === "\r\n" },
         ],
       },
-      { id: "wrap", name: "Wrap lines", side: "left", order: 70, keep: 30, icon: WRAP_ICON, tip: "Wrap lines", active: this.wrapped },
+      {
+        id: "wrap",
+        name: "Wrap lines",
+        side: "left",
+        order: 70,
+        keep: 30,
+        icon: WRAP_ICON,
+        tip: `Word wrap: ${this.wrapped ? "On" : "Off"}`,
+        active: this.wrapped,
+      },
       ...(this.editable() ? [] : [{ id: "ro", name: "Read-only", side: "left", order: 80, keep: 20, icon: READ_ONLY_ICON, tip: this.readOnlyReason() }]),
     ];
   },

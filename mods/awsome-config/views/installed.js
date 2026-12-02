@@ -2,16 +2,20 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
 import { layout } from "herdr";
 import { modUse, filterInstalled } from "../model.js";
-import { USE, INSTALLED_TABS } from "./shared.js";
+import { USE, INSTALLED_TABS, S } from "./shared.js";
 
 export const installedMethods = {
   installedPage(t) {
     const shown = layout();
     const group = (rows) =>
       v_flex()
-        .pt(6)
+        .rounded(S.cardRadius)
+        .border_1()
+        .border_color(t.border)
+        .bg(t.popover)
+        .px(S.rowPadX)
         .children(
-          rows.map((row) => {
+          rows.map((row, index) => {
             const use = modUse(row.name, shown, this.keys);
             const settings = this.mods.some((m) => m.name === row.name);
             return h_flex()
@@ -20,8 +24,7 @@ export const installedMethods = {
               .gap(16)
               .py(10)
               .items_center()
-              .border_b(1)
-              .border_color(t.border)
+              .when(index < rows.length - 1, (el) => el.border_b(1).border_color(t.border))
               .child(
                 v_flex()
                   .flex_1()
@@ -74,29 +77,36 @@ export const installedMethods = {
     const count = (tab) => this.installed.filter((r) => r.herdr === (tab === "herdr")).length;
     const tabs = Object.fromEntries(Object.entries(INSTALLED_TABS).map(([id, label]) => [id, `${label} ${count(id)}`]));
     return v_flex()
+      .gap(S.sectionGap)
       .child(
-        h_flex()
-          .h(30)
-          .gap(10)
-          .items_center()
-          .child(div().text_size(18).font_semibold().text_color(t.foreground).child("Installed mods"))
-          .child(div().text_size(12.5).text_color(t.dim).child(String(this.installed.length))),
-      )
-      .child(
-        div()
-          .pt(4)
-          .text_size(12.5)
-          .text_color(t.dim)
+        v_flex()
+          .gap(S.titleDescGap)
           .child(
-            this.installedTab === "herdr"
-              ? "Herdr's own mods, which it replaces on every start. Where each is used is for the layout on screen now."
-              : "Every mod you added to mods/. Where each is used is for the layout on screen now.",
+            h_flex()
+              .h(S.headerRow)
+              .px(S.headingIndent)
+              .gap(10)
+              .items_center()
+              .child(div().text_size(15).font_semibold().text_color(t.foreground).child("Installed mods"))
+              .child(div().text_size(12.5).text_color(t.dim).child(String(this.installed.length)))
+              .child(div().flex_1())
+              .child(this.iconButton(t, "bc-close", "x", "Close (Esc)", () => this.dismiss())),
+          )
+          .child(
+            div()
+              .px(S.headingIndent)
+              .text_size(12.5)
+              .text_color(t.dim)
+              .child(
+                this.installedTab === "herdr"
+                  ? "Herdr's own mods, which it replaces on every start. Where each is used is for the layout on screen now."
+                  : "Every mod you added to mods/. Where each is used is for the layout on screen now.",
+              ),
           ),
       )
       .child(
         h_flex()
-          .pt(14)
-          .pb(4)
+          .px(S.headingIndent)
           .gap(12)
           .items_center()
           .child(

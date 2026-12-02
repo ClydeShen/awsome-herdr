@@ -7,8 +7,9 @@ import { fileCacheKey } from "../files/cache.js";
 import { OPENING_MS, PRUNE_AFTER_MS, REQUESTS, viewerEntries } from "../actions/open.js";
 import { hideSlot } from "../actions/zoom.js";
 import { normalizeSlot, openSlotForSpace, patchSlotForSpace, reconcileSlotVisibility, slotForSpace, switchSlotSpace } from "../files/slot.js";
-import { TEXT, FileIcon, Icon, Message } from "./ui.js";
-import { LINE_BAR } from "./viewer-shared.js";
+import { HScrollbar, TEXT, FileIcon, Icon, Message, codeSize, zoomScale } from "./ui.js";
+import { CHAR_WIDTH, LINE_BAR, LINE_COLUMNS } from "./viewer-shared.js";
+import { applyWheelHorizontal, clampScrollOffset, contentWidth, maxScrollOffset, offsetFromThumbDrag, wheelHorizontalDelta } from "../hscroll.js";
 import { gotoOf } from "../files/goto.js";
 
 export const SLOT = "awsome-viewer.slot";
@@ -334,6 +335,10 @@ export const viewerMethods = {
       }
       this.hunks = [];
       this.openHunks = new Set();
+      this.editorScrollX = 0;
+      this.linesScrollX = 0;
+      this.aiScrollX = 0;
+      this.hScrollDrag = null;
       this.readFile(cx);
       this.readHunks(cx);
       cx.notify();
@@ -354,7 +359,23 @@ export const viewerMethods = {
       .overflow_hidden()
       .bg(t.background)
       .text_color(t.foreground)
-      .text_size(TEXT.body);
+      .text_size(TEXT.body)
+      .on_window_mouse_move((event, cx) => {
+        if (!this.hScrollDrag) return;
+        const dx = event.position.x / zoomScale() - this.hScrollDrag.startX;
+        const next = offsetFromThumbDrag(this.hScrollDrag.startOffset, dx, this.hScrollDrag.maxThumbX, this.hScrollDrag.maxOffset);
+        const keyMap = { editor: "editorScrollX", ai: "aiScrollX", lines: "linesScrollX" };
+        const key = keyMap[this.hScrollDrag.target] ?? "linesScrollX";
+        if (next !== this[key]) {
+          this[key] = next;
+          cx.notify();
+        }
+      })
+      .on_window_mouse_up("left", (_event, cx) => {
+        if (!this.hScrollDrag) return;
+        this.hScrollDrag = null;
+        cx.notify();
+      });
     if (this.slot) this.slotFrame(root, t);
     if (!inHeader && head) {
       const openIn = this.openInButton("top_left");
@@ -374,7 +395,16 @@ export const viewerMethods = {
           .border_color(t.border)
           .text_size(TEXT.small)
           .child(FileIcon({ icons: this.fileIcons, path: this.file.path, color: t.dim, t }))
-          .child(div().min_w(0).truncate().max_w(260).font_medium().child(head.title))
+          .child(
+            div()
+              .id("viewer-bar-title")
+              .min_w(0)
+              .truncate()
+              .max_w(260)
+              .font_medium()
+              .tooltip(this.dirty() ? `${this.file.path} · Unsaved changes` : this.file.path)
+              .child(head.title),
+          )
           .when(Boolean(this.readOnlyReason()), (el) =>
             el.child(div().id("viewer-read-only").flex_none().tooltip(this.readOnlyReason()).child(Icon("pencil-simple-slash").text_color(t.dim))),
           )
@@ -396,7 +426,77 @@ export const viewerMethods = {
     else if (this.showsPreview()) root.child(this.previewView(cx));
     else if (this.gutterOn) root.child(this.linesView(cx));
     else if (aiReviewShown) root.child(this.aiReviewView(cx));
-    else root.child(v_flex().flex_1().min_h(0).child(Editor.new(this.code).flex_1().min_h(0)));
+    else {
+      const maxCols = this.maxLineCols();
+      const viewportW = Math.max(200, this.viewerViewportWidth || 600);
+      const editorContentW = contentWidth(maxCols, codeSize() * CHAR_WIDTH, Math.ceil((LINE_COLUMNS + 4) * codeSize()));
+      const maxOffset = this.wrapped ? 0 : maxScrollOffset(editorContentW, viewportW);
+      const scrollX = clampScrollOffset(this.editorScrollX ?? 0, maxOffset);
+      const needsHScroll = maxOffset > 0;
+      const hscroll = HScrollbar({
+        id: "viewer-editor-hscroll",
+        offset: scrollX,
+        contentW: this.wrapped ? viewportW : editorContentW,
+        viewportW,
+        trackW: viewportW,
+        dragging: this.hScrollDrag?.target === "editor",
+        hovered: this.hScrollHover === "editor",
+        onHover: (over, cx) => {
+          const next = over ? "editor" : false;
+          if (this.hScrollHover !== next) {
+            this.hScrollHover = next;
+            cx.notify();
+          }
+        },
+        onStartDrag: (drag, cx) => {
+          this.hScrollDrag = { ...drag, target: "editor" };
+          if (drag.jumped !== null) this.editorScrollX = drag.jumped;
+          cx.notify();
+        },
+      });
+      root.child(
+        v_flex()
+          .flex_1()
+          .min_h(0)
+          .min_w(0)
+          .w_full()
+          .child(
+            div()
+              .id("viewer-editor-viewport")
+              .flex_1()
+              .min_h(0)
+              .min_w(0)
+              .w_full()
+              .overflow_hidden()
+              .on_size_change((size, cx) => {
+                const width = size.width / zoomScale();
+                if (Math.abs(width - (this.viewerViewportWidth || 0)) > 1) {
+                  this.viewerViewportWidth = width;
+                  this.editorScrollX = clampScrollOffset(this.editorScrollX ?? 0, maxOffset);
+                  cx.notify();
+                }
+              })
+              .on_scroll_wheel((e, cx) => {
+                const dx = wheelHorizontalDelta(e);
+                if (!dx || maxOffset <= 0) return;
+                const next = applyWheelHorizontal(scrollX, dx, maxOffset);
+                if (next !== this.editorScrollX) {
+                  this.editorScrollX = next;
+                  cx.notify();
+                }
+                cx.stop_propagation();
+              })
+              .child(
+                div()
+                  .h_full()
+                  .when(needsHScroll, (el) => el.w(editorContentW).flex_none().ml(-scrollX))
+                  .when(!needsHScroll, (el) => el.w_full())
+                  .child(Editor.new(this.code).size_full()),
+              ),
+          )
+          .when(Boolean(hscroll), (el) => el.child(hscroll)),
+      );
+    }
 
     if (inHeader && !aiReviewShown)
       root.child(

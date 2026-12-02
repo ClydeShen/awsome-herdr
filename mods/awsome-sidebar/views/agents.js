@@ -462,7 +462,8 @@ export class Agents {
 
   heading(sort, t) {
     return h_flex()
-      .px(16)
+      .pl(16)
+      .pr(10)
       .h(32)
       .flex_none()
       .items_center()
@@ -481,6 +482,7 @@ export class Agents {
           .id("collapse")
           .text_size(TEXT.body)
           .text_color(t.dim)
+          .tooltip("Expand sidebar")
           .hover((s) => s.text_color(t.foreground))
           .on_click(toggleSidebar)
           .child("»"),
@@ -496,14 +498,26 @@ export class Agents {
     const folded = this.folded.has(group.id);
     const top = group.members.reduce((most, a) => ((RANK[a.status] ?? 0) > (RANK[most] ?? 0) ? a.status : most), null);
     const showTop = folded && !view.byPriority && top && top !== "idle";
+    let tip = null;
+    if (folded) {
+      const counts = { working: 0, blocked: 0, done: 0, idle: 0 };
+      for (const a of group.members) counts[a.status] = (counts[a.status] ?? 0) + 1;
+      const parts = [
+        counts.working ? `${counts.working} working` : "",
+        counts.blocked ? `${counts.blocked} needs you` : "",
+        counts.done ? `${counts.done} done` : "",
+        counts.idle ? `${counts.idle} idle` : "",
+      ].filter(Boolean);
+      tip = parts.join(" · ") || `${group.members.length} ${group.members.length === 1 ? "agent" : "agents"}`;
+    }
     return GroupHeader({
       id: group.id,
       label: group.label,
-      count: group.members.length,
       labelColor: t[group.status],
       folded,
       mono: view.sort?.id === "grouped" || view.sort?.id === "parent",
       action: showTop ? this.statusDot(t, top) : null,
+      tip,
       onClick: (cx) => this.toggleFold(group.id, cx),
     });
   }
@@ -517,6 +531,7 @@ export class Agents {
   }
 
   railRow(a, i, t) {
+    const name = a.pane_name || a.title || a.program?.name || "Agent";
     return h_flex()
       .id(`ag-${a.address}`)
       .h(26)
@@ -524,6 +539,7 @@ export class Agents {
       .flex_none()
       .items_center()
       .gap(4)
+      .tooltip(`${name} · ${a.status}`)
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("pane.focus", { pane: a.pane }))
       .on_mouse_down("right", (_e, cx) => {

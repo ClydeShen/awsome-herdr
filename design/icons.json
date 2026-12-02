@@ -56,7 +56,7 @@
     },
     "x": {
       "meaning": "close or remove",
-      "labels": ["Close (Esc)", "Close preview", "Remove from group", "Close agent…", "Dismiss", "Close"]
+      "labels": ["Close (Esc)", "Close preview", "Close preview (Esc)", "Remove from group", "Close agent…", "Dismiss", "Close"]
     },
     "git-diff": {
       "meaning": "the diff",
@@ -80,7 +80,7 @@
     },
     "arrows-clockwise": {
       "meaning": "refresh",
-      "labels": ["Refresh"]
+      "labels": ["Refresh", "Refresh Git status"]
     },
     "prohibit": {
       "meaning": "ignore",
@@ -200,7 +200,7 @@
     },
     "sparkle": {
       "meaning": "generate or edit with AI",
-      "labels": ["Generate commit message", "Edit with agent"]
+      "labels": ["Generate commit message", "Edit with agent", "No changes to describe"]
     },
     "file-text": {
       "meaning": "the instructions an agent follows",

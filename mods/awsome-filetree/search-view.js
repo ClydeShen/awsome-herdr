@@ -301,6 +301,7 @@ export const searchMethods = {
               .text_size(12)
               .text_color(t.dim)
               .cursor_pointer()
+              .tooltip("Clear search (Esc)")
               .hover((s) => s.text_color(t.foreground))
               .on_click((_e, cx) => this.searchClear(cx))
               .child("×"),

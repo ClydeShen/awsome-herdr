@@ -48,6 +48,7 @@ export class Footer {
   render() {
     const t = theme();
     const updateDot = updates().app.ready ? [div().size(6).rounded_full().bg(t.accent)] : [];
+    const settingsTip = updates().app.ready ? `${withKey("Settings", "app.settings")} · Update ready` : withKey("Settings", "app.settings");
     return h_flex()
       .id("sidebar-footer")
       .size_full()
@@ -57,7 +58,7 @@ export class Footer {
       .bg(t.chrome)
       .border_t(1)
       .border_color(t.border)
-      .child(this.button("settings", withKey("Settings", "app.settings"), () => run("app.settings"), t, [Icon("settings"), ...updateDot]))
+      .child(this.button("settings", settingsTip, () => run("app.settings"), t, [Icon("settings"), ...updateDot]))
       .when(this.hasConfig, (el) =>
         el.child(
           this.button("mod-settings", withKey("Mod settings", "mod.open:awsome-config"), () => run("mod.open", { name: "awsome-config" }), t, [

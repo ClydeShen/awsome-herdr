@@ -1,10 +1,10 @@
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex, Editor, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle, TextView } from "gpui-base";
+import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle, TextView } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, theme, settings, window, appHome, props, shared, nextCommand, checking } from "herdr";
 import { followFileIcons, stopFileIcons } from "./file-icons.js";
 import { keyFor } from "./menu.js";
 import { emptyGit } from "./gitread.js";
-import { collator, dirOf, baseOf, join, ancestors, gitDecorOn, matchIds, hitPaths, rowDisplay } from "./util.js";
+import { collator, dirOf, baseOf, join, ancestors, gitDecorOn, matchIds, hitPaths, rowDisplay, resolveFileTreeTarget, syncSpacePin } from "./util.js";
 import { entryMethods } from "./entries.js";
 import { dataMethods } from "./data.js";
 import { PER_FOLDER, windows, buildIndex } from "./listing.js";
@@ -27,17 +27,6 @@ const DEFAULT_SETTINGS = {
   row: { statusLetter: false, git: "auto", lineDelta: true, column: "time", recentMinutes: 10, detailMinWidth: 300 },
   limits: { searchResults: 500, searchPerFile: 20 },
 };
-
-function location() {
-  const space = spaces().find((s) => s.active),
-    f = focused();
-  let pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
-  if (pane && !pane.terminal) pane = panes().find((p) => p.tab === pane.tab && p.terminal && p.cwd) ?? null;
-  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : (space?.machine ?? null);
-
-  const stay = !f || (f.pane !== null && !panes().some((p) => p.tab === f.tab && p.terminal));
-  return { cwd: pane?.cwd || f?.cwd || space?.folder || null, on, stay };
-}
 
 class FileTree extends View {
   get cursor() {
@@ -80,13 +69,16 @@ class FileTree extends View {
       prefs = JSON.parse(localStorage.getItem("prefs") ?? "{}");
     } catch {}
     this.showHidden = prefs.showHidden ?? true;
-    this.detail = Boolean(prefs.detail);
+    this.detail = prefs.detail ?? true;
     this.rowColumn = "time";
     this.lineDelta = true;
     this.recentMinutes = 10;
     this.detailMinWidth = 300;
     this.follow = true;
     this.pinned = null;
+    this.pinnedOn = null;
+    this.spaceId = null;
+    this.spacePins = new Map();
     this.view = VIEWS.some(([v]) => v === prefs.view) ? prefs.view : "tree";
     this.saved = new Map();
     this.sizes = new Map();
@@ -201,10 +193,27 @@ class FileTree extends View {
   }
 
   wanted() {
-    const loc = location();
-    if (!this.follow && this.pinned) return { root: this.pinned, on: this.pinnedOn };
-    if (loc.stay && this.root) return { root: this.root, on: this.on };
-    return { root: loc.cwd, on: loc.on };
+    const allSpaces = spaces(),
+      prevSpace = this.spaceId,
+      activeId = allSpaces.find((s) => s.active)?.id ?? null;
+    syncSpacePin(this, activeId);
+    if (!this.follow && this.pinned) {
+      this.spaceId = activeId ?? this.spaceId;
+      return { root: this.pinned, on: this.pinnedOn };
+    }
+    const target = resolveFileTreeTarget({
+      spaces: allSpaces,
+      panes: panes(),
+      focused: focused(),
+      currentSpace: prevSpace,
+      currentRoot: this.root,
+      currentOn: this.on,
+      follow: this.follow,
+      pinned: this.pinned,
+      pinnedOn: this.pinnedOn,
+    });
+    this.spaceId = target.spaceId;
+    return { root: target.root, on: target.on };
   }
 
   reset(root, on, cx) {
@@ -568,7 +577,7 @@ class FileTree extends View {
             btn(
               "ft-up",
               ic("arrow-up"),
-              `Up a folder${keyFor(`${NAME}.up`, window()?.platform === "macos") ? ` (${keyFor(`${NAME}.up`, window()?.platform === "macos")})` : ""}`,
+              `${this.root && dirOf(this.root) !== this.root ? `Up to ${baseOf(dirOf(this.root)) || dirOf(this.root)}` : "Up a folder"}${keyFor(`${NAME}.up`, window()?.platform === "macos") ? ` (${keyFor(`${NAME}.up`, window()?.platform === "macos")})` : ""}`,
               false,
               () => this.goUp(),
             ),
@@ -619,11 +628,13 @@ class FileTree extends View {
       )
       .child(
         div()
+          .id("ft-title")
           .flex_1()
           .min_w(0)
           .truncate()
           .font_family(codeFont())
           .text_color(this.file ? t.foreground : t.muted)
+          .when(Boolean(this.root), (el) => el.tooltip(this.file ? join(this.root, this.file) : this.root))
           .child(title),
       )
       .when(Boolean(this.file), (el) =>
@@ -660,7 +671,11 @@ class FileTree extends View {
       .text_size(13)
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx))
-      .on_window_mouse_up("left", (e, cx) => this.dragWindowUp(e, cx))
+      .on_window_mouse_move((e, cx) => this.codeHScrollMove(e, cx))
+      .on_window_mouse_up("left", (e, cx) => {
+        if (this.codeHScrollUp(cx)) return;
+        this.dragWindowUp(e, cx);
+      })
       .on_size_change((size, cx) => {
         const logicalWidth = size.width / (settings().zoom ?? 1);
         if (Math.abs(logicalWidth - this.width) > 4) {
@@ -674,7 +689,7 @@ class FileTree extends View {
     if (this.file) {
       return root.child(
         this.code
-          ? Editor.new(this.code).flex_1().min_h(0)
+          ? this.previewCodeView()
           : this.md !== null
             ? div().id("ft-md").flex_1().min_h(0).overflow_y_scrollbar().px(14).py(10).child(TextView.markdown("ft-md-text", this.md).selectable(true))
             : div()
@@ -734,6 +749,7 @@ class FileTree extends View {
                     .text_size(12)
                     .text_color(t.dim)
                     .cursor_pointer()
+                    .tooltip("Clear filter (Esc)")
                     .hover((s) => s.text_color(t.foreground))
                     .on_click((_e, cx) => this.clearSearch(cx))
                     .child("×"),

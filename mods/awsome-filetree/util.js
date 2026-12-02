@@ -165,3 +165,54 @@ export function rowDisplay({ detail = false, width = 320, detailMinWidth = 300, 
 export function isRecentFile(mtime, now, recentMs) {
   return Boolean(mtime && recentMs > 0 && now - mtime >= 0 && now - mtime <= recentMs);
 }
+
+function sameSpaceFocused(focused, activeSpace) {
+  if (!focused) return null;
+  if (focused.pane === null || !activeSpace || focused.space === activeSpace.id) return focused;
+  return null;
+}
+
+function resolveFocusCwd(sameSpaceFocus, tabTerminals, activeSpace) {
+  if (sameSpaceFocus?.pane === null) return sameSpaceFocus.cwd || activeSpace?.folder || null;
+  const focusPane = sameSpaceFocus?.pane ? tabTerminals.find((p) => p.pane === sameSpaceFocus.pane && p.cwd) : null;
+  const fallbackPane = tabTerminals.find((p) => p.focused && p.cwd) ?? tabTerminals.find((p) => p.cwd);
+  return focusPane?.cwd ?? fallbackPane?.cwd ?? sameSpaceFocus?.cwd ?? activeSpace?.folder ?? null;
+}
+
+function resolveFocusOn(sameSpaceFocus, activeSpace) {
+  if (sameSpaceFocus?.pane === null) {
+    return sameSpaceFocus.terminal?.includes("/") ? sameSpaceFocus.terminal.split("/")[0] : null;
+  }
+  return activeSpace?.machine ?? null;
+}
+
+export function syncSpacePin(tree, activeId) {
+  if (!activeId || activeId === tree.spaceId) return;
+  if (tree.spaceId) tree.spacePins.set(tree.spaceId, { follow: tree.follow, pinned: tree.pinned, pinnedOn: tree.pinnedOn });
+  const saved = tree.spacePins.get(activeId);
+  tree.follow = saved ? saved.follow : true;
+  tree.pinned = saved ? saved.pinned : null;
+  tree.pinnedOn = saved ? saved.pinnedOn : null;
+}
+
+function activeTabTerminals(activeSpace, panes) {
+  const activeTab = activeSpace?.tabs?.find((t) => t.active)?.id ?? null;
+  return activeTab ? (panes ?? []).filter((p) => p.tab === activeTab && p.terminal) : [];
+}
+
+export function resolveFileTreeTarget({ spaces, panes, focused, currentSpace, currentRoot, currentOn, follow, pinned, pinnedOn } = {}) {
+  const activeSpace = (spaces ?? []).find((s) => s.active) ?? null;
+  const spaceId = activeSpace?.id ?? null;
+  const spaceChanged = Boolean(spaceId && spaceId !== currentSpace);
+  if (!spaceChanged && !follow && pinned) return { spaceId, root: pinned, on: pinnedOn };
+  const sameSpaceFocus = sameSpaceFocused(focused, activeSpace);
+  const tabTerminals = activeTabTerminals(activeSpace, panes);
+  if (!spaceChanged && currentRoot && (!sameSpaceFocus || (sameSpaceFocus.pane !== null && tabTerminals.length === 0))) {
+    return { spaceId, root: currentRoot, on: currentOn };
+  }
+  return {
+    spaceId,
+    root: resolveFocusCwd(sameSpaceFocus, tabTerminals, activeSpace),
+    on: resolveFocusOn(sameSpaceFocus, activeSpace),
+  };
+}

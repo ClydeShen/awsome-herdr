@@ -51,15 +51,16 @@ export const viewerChromeMethods = {
     const file = this.file;
     const editors = !file || file.on ? [] : foundEditors();
     if (!editors.length) return null;
+    const editorTip = editors.length === 1 ? `Open in ${editors[0].name}` : "Open in editor";
     return div()
       .flex_none()
       .child(
         this.chooser({
           id: "viewer-open-in",
-          accessibilityLabel: "Open in editor",
+          accessibilityLabel: editorTip,
           width: 200,
           anchor,
-          trigger: PaneButton({ id: "viewer-open-in-trigger", icon: "arrow-square-out", label: "Open in editor", active: this.openMenu === "viewer-open-in" }),
+          trigger: PaneButton({ id: "viewer-open-in-trigger", icon: "arrow-square-out", label: editorTip, active: this.openMenu === "viewer-open-in" }),
           choices: editors.map((e) => ({ id: editorId(e), label: e.name })),
           onChoose: (id) => {
             this.openInEditor(
@@ -135,7 +136,7 @@ export const viewerChromeMethods = {
                   ? PaneButton({ id: "viewer-slot-zoom", icon: "arrows-in-simple", label: "Exit zoom", onClick: (cx) => this.toggleZoom(cx) })
                   : PaneButton({ id: "viewer-slot-zoom", icon: "arrows-out-simple", label: "Zoom", onClick: (cx) => this.toggleZoom(cx) }),
               )
-              .child(PaneButton({ id: "viewer-slot-close", icon: "x", label: "Close preview", onClick: (cx) => this.closeSlot(cx) })),
+              .child(PaneButton({ id: "viewer-slot-close", icon: "x", label: "Close preview (Esc)", onClick: (cx) => this.closeSlot(cx) })),
           ),
       )
       .when(Boolean(preview), (el) =>
@@ -143,6 +144,7 @@ export const viewerChromeMethods = {
           TextButton({
             id: "viewer-keep",
             label: "Keep tab",
+            tip: "Pin this preview tab",
             onClick: (cx) => {
               this.setViewer(this.viewerId, { preview: false });
               cx.notify();

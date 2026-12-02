@@ -66,7 +66,7 @@ export const drawMethods = {
       .id("ft-selbar")
       .h(32)
       .flex_none()
-      .px(8)
+      .px(P.px)
       .gap(4)
       .items_center()
       .border_b(1)
@@ -278,7 +278,11 @@ export const drawMethods = {
           .items_center()
           .text_size(P.secondary)
           .text_color(t.muted)
-          .when(!total, (el) => el.child(div().child("clean")))
+          .when(!total, (el) =>
+            el.child(
+              h_flex().gap(6).items_center().child(div().size(6).flex_none().rounded_full().bg(t.done)).child(div().text_color(t.muted).child("No changes")),
+            ),
+          )
           .children(
             parts.map(([n, color, word, letter]) =>
               h_flex()
@@ -290,6 +294,7 @@ export const drawMethods = {
             ),
           )
           .child(div().flex_1())
+          .when(!total, (el) => el.child(svg(UI("caret-right")).size(11).flex_none().text_color(t.dim)))
           .when(fit.totals && Boolean(totals[0]), (el) =>
             el.child(
               div()
@@ -318,10 +323,11 @@ export const drawMethods = {
                   div()
                     .h_full()
                     .w(Math.max(3, (room * n) / total))
+                    .rounded(1)
                     .bg(color),
                 ),
               )
-          : div().mx(P.px).h(2).bg(t.raised),
+          : div().mx(P.px).h(2).rounded(1).bg(t.raised),
       );
   },
 

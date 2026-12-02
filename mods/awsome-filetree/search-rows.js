@@ -86,7 +86,7 @@ export function buildRows(res, collapsed = new Set()) {
         line: m.line,
         range: m.ranges[0] ?? null,
         segments: segmentsOf(shown.text, shown.ranges),
-        tip: `${file.rel}:${m.line}`,
+        tip: `${file.rel}:${m.line}\n${m.text.trim()}`,
       });
     });
   }

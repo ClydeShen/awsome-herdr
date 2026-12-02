@@ -37,8 +37,23 @@ export const ICONS = [
 ];
 
 const COLOR_NAMES = ["Teal", "Orange", "Blue", "Purple", "Green", "Pink"];
+const ICON_LABELS = {
+  cpu: "CPU",
+  "gear-six": "Settings",
+  "book-open": "Book",
+  "terminal-window": "Terminal",
+  "hard-drives": "Server",
+  "rocket-launch": "Launch",
+  "shield-check": "Security",
+  "chart-line-up": "Metrics",
+  "paint-brush": "Design",
+  "game-controller": "Game",
+  "git-branch": "Git",
+  "chat-circle": "Chat",
+};
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 const iconName = (n) => {
+  if (ICON_LABELS[n]) return ICON_LABELS[n];
   const s = n.replace(/-simple$/, "").replace(/-/g, " ");
   return s[0].toUpperCase() + s.slice(1);
 };
@@ -46,7 +61,10 @@ const iconName = (n) => {
 export function pickerCells({ hues, colors, icons }) {
   return [
     ...(colors
-      ? [{ kind: "color", value: null, label: "None" }, ...hues.map(([name], i) => ({ kind: "color", value: name, label: COLOR_NAMES[i] ?? name }))]
+      ? [
+          { kind: "color", value: null, label: "Default (no color)" },
+          ...hues.map(([name], i) => ({ kind: "color", value: name, label: COLOR_NAMES[i] ?? name })),
+        ]
       : []),
     ...(icons ? ICONS.map((n) => ({ kind: "icon", value: n, label: iconName(n) })) : []),
   ];

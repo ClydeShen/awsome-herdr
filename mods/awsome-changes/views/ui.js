@@ -21,9 +21,8 @@ export const SPIN_MS = 900;
 
 const ICONS = "mods/awsome-changes/icons";
 
-export const codeFont = () => settings().font_family;
-
-export const codeSize = () => settings().font_size;
+export const codeFont = () => settings().font_family ?? "JetBrains Mono";
+export const codeSize = () => settings().font_size ?? 14;
 export const zoomScale = () => settings().zoom || 1;
 export const isLightTheme = () => settings().dark === false;
 

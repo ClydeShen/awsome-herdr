@@ -121,7 +121,7 @@ export const settingsMethods = {
         h_flex()
           .gap(8)
           .items_center()
-          .child(div().id(`bc-title-${id}`).text_size(S.titleText).font_medium().text_color(t.foreground).tooltip(field.key).child(field.title))
+          .child(div().id(`bc-title-${id}`).text_size(S.titleText).font_medium().text_color(t.foreground).child(field.title))
           .when(changed, (el) => el.child(div().size(S.changedDot).rounded_full().bg(t.accent))),
       )
       .when(Boolean(field.description), (el) =>
@@ -284,6 +284,7 @@ export const settingsMethods = {
         h_flex()
           .h(S.headerRow)
           .px(S.headingIndent)
+          .gap(6)
           .items_center()
           .child(
             div()
@@ -302,7 +303,7 @@ export const settingsMethods = {
               t,
               `bc-reset-all-${mod.name}`,
               "arrow-counter-clockwise",
-              changed.length ? "Reset all settings to their defaults" : "Nothing to reset",
+              changed.length ? "Reset all settings to defaults" : "",
               (cx) =>
                 this.change(
                   mod.name,
@@ -311,7 +312,8 @@ export const settingsMethods = {
                 ),
               changed.length === 0,
             ),
-          ),
+          )
+          .child(this.iconButton(t, "bc-close", "x", "Close (Esc)", () => this.dismiss())),
       )
       .when(Boolean(mod.error), (el) => el.child(div().px(S.headingIndent).text_size(13).text_color(t.blocked).child(mod.error)))
       .when(Boolean(saveNote), (el) => el.child(div().px(S.headingIndent).text_size(13).text_color(t.blocked).child(saveNote)))

@@ -1,4 +1,5 @@
-import { EditorState } from "gpui-base";
+import { div } from "gpui-kit";
+import { Editor, EditorState, v_flex } from "gpui-base";
 import { spaces, panes, layout, run, readTextFile, exec, shared, setShared, theme, settings, window, notify, openOverlay } from "herdr";
 import { menuWidth, menuHeight } from "./menu.js";
 import { join, relTo, words } from "./util.js";
@@ -29,9 +30,129 @@ export const previewMethods = {
   closePreview() {
     this.code?.release();
     this.code = null;
+    this.codeMaxCols = 0;
+    this.codeScrollX = 0;
+    this.codeHScrollDrag = null;
+    this.codeHScrollHover = false;
     this.md = null;
     this.file = null;
     this.fileError = null;
+  },
+
+  codeHScrollMove(event, cx) {
+    if (!this.codeHScrollDrag) return;
+    const zoom = settings().zoom ?? 1;
+    const dx = (event.position?.x ?? 0) / zoom - this.codeHScrollDrag.startX;
+    const { startOffset, maxThumbX, maxOffset } = this.codeHScrollDrag;
+    const next = maxThumbX > 0 && maxOffset > 0 ? Math.max(0, Math.min(maxOffset, startOffset + (dx / maxThumbX) * maxOffset)) : 0;
+    if (next !== this.codeScrollX) {
+      this.codeScrollX = next;
+      cx.notify();
+    }
+  },
+
+  codeHScrollUp(cx) {
+    if (!this.codeHScrollDrag) return false;
+    this.codeHScrollDrag = null;
+    cx.notify();
+    return true;
+  },
+
+  previewCodeView() {
+    const viewportW = Math.max(200, this.width || 300);
+    const contentW = Math.ceil((this.codeMaxCols ?? 0) * 0.62 * 12) + 84;
+    const maxOffset = Math.max(0, Math.ceil(contentW - viewportW));
+    const scrollX = Math.max(0, Math.min(maxOffset, this.codeScrollX ?? 0));
+    const needsHScroll = maxOffset > 0;
+    const pad = 4;
+    const innerW = Math.max(0, viewportW - pad * 2);
+    const thumbW = needsHScroll && innerW > 0 ? Math.min(innerW, Math.max(28, Math.round((viewportW / contentW) * innerW))) : 0;
+    const maxThumbX = Math.max(0, innerW - thumbW);
+    const thumbX = maxOffset > 0 ? Math.round((scrollX / maxOffset) * maxThumbX) : 0;
+    const t = theme();
+    let thumbColor = t.dim;
+    if (this.codeHScrollDrag) thumbColor = t.foreground;
+    else if (this.codeHScrollHover) thumbColor = t.muted;
+    return v_flex()
+      .flex_1()
+      .min_h(0)
+      .min_w(0)
+      .w_full()
+      .child(
+        div()
+          .id("ft-code-viewport")
+          .flex_1()
+          .min_h(0)
+          .min_w(0)
+          .w_full()
+          .overflow_hidden()
+          .on_scroll_wheel((e, cx) => {
+            const dx = e.delta?.x || (e.modifiers?.shift ? e.delta?.y : 0) || 0;
+            if (!dx || maxOffset <= 0) return;
+            const next = Math.max(0, Math.min(maxOffset, scrollX - dx));
+            if (next !== this.codeScrollX) {
+              this.codeScrollX = next;
+              cx.notify();
+            }
+            cx.stop_propagation();
+          })
+          .child(
+            div()
+              .h_full()
+              .when(needsHScroll, (el) => el.w(contentW).flex_none().ml(-scrollX))
+              .when(!needsHScroll, (el) => el.w_full())
+              .child(Editor.new(this.code).size_full()),
+          ),
+      )
+      .when(needsHScroll && innerW > 0, (el) =>
+        el.child(
+          div()
+            .id("ft-code-hscroll")
+            .h(12)
+            .w_full()
+            .flex_none()
+            .relative()
+            .bg(t.background)
+            .border_t(1)
+            .border_color(t.border)
+            .cursor_pointer()
+            .on_hover((over, cx) => {
+              if (this.codeHScrollHover !== over) {
+                this.codeHScrollHover = over;
+                cx.notify();
+              }
+            })
+            .on_mouse_down("left", (e, cx) => {
+              cx.stop_propagation();
+              const zoom = settings().zoom ?? 1;
+              const localX = (e.local_position?.x ?? 0) / zoom;
+              const screenX = (e.position?.x ?? 0) / zoom;
+              const inside = localX >= pad + thumbX && localX <= pad + thumbX + thumbW;
+              const jumped =
+                !inside && maxThumbX > 0
+                  ? Math.max(0, Math.min(maxOffset, (Math.max(0, Math.min(maxThumbX, localX - pad - thumbW / 2)) / maxThumbX) * maxOffset))
+                  : null;
+              this.codeHScrollDrag = {
+                startX: screenX,
+                startOffset: inside ? scrollX : (jumped ?? scrollX),
+                maxThumbX,
+                maxOffset,
+              };
+              if (jumped !== null) this.codeScrollX = jumped;
+              cx.notify();
+            })
+            .child(
+              div()
+                .absolute()
+                .top(2)
+                .left(pad + thumbX)
+                .w(thumbW)
+                .h(6)
+                .rounded(3)
+                .bg(thumbColor),
+            ),
+        ),
+      );
   },
 
   show(rel, cx, inRender = false) {
@@ -56,6 +177,7 @@ export const previewMethods = {
           this.md = value;
           return;
         }
+        this.codeMaxCols = value.split("\n").reduce((max, line) => Math.min(4000, Math.max(max, line.length)), 0);
         const t = theme();
         this.code = EditorState.new({
           language: LANG[ext] ?? ext,

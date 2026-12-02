@@ -1,4 +1,4 @@
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
 
@@ -59,7 +59,7 @@ export function confirmView({
   const t = theme();
   const shown = names.slice(0, CONFIRM.shown),
     more = names.length - shown.length;
-  const fill = danger ? t.blocked : t.raised;
+  const fill = danger ? t.blocked : t.accent;
   const button = (bid, label, bg, fg, border, act) =>
     h_flex()
       .id(bid)
@@ -101,7 +101,11 @@ export function confirmView({
               .bg(t.raised)
               .font_family(mono ?? "JetBrains Mono")
               .children(shown.map((n) => div().h(CONFIRM.name).flex().items_center().px(4).truncate().child(n)))
-              .when(more > 0, (l) => l.child(div().h(CONFIRM.name).flex().items_center().px(4).text_color(t.muted).child(`+${more} more`))),
+              .when(more > 0, (l) =>
+                l.child(
+                  div().h(CONFIRM.name).flex().items_center().px(4).text_color(t.muted).tooltip(names.slice(CONFIRM.shown).join("\n")).child(`+${more} more`),
+                ),
+              ),
           ),
         )
         .when(Boolean(note), (el) => el.child(div().text_color(t.muted).child(note))),
@@ -119,10 +123,14 @@ export function confirmView({
           .child(
             div()
               .size(14)
+              .flex()
+              .items_center()
+              .justify_center()
               .rounded(3)
               .border_1()
               .border_color(dontAsk ? t.accent : t.input)
-              .bg(dontAsk ? t.accent : t.popover),
+              .bg(dontAsk ? t.accent : t.popover)
+              .when(Boolean(dontAsk), (el) => el.child(svg("mods/awsome-icons/ui/check.svg").size(10).text_color(t.accent_foreground))),
           )
           .child("Don’t ask again"),
       ),
@@ -147,6 +155,6 @@ export function confirmView({
         .child(div().flex_1())
         .child(button(`${id}-no`, "Cancel", t.raised, t.foreground, t.input, (cx) => onCancel(cx)))
         .when(Boolean(extra), (el) => el.child(button(`${id}-extra`, extra.label, t.raised, t.foreground, t.input, (cx) => extra.onClick(cx))))
-        .child(button(`${id}-yes`, action, fill, danger ? inkOn(fill, t) : t.foreground, danger ? fill : t.input, (cx) => onConfirm(cx))),
+        .child(button(`${id}-yes`, action, fill, danger ? inkOn(fill, t) : t.accent_foreground, fill, (cx) => onConfirm(cx))),
     );
 }

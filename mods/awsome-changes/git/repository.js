@@ -13,7 +13,7 @@ import {
   readStashes,
 } from "./reads.js";
 import { readInProgress } from "./conflict-ops.js";
-import { layoutLanes, orderSpacesAfter } from "./model.js";
+import { layoutLanes, orderSpacesAfter, resolveActiveLocation } from "./model.js";
 import { commitFailureNotification } from "./ops.js";
 import { sharedScanCache, sharedTopCache } from "./repo-cache.js";
 
@@ -22,17 +22,12 @@ const BULK_PATHS = 200;
 const SLOW_REFRESH_MS = 800;
 
 function activeLocation() {
-  const space = spaces().find((s) => s.active);
-  const tab = space?.tabs?.find((t) => t.active)?.id;
-  const candidates = panes().filter((p) => p.tab === tab && p.cwd);
-  if (!candidates.length && panes().some((p) => p.tab === tab && p.mod === "awsome-changes")) {
-    const source = (shared("awsome-changes.diff-tabs") ?? {})[space?.id]?.source;
-    if (source) return source;
-  }
-  return {
-    cwd: candidates.find((p) => p.focused)?.cwd ?? candidates[0]?.cwd ?? focused()?.cwd ?? space?.folder,
-    on: space?.machine ?? null,
-  };
+  return resolveActiveLocation({
+    spaces: spaces(),
+    panes: panes(),
+    focused: focused(),
+    diffTabs: shared("awsome-changes.diff-tabs") ?? {},
+  });
 }
 
 export const gitMethods = {
@@ -110,6 +105,7 @@ export const gitMethods = {
     this.path = null;
     this.rows = [];
     this.closed = new Set();
+    this.treeCache?.clear();
     this.diffToken++;
     this.selection = null;
     this.error = null;
@@ -163,22 +159,23 @@ export const gitMethods = {
     });
   },
 
-  async scanSidebarRepository(cwd, on, context) {
+  async scanSidebarRepository(cwd, on, context, onStatus) {
     const root = await this.resolveRoot(cwd, on, context);
     if (!root) return { notRepo: true };
     const git = (args) => this.git(args, root, on);
     const status = await readStatus(git);
+    onStatus?.({ root, on, status });
     let gitDir = this.root === root ? this.gitDir : null;
     if (!gitDir) {
-      const dir = await git(["rev-parse", "--absolute-git-dir"]);
-      gitDir = dir.code === 0 ? dir.stdout.trim() : null;
+      const dir = await git(["rev-parse", "--absolute-git-dir"]).catch(() => null);
+      gitDir = dir?.code === 0 ? dir.stdout.trim() : null;
     }
     const [inProgress, committed, branchInfo, stashes, remotes] = await Promise.all([
-      readInProgress(gitDir, on),
+      readInProgress(gitDir, on).catch(() => null),
       readCommitted(git, this.committed, this.settings.limits.files),
-      readBranchAndRepo(git),
-      readStashes(git),
-      status.branchInfo?.upstream ? null : readRemotes(git),
+      readBranchAndRepo(git).catch(() => ({ branch: null, repo: null })),
+      readStashes(git).catch(() => []),
+      status.branchInfo?.upstream ? null : readRemotes(git).catch(() => []),
     ]);
     const snapshot = {
       notRepo: false,
@@ -245,7 +242,15 @@ export const gitMethods = {
         this.applySidebarSnapshot(cached, cx);
         return;
       }
-      const snapshot = await sharedScanCache.coalesce(context, () => this.scanSidebarRepository(cwd, on, context));
+      const snapshot = await sharedScanCache.coalesce(context, () =>
+        this.scanSidebarRepository(cwd, on, context, ({ root, on, status }) => {
+          if (!this.isCurrent(context)) return;
+          this.storeStatus(root, on, status);
+          this.watch(root, cx);
+          if (this.tab === "commit") this.loadCommits(cx);
+          cx.notify();
+        }),
+      );
       if (!this.isCurrent(context)) return;
       this.applySidebarSnapshot(snapshot, cx);
       return;
@@ -357,7 +362,21 @@ export const gitMethods = {
       const stage = action === "stage";
       const target = this.files.find((f) => f.path === path);
       if (target && !target.conflict) {
-        this.files = this.files.map((f) => (f.path === path ? { ...f, staged: stage, unstaged: !stage, fresh: false } : f));
+        const emptyStats = { add: 0, del: 0 };
+        const pickStats = (primary, fallback) => (primary?.add || primary?.del ? primary : fallback);
+        this.files = this.files.map((f) => {
+          if (f.path !== path) return f;
+          return {
+            ...f,
+            staged: stage,
+            unstaged: !stage,
+            fresh: false,
+            stagedStatus: stage ? f.stagedStatus || f.unstagedStatus || f.status : "",
+            unstagedStatus: !stage ? f.unstagedStatus || f.stagedStatus || f.status : "",
+            stagedStats: stage ? pickStats(f.stagedStats, f.unstagedStats) : emptyStats,
+            unstagedStats: !stage ? pickStats(f.unstagedStats, f.stagedStats) : emptyStats,
+          };
+        });
         this.stagedCount = this.files.filter((f) => f.staged).length;
       }
     }

@@ -28,6 +28,9 @@ export const changesListMethods = {
     this.addGroup(list, "staged", "Staged", staged);
     this.addGroup(list, "unstaged", "Unstaged", unstaged);
     this.addStashesGroup(list);
+    if (!conflicts.length && !staged.length && !unstaged.length && !this.stashes?.length && !this.loading) {
+      list.child(div().px(P.px).py(12).text_size(P.secondary).text_color(theme().dim).child("Working tree clean"));
+    }
     const limit = this.settings.limits.files;
     if (this.total > limit)
       list.child(
@@ -45,13 +48,30 @@ export const changesListMethods = {
     if (!files.length) return;
     const t = theme();
     const collapsed = this.collapsed.has(scope);
+    const count = grouped(files.length);
+    let add = 0;
+    let del = 0;
+    for (const f of files) {
+      const s = scope === "staged" ? f.stagedStats : f.unstagedStats;
+      add += s?.add ?? f.add ?? 0;
+      del += s?.del ?? f.del ?? 0;
+    }
+    const delta = add || del ? ` · +${grouped(add)} −${grouped(del)}` : "";
+    const snapNote = this.settings.discard.snapshot ? " (snapshot saved)" : "";
     const actions =
       {
         unstaged: [
-          PaneButton({ id: "discard-all", icon: "arrow-counter-clockwise", label: "Discard all changes…", onClick: (cx) => this.askDiscard(null, cx) }),
-          PaneButton({ id: "stage-all", icon: "plus", label: "Stage all changes", onClick: (cx) => this.indexAction("stage", null, cx) }),
+          PaneButton({
+            id: "discard-all",
+            icon: "arrow-counter-clockwise",
+            label: `Discard ${count} files…${snapNote}`,
+            onClick: (cx) => this.askDiscard(null, cx),
+          }),
+          PaneButton({ id: "stage-all", icon: "plus", label: `Stage all ${count} files${delta}`, onClick: (cx) => this.indexAction("stage", null, cx) }),
         ],
-        staged: [PaneButton({ id: "unstage-all", icon: "minus", label: "Unstage all changes", onClick: (cx) => this.indexAction("unstage", null, cx) })],
+        staged: [
+          PaneButton({ id: "unstage-all", icon: "minus", label: `Unstage all ${count} files${delta}`, onClick: (cx) => this.indexAction("unstage", null, cx) }),
+        ],
       }[scope] ?? [];
     list.child(
       GroupTitle({
@@ -237,6 +257,7 @@ export const changesListMethods = {
       .items_center()
       .rounded(P.radius)
       .cursor_pointer()
+      .tooltip(`${stash.ref} · ${shortAgo(stash.at)}\n${stash.message}`)
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => this.viewStash(stash.ref, cx))
       .on_mouse_down("right", (_e, cx) => {

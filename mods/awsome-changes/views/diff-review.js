@@ -6,6 +6,7 @@ import { clampResultHeight, hitConflictButton } from "../git/conflict.js";
 import { GEOMETRY, extendDraft, formButtons, formHeight, hitButton, itemAt, sideLine, sideLines } from "../review-layout.js";
 import { addComment, codeForRange, deleteComment, pickReviewAgent, updateComment } from "../review-store.js";
 import { TEXT, codeFont, zoomScale } from "./ui.js";
+import { offsetFromThumbDrag } from "../hscroll.js";
 import { TextBox } from "./ui-controls.js";
 
 function agentLabel(agent) {
@@ -244,6 +245,24 @@ export const diffReviewMethods = {
   },
 
   handleDiffWindowMouseMove(event, cx) {
+    if (this.diffHScrollDrag) {
+      const dx = event.position.x / zoomScale() - this.diffHScrollDrag.startX;
+      const next = offsetFromThumbDrag(this.diffHScrollDrag.startOffset, dx, this.diffHScrollDrag.maxThumbX, this.diffHScrollDrag.maxOffset);
+      if (next !== this.diffScrollX) {
+        this.diffScrollX = next;
+        cx.notify();
+      }
+      return;
+    }
+    if (this.resultHScrollDrag) {
+      const dx = event.position.x / zoomScale() - this.resultHScrollDrag.startX;
+      const next = offsetFromThumbDrag(this.resultHScrollDrag.startOffset, dx, this.resultHScrollDrag.maxThumbX, this.resultHScrollDrag.maxOffset);
+      if (next !== this.resultScrollX) {
+        this.resultScrollX = next;
+        cx.notify();
+      }
+      return;
+    }
     if (!this.resizingResult) return;
     const dy = this.resizingResult.startY - event.position.y / zoomScale();
     const next = clampResultHeight(this.resizingResult.startH + dy, this.conflictSplitHeight || 600);
@@ -254,6 +273,12 @@ export const diffReviewMethods = {
   },
 
   handleDiffMouseUp(cx) {
+    if (this.diffHScrollDrag || this.resultHScrollDrag) {
+      this.diffHScrollDrag = null;
+      this.resultHScrollDrag = null;
+      cx.notify();
+      return;
+    }
     if (this.resizingResult) {
       this.resizingResult = null;
       if (this.resultHeight) localStorage.setItem("conflict-result-height", String(this.resultHeight));
