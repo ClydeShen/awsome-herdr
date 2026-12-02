@@ -1,15 +1,13 @@
-// Pull, push, fetch, sync and publish (docs/REQUIREMENTS.md §4.11 sections 0, 5, 9), run so Git
-// never waits for input, one Git operation at a time; and the automatic fetch.
 import { exec, window, notify, run, shared, setShared, readTextFile, writeTextFile, appHome } from "herdr";
 import { noPrompt, classifyGitError, publishArgs, pullArgs, fetchArgs, resultToast, syncLabel, syncTooltip } from "./ops.js";
 import { editSettings } from "../settings-edit.js";
 import { duration } from "../settings.js";
 
 const MINUTE = 60000;
-// Herdr's ceiling is 10 minutes; pull and sync may merge, so they get all of it.
+
 const TIMEOUTS = { fetch: 2 * MINUTE, push: 2 * MINUTE, publish: 2 * MINUTE, pull: 10 * MINUTE, sync: 10 * MINUTE };
 const TIMEOUT_TEXT = { fetch: "2 minutes", push: "2 minutes", publish: "2 minutes", pull: "10 minutes", sync: "10 minutes" };
-// What the commit button says while each runs.
+
 const RUNNING = {
   fetch: "Fetching…",
   pull: "Pulling…",
@@ -27,18 +25,16 @@ const RUNNING = {
   cherryPick: "Cherry-picking…",
   branch: "Updating branch…",
 };
-// The status bar's registry (§4.9): each mod writes only its own entry.
+
 const STATUS_ITEMS = "awsome-statusline.items";
 const STATUS_CLICK = "awsome-statusline.click";
 const OP_NAME = { fetch: "Fetch", pull: "Pull", push: "Push", sync: "Sync", publish: "Publish" };
 
 export const remoteOpsMethods = {
-  // A remote machine's system isn't known here; Git there is reached as on Linux (as discard does).
   gitPlatform(on) {
     return on ? "linux" : window()?.platform;
   },
 
-  // Whether the user set their own SSH command; then BatchMode is left to them.
   async sshConfigured(root, on) {
     if (this.sshSeen?.root === root && this.sshSeen.on === on) return this.sshSeen.set;
     const result = await this.git(["config", "--get", "core.sshCommand"], root, on);
@@ -47,7 +43,6 @@ export const remoteOpsMethods = {
     return set;
   },
 
-  // Runs one network command. Resolves with its result; throws the classified failure.
   async remoteRun(kind, args, root, on) {
     const { program, args: full } = noPrompt(this.gitPlatform(on), args, { sshConfigured: await this.sshConfigured(root, on) });
     let result;
@@ -62,8 +57,6 @@ export const remoteOpsMethods = {
     throw { ...failure, retry: args };
   },
 
-  // The one Git operation running now (§4.11 section 0). `work(root, on)` throws a failure from
-  // remoteRun, or an Error.
   gitOperation(kind, work, cx) {
     if (this.busy || !this.root) return;
     const { root, on, context } = this;
@@ -76,7 +69,7 @@ export const remoteOpsMethods = {
     cx.spawn(async (cx) => {
       try {
         await work(root, on);
-        // A remote operation that got through means sign-in works again.
+
         this.fetchPaused = false;
       } catch (failure) {
         if (this.isCurrent(context)) {
@@ -105,7 +98,6 @@ export const remoteOpsMethods = {
     return RUNNING[this.operation] ?? null;
   },
 
-  // How many commits HEAD moved by, for the toasts.
   async headNow(root, on) {
     const head = await this.git(["rev-parse", "--verify", "HEAD"], root, on);
     return head.code === 0 ? head.stdout.trim() : null;
@@ -134,7 +126,6 @@ export const remoteOpsMethods = {
     );
   },
 
-  // Push without an upstream is publishing it (VS Code asks first, section 5).
   pushNow(cx) {
     if (!this.branchInfo?.upstream) return this.askPublish(cx);
     const { ahead, upstream } = this.branchInfo;
@@ -148,7 +139,6 @@ export const remoteOpsMethods = {
     );
   },
 
-  // Pull, then push only when ahead (VS Code's _sync).
   syncNow(cx) {
     const upstream = this.branchInfo?.upstream;
     if (!upstream) return this.askPublish(cx);
@@ -181,7 +171,6 @@ export const remoteOpsMethods = {
     );
   },
 
-  // The remote to publish to: the only one, else the picker (section 6). None: an error in place.
   publishTo(cx) {
     const remotes = this.remotes ?? [];
     if (!remotes.length) {
@@ -192,8 +181,6 @@ export const remoteOpsMethods = {
     if (remotes.length === 1) return this.publishNow(remotes[0], cx);
     this.openRemotePicker(cx);
   },
-
-  // ── Confirmations (section 5) ──────────────────────────────────────────────
 
   askSync(cx) {
     if (!this.branchInfo?.upstream) return this.askPublish(cx);
@@ -226,8 +213,6 @@ export const remoteOpsMethods = {
     });
   },
 
-  // A confirmation's yes, handed back by the dialog copy. "Don't ask again" is written after the
-  // operation, since writing mod.json reloads this mod (§4.11, Boundary).
   confirmedGit(action, dontAsk, cx) {
     if (action === "git:sync-confirmed") {
       this.syncNow(cx);
@@ -239,7 +224,6 @@ export const remoteOpsMethods = {
     }
   },
 
-  // Runs fn once the running Git operation has finished.
   afterGit(fn) {
     if (!this.busy) {
       fn();
@@ -253,8 +237,6 @@ export const remoteOpsMethods = {
     if (next) next();
   },
 
-  // Changes this mod's own settings in its mod.json, as Awsome Config does: only if nobody changed
-  // the file meanwhile, else read again and redo.
   async writeOwnSettings(edits) {
     const path = `${appHome()}/mods/awsome-changes/mod.json`;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -263,14 +245,10 @@ export const remoteOpsMethods = {
       try {
         await writeTextFile(path, editSettings(raw, edits), raw);
         return;
-      } catch {
-        // Changed meanwhile: read it again.
-      }
+      } catch {}
     }
     notify({ title: "Couldn't save the setting", body: "mod.json kept changing. Change it in Awsome Config.", level: "warning", timeout: 4000 });
   },
-
-  // ── Sign-in in a terminal (section 9) ──────────────────────────────────────
 
   runInTerminal() {
     const retry = this.signIn;
@@ -287,11 +265,6 @@ export const remoteOpsMethods = {
     cx.notify();
   },
 
-  // ── Automatic fetch (section 5) ────────────────────────────────────────────
-
-  // Called from the poll's tick (main.js pollIfDue), only in the sidebar copy, only while the window
-  // is active. Silent: no busy state, no toast; a sign-in failure pauses it until a manual remote
-  // operation succeeds.
   autoFetchIfDue(cx) {
     const auto = this.settings.fetch;
     if (this.mode !== "sidebar" || !auto || auto.auto === false || this.fetchPaused || this.busy || this.autoFetching) return;
@@ -315,9 +288,6 @@ export const remoteOpsMethods = {
     });
   },
 
-  // ── The status bar (section 3) ─────────────────────────────────────────────
-
-  // This copy's items on the bar: the sync item, or nothing outside a repository.
   statusItems() {
     const b = this.branchInfo;
     if (!this.root || !b?.branch) return [];
@@ -331,7 +301,6 @@ export const remoteOpsMethods = {
     return [{ id: "sync", name: "Sync", order: 25, icon: icon("arrows-down-up"), text: `${syncLabel(b.behind, b.ahead)}${paused}`.trim(), tip }];
   },
 
-  // Runs in render (sidebar copy): only compares; writing and acting wait for after the frame.
   followStatusBar(cx) {
     if (this.mode !== "sidebar") return;
     const items = JSON.stringify(this.statusItems());

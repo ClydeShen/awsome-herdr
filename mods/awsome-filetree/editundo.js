@@ -1,5 +1,3 @@
-// Undo for the Files tree: the last created item (only while it is still empty) or the last rename
-// (docs/REQUIREMENTS.md §4.3c 6).
 import { exec, notify, setShared } from "herdr";
 import { removeEmptyPlan, renamePlan, MESSAGES } from "./fileops.js";
 import { dirOf } from "./util.js";
@@ -13,7 +11,6 @@ async function run(tree, plan) {
   }
 }
 
-// Awaits exec, after which an event's `cx` is no longer valid: the work runs in a spawn of its own.
 export function undoLast(tree, cx) {
   return new Promise((resolve) =>
     cx.spawn(async (cx) => {

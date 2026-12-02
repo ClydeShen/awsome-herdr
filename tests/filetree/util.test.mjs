@@ -90,12 +90,12 @@ test("parsePosixStat reads stat lines and skips the rest", () => {
 test("parseNulList splits NUL output and normalises it", () => {
   const nul = "\0";
   assert.deepEqual(parseNulList(`a.txt${nul}src/b.js${nul}`), ["a.txt", "src/b.js"]);
-  // Windows-style separators from rg or fd become "/", and a leading "./" goes.
+
   assert.deepEqual(parseNulList(`.${bs}src${bs}c.js${nul}./d.txt${nul}`), ["src/c.js", "d.txt"]);
-  // Empty entries are dropped, repeats kept once.
+
   assert.deepEqual(parseNulList(`${nul}${nul}x${nul}${nul}./x${nul}`), ["x"]);
   assert.deepEqual(parseNulList(""), []);
-  // Names keep their spaces and non-ASCII characters.
+
   assert.deepEqual(parseNulList(`a b/ç.txt${nul}`), ["a b/ç.txt"]);
 });
 

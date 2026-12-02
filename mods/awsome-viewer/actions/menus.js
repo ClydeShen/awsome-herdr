@@ -1,4 +1,3 @@
-// The one popup open at a time, shared by every chooser in the panel.
 import { Select } from "../views/ui.js";
 
 export const menuMethods = {

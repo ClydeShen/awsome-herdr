@@ -8,7 +8,6 @@ export const sidebarHeaderMethods = {
     return root.split("/").reverse().find(Boolean) ?? "";
   },
 
-  // Files' header (§4.3, §2.9): the repository, the two views, that view's tools.
   renderHeader() {
     const unpushed = this.committed?.unpushed.size;
     const views = [
@@ -37,7 +36,6 @@ export const sidebarHeaderMethods = {
     });
   },
 
-  // VS Code's More actions (§4.11 section 2), the last tool in both views.
   moreButton() {
     return PaneButton({ id: "more-actions", icon: "dots-three", label: "More actions", onClick: (cx) => this.openMoreMenu(cx) });
   },
@@ -52,7 +50,6 @@ export const sidebarHeaderMethods = {
     });
   },
 
-  // Side by side lives on the diff's own header now, next to what it changes (§4.5b B3, L16).
   changesTools() {
     const tree = this.view === "tree";
     return [
@@ -108,7 +105,6 @@ export const sidebarHeaderMethods = {
     cx.timer.after(SPIN_MS, (cx) => this.nextRefreshTurn(cx));
   },
 
-  // Check once per full rotation: keep spinning if work remains, else stop at the turn boundary.
   nextRefreshTurn(cx) {
     if (!this.refreshSpinning) return;
     if (this.loading || this.commitsLoading) {

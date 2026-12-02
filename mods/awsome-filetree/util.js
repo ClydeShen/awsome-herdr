@@ -1,6 +1,3 @@
-// Pure helpers of the Files tree: paths, formatting, sorting, parsing. No Herdr API, no I/O.
-// Kept apart from main.js so the Node tests can import it (tests/filetree). No imports here.
-// Natural order, case-insensitive ("file2" before "file10"); this runtime has no Intl.
 export const collator = {
   compare(a, b) {
     const x = a.toLowerCase().match(/\d+|\D+/g) ?? [],
@@ -31,7 +28,7 @@ export function ancestors(rel) {
 }
 export function relTo(root, abs) {
   if (!root || !abs) return null;
-  // On Windows the watcher reports paths with the verbatim prefix (\\?\D:\...), and a drive letter may differ in case.
+
   const norm = (s) => s.replace(/\\/g, "/").replace(/^\/\/\?\//, "");
   let a = norm(abs);
   const r = norm(root).replace(/\/+$/, "");
@@ -52,7 +49,7 @@ export function formatSize(bytes) {
   }
   return `${v < 100 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
 }
-// "2026-11-26 14:03": the full time, for a tooltip when the row shows no date.
+
 export function fullStamp(ms) {
   const d = new Date(ms),
     p = (v) => String(v).padStart(2, "0");
@@ -89,8 +86,6 @@ export function words(command) {
 
 export const sortEntries = (list) => list.sort((a, b) => Number(b.dir) - Number(a.dir) || collator.compare(a.name, b.name));
 
-// One stat line per entry: "<type>/<size>/<mtime in seconds>/<name>", GNU or BSD (see listPosix).
-// Lines that do not fit are skipped; the caller sorts and cuts the list.
 export function parsePosixStat(stdout) {
   const list = [];
   for (const line of stdout.split("\n")) {
@@ -102,8 +97,6 @@ export function parsePosixStat(stdout) {
   return list;
 }
 
-// The file list of git, rg or fd (`-z` / `--null` / `--print0`): NUL-separated, relative to the root. Output
-// is normalised to "/" separators, with no leading "./" and no empty or repeated entries.
 const BACKSLASH = String.fromCharCode(92);
 export function parseNulList(stdout) {
   const seen = new Set();
@@ -114,22 +107,15 @@ export function parseNulList(stdout) {
   }
   return [...seen];
 }
-// Every folder above a file of the list, once each: "a/b/c.txt" gives "a" and "a/b".
+
 export const dirsOf = (paths) => new Set(paths.flatMap(ancestors));
 
-// A change inside .git that alters what `git status` says: the index (stage, unstage, commit), HEAD
-// (a checkout) and the refs (a branch moved). Lock files, objects and logs change all the time
-// during one command and say nothing new. `rel` is relative to the folder that holds .git.
 export const isGitStateChange = (rel) => rel === ".git/index" || rel === ".git/HEAD" || (rel.startsWith(".git/refs/") && !rel.endsWith(".lock"));
 
-// The Git decorations setting: "auto" follows whether awsome-changes is installed; any unknown value counts as auto.
 export const gitDecorOn = (setting, changesInstalled) => (setting === "on" ? true : setting === "off" ? false : Boolean(changesInstalled));
-// Next poll gap after a read that took durationMs (the official Files mod's rule): at least 10 s, and
-// 5 times a slow read, capped at 60 s.
+
 export const nextPoll = (durationMs) => Math.max(10000, durationMs < 500 ? 0 : Math.min(60000, 5 * durationMs));
-// Search over the file index. searchIndex lowercases every path once (when the index is built); matchIds
-// returns the positions in `all` that match a query, names first (the order the view shows); a query that
-// extends an earlier one passes that earlier id list as `from`, which holds every match of the shorter query.
+
 export function searchIndex(all) {
   const n = all.length,
     lower = Array.from({ length: n }),
@@ -156,12 +142,11 @@ export function matchIds(index, q, showHidden, from) {
   else for (let i = 0; i < lower.length; i++) test(i);
   return [...named, ...other];
 }
-// The first `limit` distinct paths of the ids, in order.
+
 export function hitPaths(index, ids, limit) {
   return [...new Set(ids.map((i) => index.all[i]))].slice(0, limit);
 }
 
-// Effective row detail display state (§4.3a): collapses cleanly to minimal when panel width is below `detailMinWidth`.
 export function rowDisplay({ detail = false, width = 320, detailMinWidth = 300, column = "time", lineDelta = true, recentMinutes = 10 }) {
   const minW = Math.max(100, Number(detailMinWidth) || 300);
   const narrow = width < minW;

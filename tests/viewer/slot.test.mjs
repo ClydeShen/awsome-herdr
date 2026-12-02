@@ -28,11 +28,9 @@ test("switching spaces remembers per-space preview and auto hides/restores", () 
   const fileA = { path: "/a/fileA.js", root: "/a", on: null };
   const fileB = { path: "/b/fileB.js", root: "/b", on: null };
 
-  // Open fileA in space A
   let slot = openSlotForSpace(null, { space: "A", file: fileA, n: 100 });
   assert.equal(slotForSpace(slot, "A")?.file.path, "/a/fileA.js");
 
-  // Switch to space B (no preview open in B) -> wantOpen: false, A preserved
   let sw = switchSlotSpace(slot, "B");
   slot = sw.next;
   assert.equal(sw.wantOpen, false);
@@ -40,17 +38,14 @@ test("switching spaces remembers per-space preview and auto hides/restores", () 
   assert.equal(slot.n, 100);
   assert.equal(slotForSpace(slot, "A")?.open, true);
 
-  // Switch back to space A -> fileA restored
   sw = switchSlotSpace(slot, "A");
   slot = sw.next;
   assert.equal(sw.wantOpen, true);
   assert.equal(slot.file.path, "/a/fileA.js");
 
-  // Switch to space B and open fileB
   slot = switchSlotSpace(slot, "B").next;
   slot = openSlotForSpace(slot, { space: "B", file: fileB, n: 200 });
 
-  // Switch B -> A -> B swaps files cleanly with wantOpen: true
   sw = switchSlotSpace(slot, "A");
   slot = sw.next;
   assert.equal(sw.wantOpen, true);
@@ -74,7 +69,6 @@ test("explicit close or external hide marks space closed and stays closed on ret
   assert.equal(sw.wantOpen, false);
   assert.equal(sw.next.file, null);
 
-  // External hide after grace window marks open: false; during grace window it waits
   slot = openSlotForSpace(null, { space: "A", file: fileA, n: 300 });
   const pending = { want: true, until: 2000 };
   const during = reconcileSlotVisibility({ slot, activeSpaceId: "A", nodeHidden: true, pending, now: 1500 });

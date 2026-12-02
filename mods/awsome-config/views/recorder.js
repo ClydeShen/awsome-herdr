@@ -4,7 +4,6 @@ import { keys as boundKeys, run, commands, shared, window } from "herdr";
 import { CAPTURE, RESERVED, isPlainObject, keyCaps, bareKey, actionName } from "./shared.js";
 
 export const recorderMethods = {
-  // Not recording: a caught key does what it does elsewhere (layout section first, then global).
   passOn(key) {
     const all = (boundKeys() ?? []).filter((b) => b.keys === key && b.section !== CAPTURE);
     const hit = all.find((b) => b.section === `layout:${shared("layout")}`) ?? all.find((b) => b.section === "global");
@@ -45,7 +44,6 @@ export const recorderMethods = {
     cx.notify();
   },
 
-  // What is wrong with the recorded key, if anything. block: it can't be saved.
   keyProblem(r) {
     const k = r?.captured;
     if (!k) return null;

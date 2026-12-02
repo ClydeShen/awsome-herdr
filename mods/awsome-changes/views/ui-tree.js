@@ -1,4 +1,3 @@
-// Sidebar tree and group rows (docs/REQUIREMENTS.md §2.9).
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme } from "herdr";
@@ -9,8 +8,6 @@ function chevronSlot(chevron, t) {
   return UiIcon(chevron ? "caret-down" : "caret-right", P.chevron).text_color(t.dim);
 }
 
-// A group's title (§2.9): the chevron in the content column, the label, a count, and actions that
-// show while the pointer is on the row (`hovered`, kept by the caller through `onHover`).
 export function GroupTitle({ id, open = true, title, count, actions = [], hovered = false, onHover, onClick }) {
   const t = theme();
   return h_flex()
@@ -37,10 +34,6 @@ export function GroupTitle({ id, open = true, title, count, actions = [], hovere
     .when(hovered && actions.length > 0, (el) => el.child(h_flex().flex_none().gap(P.groupGap).children(actions)));
 }
 
-// A file or folder row (§2.9, the same row as Files' tree): guides, a chevron slot, the icon, the
-// name in its status color, then a 64px slot for +N −N, or for `actions` while hovered.
-// `flat`: a list without folders keeps no chevron slot, so its icons line up at the content line
-// (x 10) with the icons around it (§4.5b B1).
 export function TreeRow({
   id,
   depth = 0,
@@ -62,96 +55,94 @@ export function TreeRow({
   onMenu,
 }) {
   const t = theme();
-  return (
-    h_flex()
-      .id(id)
-      .relative()
-      .h(P.tree)
-      .flex_none()
-      .pl(P.rowPx + depth * P.indent)
-      .pr(P.rowPx)
-      .gap(P.treeGap)
-      .items_center()
-      .rounded(P.radius)
-      .cursor_pointer()
-      .when(Boolean(selected), (el) => el.bg(t.selected))
-      .hover((s) => s.bg(t.hover))
-      .when(Boolean(tip), (el) => el.tooltip(tip))
-      .on_hover((over, cx) => onHover?.(over, cx))
-      .on_click((_e, cx) => onClick(cx))
-      .when(Boolean(onMenu), (el) => el.on_mouse_down("right", (_e, cx) => onMenu(cx)))
-      // The keyboard cursor: 1px accent inside the row, only while the panel has the keyboard (§2.3).
-      .when(ringed, (el) => el.child(div().absolute().inset_0().rounded(P.radius).border_1().border_color(t.accent)))
-      .children(
-        Array.from({ length: depth }, (_, d) =>
-          div()
-            .absolute()
-            .left(P.rowPx + d * P.indent + P.chevron / 2)
-            .top(0)
-            .bottom(0)
-            .w(1)
-            .bg(t.border),
-        ),
-      )
-      .when(!flat, (el) => el.child(chevronSlot(chevron, t)))
-      .child(icon)
-      .child(
+  return h_flex()
+    .id(id)
+    .relative()
+    .h(P.tree)
+    .flex_none()
+    .pl(P.rowPx + depth * P.indent)
+    .pr(P.rowPx)
+    .gap(P.treeGap)
+    .items_center()
+    .rounded(P.radius)
+    .cursor_pointer()
+    .when(Boolean(selected), (el) => el.bg(t.selected))
+    .hover((s) => s.bg(t.hover))
+    .when(Boolean(tip), (el) => el.tooltip(tip))
+    .on_hover((over, cx) => onHover?.(over, cx))
+    .on_click((_e, cx) => onClick(cx))
+    .when(Boolean(onMenu), (el) => el.on_mouse_down("right", (_e, cx) => onMenu(cx)))
+
+    .when(ringed, (el) => el.child(div().absolute().inset_0().rounded(P.radius).border_1().border_color(t.accent)))
+    .children(
+      Array.from({ length: depth }, (_, d) =>
         div()
+          .absolute()
+          .left(P.rowPx + d * P.indent + P.chevron / 2)
+          .top(0)
+          .bottom(0)
+          .w(1)
+          .bg(t.border),
+      ),
+    )
+    .when(!flat, (el) => el.child(chevronSlot(chevron, t)))
+    .child(icon)
+    .child(
+      div()
+        .flex_none()
+        .max_w(220)
+        .truncate()
+        .font_family(codeFont())
+        .text_size(P.body)
+        .text_color(color ?? t.foreground)
+        .when(strike, (el) => el.line_through())
+        .child(name),
+    )
+    .child(
+      div()
+        .flex_1()
+        .min_w(0)
+        .truncate()
+        .font_family(codeFont())
+        .text_size(P.secondary)
+        .text_color(t.muted)
+        .child(dir ?? ""),
+    )
+    .when(comments > 0, (el) =>
+      el.child(
+        h_flex()
           .flex_none()
-          .max_w(220)
-          .truncate()
-          .font_family(codeFont())
-          .text_size(P.body)
-          .text_color(color ?? t.foreground)
-          .when(strike, (el) => el.line_through())
-          .child(name),
-      )
-      .child(
-        div()
-          .flex_1()
-          .min_w(0)
-          .truncate()
-          .font_family(codeFont())
+          .gap(3)
+          .items_center()
           .text_size(P.secondary)
+          .font_family(codeFont())
           .text_color(t.muted)
-          .child(dir ?? ""),
-      )
-      .when(comments > 0, (el) =>
-        el.child(
-          h_flex()
-            .flex_none()
-            .gap(3)
-            .items_center()
-            .text_size(P.secondary)
-            .font_family(codeFont())
-            .text_color(t.muted)
-            .child(UiIcon("chat-circle", 12).text_color(t.dim))
-            .child(String(comments)),
-        ),
-      )
-      .when(Boolean(actions), (el) => el.child(h_flex().w(P.delta).flex_none().justify_end().gap(P.groupGap).children(actions)))
-      .when(!actions && Boolean(delta), (el) =>
-        el.child(
-          h_flex()
-            .w(P.delta)
-            .flex_none()
-            .text_size(P.secondary)
-            .font_family(codeFont())
-            .child(
-              div()
-                .w(P.half)
-                .text_right()
-                .text_color(t.ansi2)
-                .child(delta?.add ? `+${delta.add}` : ""),
-            )
-            .child(
-              div()
-                .w(P.half)
-                .text_right()
-                .text_color(t.ansi1)
-                .child(delta?.del ? `−${delta.del}` : ""),
-            ),
-        ),
-      )
-  );
+          .child(UiIcon("chat-circle", 12).text_color(t.dim))
+          .child(String(comments)),
+      ),
+    )
+    .when(Boolean(actions), (el) => el.child(h_flex().w(P.delta).flex_none().justify_end().gap(P.groupGap).children(actions)))
+    .when(!actions && Boolean(delta), (el) =>
+      el.child(
+        h_flex()
+          .w(P.delta)
+          .flex_none()
+          .text_size(P.secondary)
+          .font_family(codeFont())
+          .child(
+            div()
+              .w(P.half)
+              .text_right()
+              .text_color(t.ansi2)
+              .child(delta?.add ? `+${delta.add}` : ""),
+          )
+          .child(
+            div()
+              .w(P.half)
+              .text_right()
+              .text_color(t.ansi1)
+              .child(delta?.del ? `−${delta.del}` : ""),
+          ),
+      ),
+    );
 }

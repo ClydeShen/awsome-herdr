@@ -7,8 +7,6 @@ import { codeFont, codeSize } from "./ui.js";
 import { CHAR_WIDTH, LINE_COLUMNS, rowHeight, REMOVED_ROW, COLOR_CHARS, COLOR_TICK_MS } from "./viewer-shared.js";
 
 export const viewerCodeMethods = {
-  // The file as rows, the way Awsome Changes draws a diff. Herdr's editor can't mark a line,
-  // and marks laid over it slid as it scrolled, but here a line's colour is part of its row.
   linesView(cx) {
     const lines = this.fileLines();
     const runs = this.lineRuns(lines, cx);
@@ -23,7 +21,6 @@ export const viewerCodeMethods = {
       (i) => rows[i].key,
       (range) => rows.slice(range.start, range.end).map((row) => this.fileRow(row, runs)),
     )
-      // A handler per list, not per row: Herdr's virtual lists allow no handlers in a row.
       .on_item_click((key, cx) =>
         this.toggleChange(
           rows.find((row) => row.key === key),
@@ -56,7 +53,6 @@ export const viewerCodeMethods = {
       .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0());
   },
 
-  // Only a change that replaced something has anything to open.
   toggleChange(row, cx) {
     if (!row?.hunk?.old.length) return;
     const key = hunkKey(row.hunk);
@@ -64,7 +60,6 @@ export const viewerCodeMethods = {
     cx.notify();
   },
 
-  // Split once per version of the file: rows are drawn on every scroll.
   fileLines() {
     if (this.linesOf !== this.text) {
       this.linesOf = this.text;
@@ -73,13 +68,7 @@ export const viewerCodeMethods = {
     return this.lines;
   },
 
-  // Coloured once per version too, top to bottom, so a comment or string opened on one
-  // line is still one on the next, in steps by `colorStep`. Until those finish, and for a
-  // huge file or one the lexer fails on, there are no runs here: rows are coloured one at a
-  // time as they're drawn (`rowRuns`). The runs are kept only once they're complete, so a row
-  // never shows another file's text.
   lineRuns(lines, cx) {
-    // Keyed on the path too: two files with the same text share `lines`, not a language.
     if (this.runsFor !== lines || this.runsPath !== this.file.path) {
       const path = this.file.path;
       this.runs = null;
@@ -99,7 +88,6 @@ export const viewerCodeMethods = {
     return this.runs;
   },
 
-  // Called from render with its cx: the job is queued, and a task of its own starts the colour steps.
   colorLater(lines, language, { live, done }, cx) {
     this.colorJobs ??= [];
     this.colorJobs.push({ lines, language, live, done, runs: [], state: null });
@@ -136,7 +124,6 @@ export const viewerCodeMethods = {
     });
   },
 
-  // One row's runs: from the whole-file pass when there is one, else that line on its own.
   rowRuns(row, lineRuns) {
     const runs = lineRuns?.[row.number - 1];
     if (runs) return runs;
@@ -149,7 +136,7 @@ export const viewerCodeMethods = {
       return h_flex().id(`viewer-${row.key}`).h(REMOVED_ROW).w_full().items_center().cursor_pointer().child(div().h(2).w_full().bg(t.ansi1));
     const old = row.type === "old";
     const open = row.hunk && this.openHunks.has(hunkKey(row.hunk));
-    // A line whose old version is showing reads as what replaced it.
+
     const color = old ? t.ansi1 : row.hunk ? { added: t.ansi2, changed: open ? t.ansi2 : t.ansi3 }[row.hunk.kind] : null;
     const SYNTAX = syntaxColors(t);
     const runs = old ? [{ text: row.text, kind: "old" }] : this.rowRuns(row, lineRuns);

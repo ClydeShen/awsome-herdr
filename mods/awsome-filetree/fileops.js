@@ -1,12 +1,3 @@
-// File operations for the Files tree (docs/REQUIREMENTS.md §4.3c). Pure data: every function
-// returns what to run, and the caller runs it with `exec`. Imports only trash.js (also pure).
-//
-// Safety rules kept here:
-// - Nothing overwrites. Creates and renames refuse an existing target.
-// - `mv -n` exits 0 even when it refuses, so every POSIX rename checks the result itself.
-// - The only delete commands are in removeEmptyPlan, and they refuse anything that is not empty.
-// - Move to Trash never falls back to rm, rmdir or Remove-Item.
-
 import { trashPlan } from "./trash.js";
 
 export { trashPlan };
@@ -43,13 +34,10 @@ const RESERVED = new Set([
   "LPT9",
 ]);
 
-// Case-insensitive on macOS and Windows, exact on Linux.
 export const casePolicy = (platform) => platform === "macos" || platform === "windows";
 
 const sameName = (platform, a, b) => (casePolicy(platform) ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-// Quotes a value for a PowerShell single-quoted string. The four curly single quotes are
-// PowerShell quote characters too, so each one is doubled like the straight quote.
 export const psQuote = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
 
 const invalidSegment = (seg, platform) => {
@@ -63,9 +51,6 @@ const invalidSegment = (seg, platform) => {
   return false;
 };
 
-// Checks a name typed into the inline input (VS Code's validateFileName order, shorter texts: L10).
-// `taken` holds the names already in the same folder; the item being renamed is left out by the caller.
-// Empty segments (a trailing slash, a doubled slash) are ignored, so `isDir` makes no difference.
 export function validateName(name, { platform, taken = [] } = {}) {
   const fail = (error) => ({ error, warning: null });
   if (name.trim() === "") return fail("Enter a name");
@@ -84,7 +69,6 @@ export function validateName(name, { platform, taken = [] } = {}) {
   return { error: null, warning };
 }
 
-// Splits an absolute path into its folder part (separator included) and its leaf name.
 const splitLeaf = (platform, abs) => {
   const re = platform === "windows" ? /[\\/]/g : /\//g;
   let idx = -1;
@@ -94,21 +78,17 @@ const splitLeaf = (platform, abs) => {
 
 const POSIX_FILE = 'mkdir -p -- "$(dirname -- "$1")" && { set -C; : > "$1"; }';
 const POSIX_FOLDER = 'mkdir -p -- "$(dirname -- "$1")" && mkdir -- "$1"';
-// Refuses an existing target first (mv would move a file into an existing folder). After the
-// move, the source must be gone and the target present; `mv -n` alone cannot be trusted.
+
 const POSIX_RENAME = '[ ! -e "$2" ] && [ ! -L "$2" ] && mv -n -- "$1" "$2" && { [ ! -e "$1" ] && [ ! -L "$1" ] && { [ -e "$2" ] || [ -L "$2" ]; }; }';
-// Only a regular, non-link file with zero bytes; rmdir only removes an empty folder.
+
 const POSIX_REMOVE_EMPTY_FILE = '[ -f "$1" ] && [ ! -L "$1" ] && [ ! -s "$1" ] && rm -- "$1"';
 const POSIX_REMOVE_EMPTY_FOLDER = 'rmdir -- "$1"';
 
 const posix = (script, abs, ...more) => ({ program: "/bin/sh", args: ["-c", script, "sh", abs, ...more] });
 const powershell = (script) => ({ program: "powershell", args: ["-NoProfile", "-NonInteractive", "-Command", script] });
 
-// One exec call that creates a new empty file or folder, with its missing parents.
-// Fails (non-zero) when the item already exists.
 export function createPlan(platform, kind, abs) {
   if (platform === "windows") {
-    // New-Item has no -LiteralPath and treats [ ] as wildcards, so these use .NET and Test-Path -LiteralPath.
     const q = psQuote(abs);
     const guard = `$p = ${q}; if (Test-Path -LiteralPath $p) { throw 'exists' }`;
     if (kind === "folder") return powershell(`${guard}; [void][System.IO.Directory]::CreateDirectory($p)`);
@@ -119,9 +99,6 @@ export function createPlan(platform, kind, abs) {
   return posix(kind === "folder" ? POSIX_FOLDER : POSIX_FILE, abs);
 }
 
-// The exec calls for a rename, to run in order. Stops at the first non-zero exit.
-// A case-only change on macOS or Windows goes through a hidden temp name, because those
-// filesystems treat the two names as one. `tag` makes the temp name unique (the caller's choice).
 export function renamePlan(platform, from, to, tag = "0") {
   if (from === to) return [];
   const a = splitLeaf(platform, from);
@@ -141,8 +118,6 @@ export function renamePlan(platform, from, to, tag = "0") {
   return [posix(POSIX_RENAME, from, to)];
 }
 
-// The exec calls that move one item to a new place (drag to move, and the undo of a move). Refuses an
-// existing target: Move-Item would replace a file, and mv would move into a folder of that name.
 export function movePlan(platform, from, to) {
   if (platform === "windows") {
     return [
@@ -154,8 +129,6 @@ export function movePlan(platform, from, to) {
   return [posix(POSIX_RENAME, from, to)];
 }
 
-// Undo of a just-created item only. Applies only when the item is still empty: a file with 0 bytes
-// or a folder with no children. Anything else makes the command fail and leaves the item alone.
 export function removeEmptyPlan(platform, kind, abs) {
   if (platform === "windows") {
     const q = psQuote(abs);

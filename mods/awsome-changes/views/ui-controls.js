@@ -1,11 +1,8 @@
-// Form and popup controls for Awsome Changes.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Popover, Textarea } from "gpui-base";
 import { theme } from "herdr";
 import { TEXT, RADIUS, SIZE, SPIN_MS, PANEL as P, Icon, UiIcon } from "./ui.js";
 
-// The one text button (§2.2): raised background, 1px input border, foreground text, the hover
-// layer on top; 24 high in a panel (shadcn Button size sm), radius 6, text 12.
 export function TextButton({ id, label, onClick, disabled = false, primary = false, tip = null }) {
   const t = theme();
   const isPrimary = primary && !disabled;
@@ -36,8 +33,6 @@ export function TextButton({ id, label, onClick, disabled = false, primary = fal
     .child(label);
 }
 
-// A multi-line field, the look of Herdr's commit message field.
-// Embedded fields share the surrounding border with their action button.
 export function TextBox({ id, state, focused, label, height = 84, embedded = false }) {
   const t = theme();
   return Textarea.new(state)
@@ -55,8 +50,6 @@ export function TextBox({ id, state, focused, label, height = 84, embedded = fal
     .accessibility_label(label);
 }
 
-// A primary action and, joined to it, the trigger for choosing another one.
-// `spinning`: an operation runs (§4.11), the icon turns as Herdr's spinner does.
 export function SplitButton({ id, icon, label, enabled, reason, onClick, menu, spinning = false, tip = null }) {
   const t = theme();
   return h_flex()
@@ -118,7 +111,6 @@ export function SplitTrigger({ id, label }) {
     .child(Icon("chevron-down", 12));
 }
 
-// A popup anchored to its trigger.
 export function Menu({ id, open, onOpenChange, focus, trigger, children, width = 200, anchor = "top_right" }) {
   const t = theme();
   const body = v_flex()

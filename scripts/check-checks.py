@@ -118,7 +118,7 @@ PROBE_COMPLEXITY = (
 ).encode("utf-8")
 CASES = [
     dict(id="C5", tool="ui", expect="[C5]", what="one copy of a shared file changed",
-         edits={"mods/awsome-menu/menu.js": append("\n// probe: this copy only\n")}),
+         edits={"mods/awsome-menu/menu.js": append("\nexport const _probeC5 = 1;\n")}),
     dict(id="C8", tool="ui", expect="[C8]", what="a multi-line menu entry with icon UI(\"x\") and label \"Open in tab\"",
          edits={"mods/awsome-menu/main.js": insert_before('{ id: "looks", label: "Appearance',
                 '{\n        id: "probe",\n        label: "Open in tab",\n        icon: UI("x"),\n        run: () => this.probe(),\n      },\n      ')}),
@@ -152,6 +152,12 @@ CASES = [
          edits={"mods/awsome-filetree/mod.json": replace('"place": "none"', '"place": "left"')}),
     dict(id="C27", tool="ui", expect="[C27]", what="exec(\"prettier\", ...) in awsome-filetree",
          edits={FILTREE: append('\nexport const probeFmt = () => exec("prettier", ["--write", "."]);\n')}),
+    dict(id="C28", tool="ui", expect="[C28]", what="a non-directive comment in awsome-filetree",
+         edits={FILTREE: append("\n// stray comment\n")}),
+    dict(id="C29", tool="ui", expect="[C29]", what="closeOverlay() inside close() teardown hook",
+         edits={FILTREE: append('\nexport class ProbeClose {\n  close() {\n    closeOverlay("x");\n  }\n}\n')}),
+    dict(id="C30", tool="ui", expect="[C30]", what="InputState.new() inside render()",
+         edits={FILTREE: append("\nexport class ProbeRender {\n  render() {\n    return InputState.new({});\n  }\n}\n")}),
     dict(id="oxlint no-undef", tool="lint", expect=(FILTREE, "no-undef"), what="setTimeout in a mod (not a Herdr global)",
          edits={FILTREE: append("\nexport function probeLater() {\n  setTimeout(() => {}, 10);\n}\n")}),
     dict(id="oxlint no-unused-vars", tool="lint", expect=(FILTREE, "no-unused-vars"), what="an unused import added to a mod",

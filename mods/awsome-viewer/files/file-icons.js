@@ -1,5 +1,4 @@
-// Shared byte-identical Material file/folder icon lookup (scripts/ui-check.py SHARED).
-import { appHome, readTextFile, watchFolder, checking } from "herdr";
+import { appHome, readTextFile, watchFolder, checking, window } from "herdr";
 
 const PACK = "mods/awsome-icons";
 const POLL_MS = 10000;
@@ -8,6 +7,11 @@ const RULE_PARTS = 2;
 export async function loadFileIcons(view, reread = false) {
   if (!view.fileIconTable || reread) view.fileIconTable = await readTable();
   return view.fileIconTable;
+}
+
+export function stopFileIcons(view) {
+  view.fileIconWatch?.cancel();
+  view.fileIconWatch = null;
 }
 
 export function followFileIcons(view, cx, { watch = true } = {}) {
@@ -21,13 +25,19 @@ export function followFileIcons(view, cx, { watch = true } = {}) {
   };
   cx.spawn(async (cx) => {
     await show(cx, false);
-    if (!watch) return;
+    if (!watch || view.closed) return;
     for (;;) {
       try {
-        await watchFolder(`${appHome()}/${PACK}`);
+        const pending = watchFolder(`${appHome()}/${PACK}`);
+        view.fileIconWatch = pending;
+        await pending;
       } catch {
         await new Promise((done) => cx.timer.after(POLL_MS, done));
+      } finally {
+        view.fileIconWatch = null;
       }
+      if (view.closed) return;
+      if (window()?.active === false) continue;
       await show(cx, true);
     }
   });
@@ -43,7 +53,6 @@ async function readTable() {
   }
 }
 
-// Herdr's settings say nothing of light or dark, so a theme counts as light when its background is.
 export function isLight(background) {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})([0-9a-f]{2})?$/i.exec(background ?? "")?.[1];
   if (!hex) return false;
@@ -51,8 +60,6 @@ export function isLight(background) {
   return 0.299 * r + 0.587 * g + 0.114 * b > 128;
 }
 
-// path: the full path, so a rule such as .github/workflows matches whichever folder is on show.
-// A rule for a path beats a name, a name beats an extension, and the longest extension wins.
 export function fileIcon(table, path, { dir = false, open = false, light = false } = {}) {
   if (!table) return null;
   const parts = path.toLowerCase().split("/").filter(Boolean);

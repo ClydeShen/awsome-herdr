@@ -1,6 +1,3 @@
-// Pure per-space memory for the layout's preview slot (docs/REQUIREMENTS.md §4.4a).
-// Nothing here imports Herdr or gpui-*, so node can test every transition directly.
-
 export function normalizeSlot(raw) {
   const base = raw && typeof raw === "object" ? raw : {};
   const bySpace = base.bySpace && typeof base.bySpace === "object" ? { ...base.bySpace } : {};

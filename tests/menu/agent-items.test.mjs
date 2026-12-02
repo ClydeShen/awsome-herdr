@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { agentItems } from "../../mods/awsome-menu/agent-entries.js";
 
-// The labels and acts, with the separators shown as "|" so a group is easy to read.
 const shape = (items) => items.map((e) => (e === "-" ? "|" : (e.label ?? e))).join(" / ");
 const byAct = (items, act) => items.find((e) => e !== "-" && e.act === act);
 

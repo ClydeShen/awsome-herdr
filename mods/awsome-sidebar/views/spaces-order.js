@@ -1,16 +1,9 @@
-// The spaces list's order: worktrees nested under their main space, the moves that make it so, the sort and the change stamps.
 import { machines, run } from "herdr";
 import { spaceSortOf } from "./spaces-shared.js";
 
-// The state of a tab for Recent: done and idle count as one.
 const stateOf = (tab) => (tab.status === "done" ? "idle" : (tab.status ?? null));
 
 export const orderMethods = {
-  // ── Space navigation and worktree/machine grouping ────────────────────────
-
-  // Tells the agents block, a separate copy, which main space each space belongs
-  // to: the repository's open main checkout, else the repository's folder name.
-  // follow() publishes it when it differs from the shared copy.
   parentsOf(sp, facts) {
     const known = sp.map((w) => ({ w, g: this.git[facts.get(w.id).key] })).filter((r) => r.g);
     const parents = {};
@@ -25,7 +18,6 @@ export const orderMethods = {
     return parents;
   },
 
-  // Spaces in order, each worktree space moved under its main checkout's.
   ordered({ sp, facts } = this.snapshot()) {
     const ready = (w) => {
       if (this.shown.has(w.id) || facts.get(w.id).key in this.git) return true;
@@ -38,7 +30,7 @@ export const orderMethods = {
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);
     const out = [];
-    const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces)
+    const placed = new Set();
     for (const r of list) {
       if (nested(r)) continue;
       const first = r.g && !r.g.linked && !placed.has(r.g.repo);
@@ -48,17 +40,12 @@ export const orderMethods = {
       placed.add(r.g.repo);
       kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" }));
     }
-    // A group's spaces sit together, and Herdr's own order nests the worktrees too, so the model
-    // and the list agree and the number keys pick the space the row shows.
+
     const gathered = this.gatherGroups(out);
     this.nest(sp, gathered);
     return this.sorted(gathered.filter((r) => this.shown.has(r.w.id)));
   },
 
-  // Move Herdr's spaces so each worktree sits under its main checkout, as
-  // Herdr's own sidebar does. The batch is planned here and run after the frame
-  // (settle, runMoves): render never runs a command. A write that lost a race is
-  // tried again once the machines answer.
   nest(sp, out) {
     const order = sp.map((w) => w.id);
     const target = out.map((r) => r.w.id);
@@ -77,8 +64,6 @@ export const orderMethods = {
     };
   },
 
-  // The space.move commands that turn `order` into `target`, simulated so every later index counts
-  // the earlier moves.
   planOrder(order, target) {
     const now = [...order];
     const moves = [];
@@ -91,21 +76,16 @@ export const orderMethods = {
     return moves;
   },
 
-  // Runs the moves now. Only for an event (a drop in groups.js), never from render.
   applyOrder(order, target) {
     for (const m of this.planOrder(order, target)) run("space.move", { id: m.id, index: m.index });
   },
 
-  // The last batch is tried again when the machines that hold the spaces can
-  // answer, and not before: a write that Herdr dropped must not be repeated
-  // on every redraw.
   orderingDue(now) {
     return (
       this.ordering && now - this.ordering.at >= 1000 && this.ordering.machines.every((name) => machines().some((m) => m.name === name && m.layout === "ready"))
     );
   },
 
-  // Whether track would stamp something: a tab not seen before, or whose state changed.
   stampsDue(sp) {
     return sp.some((w) =>
       (w.tabs ?? []).some((tab) => {
@@ -115,10 +95,6 @@ export const orderMethods = {
     );
   },
 
-  // Stamps tabs whose state changed. Done and idle count as one: looking at a space whose
-  // agent finished turns done into idle, and looking isn't anything happening in it. A tab
-  // seen for the first time starts at Herdr's own stamp (0 when nothing has changed since
-  // Herdr started). Run from follow() through later(), never from render.
   track(sp, now) {
     let dirty = false;
     const listed = new Set();
@@ -133,22 +109,17 @@ export const orderMethods = {
         dirty = true;
       }
     if (!dirty) return;
-    // Gone and old: the list alone is empty right after a start.
+
     for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
     try {
       localStorage.setItem("spaces.changed", JSON.stringify(this.changed));
     } catch {}
   },
 
-  // When something in a space last changed state, or 0 when nothing is known.
   since(w) {
     return Math.max(0, ...(w.tabs ?? []).map((tab) => this.changed[tab.id]?.at ?? 0));
   },
 
-  // The rows in the picked order. A main space and its worktrees move together, the worktrees
-  // still under it in the same order; for Recent the group goes by its latest change. Ties
-  // keep Herdr's order. While a row is pressed the order holds still, so the row under the
-  // pointer stays the one pressed.
   sorted(rows) {
     const sort = spaceSortOf().id;
     if (sort === "manual") {

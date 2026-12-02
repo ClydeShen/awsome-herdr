@@ -1,23 +1,16 @@
-// filetree: an IDE-style file tree for any Herdr layout. A port of claude-code-filetree
-// (MIT, Kurt Buhler): git status with line and file counts, a branch row, search across
-// unopened folders, date or size column, keyboard navigation and previews. The Claude-hook
-// layer (reads, writes and git actions shimmering in the tree) is gone: it worked for one agent
-// only (docs/REQUIREMENTS.md §4.5b A5).
-// Layout-neutral: colors come from theme(), corners and header height from the shown
-// layout's pane frame, fonts from settings().
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle, TextView } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, theme, settings, window, appHome, props, shared, nextCommand, checking } from "herdr";
-import { followFileIcons } from "./file-icons.js";
-import { keyFor } from "./menu.js"; // shared awsome-* menu (identical copies in each mod)
+import { followFileIcons, stopFileIcons } from "./file-icons.js";
+import { keyFor } from "./menu.js";
 import { emptyGit } from "./gitread.js";
 import { collator, dirOf, baseOf, join, ancestors, gitDecorOn, matchIds, hitPaths, rowDisplay } from "./util.js";
 import { entryMethods } from "./entries.js";
 import { dataMethods } from "./data.js";
 import { PER_FOLDER, windows, buildIndex } from "./listing.js";
 import { dragMethods } from "./drag-move.js";
-import { searchMethods, SEARCH_DEFAULTS } from "./search-view.js";
-import { loadSettings } from "./settings.js"; // identical copy of awsome-viewer's settings reader
+import { searchMethods } from "./search-view.js";
+import { loadSettings } from "./settings.js";
 import { NAME, UI, ic, ROW, MSG, PANEL as P, frameLook, VIEWS, iconOf, codeFont, SEARCH_KIT } from "./look.js";
 import { copy, sendToAgent, openExternal } from "./menu-entries.js";
 import { selectionMethods } from "./selection.js";
@@ -28,25 +21,25 @@ import { drawMethods } from "./draw.js";
 
 const FIND_LIMIT = 200;
 
-// ── where to look ──────────────────────────────────────────────────────────────────────
-// The focused pane's folder; when the focused pane is a mod (this tree opened as a pane,
-// say), the first terminal beside it.
+const DEFAULT_SETTINGS = {
+  confirm: { delete: true },
+  open: { preview: "slot", previewDelay: 250, double: "awsome-viewer" },
+  row: { statusLetter: false, git: "auto", lineDelta: true, column: "time", recentMinutes: 10, detailMinWidth: 300 },
+  limits: { searchResults: 500, searchPerFile: 20 },
+};
+
 function location() {
   const space = spaces().find((s) => s.active),
     f = focused();
   let pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   if (pane && !pane.terminal) pane = panes().find((p) => p.tab === pane.tab && p.terminal && p.cwd) ?? null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : (space?.machine ?? null);
-  // Local patch: a tab with no terminal (a Awsome Viewer viewer tab, a diff tab) has no folder of
-  // its own; focusing one must leave the tree where it was, not fall back to the home folder.
+
   const stay = !f || (f.pane !== null && !panes().some((p) => p.tab === f.tab && p.terminal));
   return { cwd: pane?.cwd || f?.cwd || space?.folder || null, on, stay };
 }
 
 class FileTree extends View {
-  // The keyboard cursor. Setting it selects just that row, so every place that moves the cursor
-  // (arrows, going up a folder, jumping to a hit) also leaves a one-row selection; the selection
-  // code below (Ctrl / Shift / the bar) sets `sel` itself afterwards. docs/REQUIREMENTS.md 4.4a.
   get cursor() {
     return this._cursor ?? "";
   }
@@ -72,16 +65,16 @@ class FileTree extends View {
     this.drag = null;
     this.lastRows = [];
     this.listBox = null;
-    this.quietUntil = 0; // drag-move.js
+    this.quietUntil = 0;
     this.edit = null;
     this.undo = [];
     this.openPreview = "slot";
     this.previewDelay = 250;
     this.waiting = null;
-    this.confirmDelete = true; // confirm.delete in mod.json; read below
+    this.confirmDelete = true;
     this.handle = cx.focus_handle();
     this.scroll = VirtualListScrollHandle.new();
-    this.openWith = "awsome-viewer"; // open.double in mod.json; read below
+    this.openWith = "awsome-viewer";
     let prefs = {};
     try {
       prefs = JSON.parse(localStorage.getItem("prefs") ?? "{}");
@@ -121,8 +114,7 @@ class FileTree extends View {
     });
     this.searchInit(prefs);
     this.reset(null, null, cx);
-    // herdr-app check renders the view once, with the defaults: nothing is started (AGENTS.md
-    // "init() runs for real during a check"), since a read still running then is left stranded.
+
     if (checking()) return;
     followFileIcons(this, cx);
     cx.spawn(async (cx) => {
@@ -136,26 +128,18 @@ class FileTree extends View {
     cx.timer.every(500, (cx) => this.pollIfDue(cx));
   }
 
-  // The settings the view draws with, read at start. A broken mod.json keeps the defaults.
   async readSettings(cx) {
-    const [ownRaw, viewerManifest, changesManifest, loaded] = await Promise.all([
-      readTextFile(`${appHome()}/mods/${NAME}/mod.json`).catch(() => null),
+    const [viewerManifest, changesManifest, loaded] = await Promise.all([
       readTextFile(`${appHome()}/mods/awsome-viewer/mod.json`).catch(() => null),
       readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null),
-      loadSettings(NAME, { confirm: { delete: true }, limits: SEARCH_DEFAULTS }),
+      loadSettings(NAME, DEFAULT_SETTINGS),
     ]);
-    let modSettings = {};
-    try {
-      modSettings = JSON.parse(ownRaw)?.settings ?? {};
-    } catch {}
-    // The schema limits these (mod.schema.json), so they are taken as given.
-    const { preview = "slot", previewDelay = 250, double = "awsome-viewer" } = modSettings.open ?? {};
-    this.openWith = double;
-    this.openPreview = preview;
-    this.previewDelay = previewDelay;
-    const rowCfg = modSettings.row ?? {};
+    const { open: openCfg, row: rowCfg, confirm: confirmCfg, limits } = loaded.settings;
+    this.openWith = openCfg.double;
+    this.openPreview = openCfg.preview;
+    this.previewDelay = openCfg.previewDelay;
     this.statusLetter = Boolean(rowCfg.statusLetter);
-    // open.double "awsome-viewer" needs Awsome Viewer; without it, the preview here.
+
     this.hasAwsomeViewer = Boolean(viewerManifest);
     const changesInstalled = Boolean(changesManifest);
     this.hasAwsomeChanges = changesInstalled;
@@ -164,14 +148,14 @@ class FileTree extends View {
     this.lineDelta = rowCfg.lineDelta !== false;
     this.recentMinutes = typeof rowCfg.recentMinutes === "number" && rowCfg.recentMinutes >= 0 ? rowCfg.recentMinutes : 10;
     this.detailMinWidth = typeof rowCfg.detailMinWidth === "number" && rowCfg.detailMinWidth >= 100 ? rowCfg.detailMinWidth : 300;
-    this.confirmDelete = loaded.settings.confirm.delete;
-    this.limits = loaded.settings.limits;
+    this.confirmDelete = confirmCfg.delete;
+    this.limits = limits;
     cx.notify();
   }
 
-  // Herdr calls this when the copy closes. The root watch ends now, and its loop starts no other.
   close(_cx) {
     this.closed = true;
+    stopFileIcons(this);
     this.watchPending?.cancel();
     this.watchPending = null;
   }
@@ -180,7 +164,6 @@ class FileTree extends View {
     localStorage.setItem("prefs", JSON.stringify({ showHidden: this.showHidden, detail: this.detail, view: this.view, ...this.searchPrefs() }));
   }
 
-  // Render may not write storage: the save runs in a turn of its own, queued once.
   savePrefsLater(cx) {
     if (this.prefsSaving) return;
     this.prefsSaving = true;
@@ -191,8 +174,6 @@ class FileTree extends View {
     });
   }
 
-  // Herdr refuses input changes and notify while drawing, and a reset can come from render: the
-  // filter box is cleared in a turn of its own, queued once.
   clearInputLater(cx) {
     if (this.inputClearing) return;
     this.inputClearing = true;
@@ -219,7 +200,6 @@ class FileTree extends View {
     cx.notify();
   }
 
-  // ── the folder shown ─────────────────────────────────────────────────────────────────
   wanted() {
     const loc = location();
     if (!this.follow && this.pinned) return { root: this.pinned, on: this.pinnedOn };
@@ -235,7 +215,7 @@ class FileTree extends View {
     const key = JSON.stringify([root, on]),
       s = this.saved.get(key);
     this.cancelWait();
-    // The old root's watch ends with it: cancelled, its loop sees the copy is no longer current.
+
     this.watchPending?.cancel();
     this.watchPending = null;
     this.watchFailed = false;
@@ -294,7 +274,6 @@ class FileTree extends View {
     cx.notify();
   }
 
-  // Opens folders (and their parents) and loads what they hold.
   open(paths, cx, then) {
     const ctx = this.ctx,
       todo = [];
@@ -328,7 +307,6 @@ class FileTree extends View {
     cx.notify();
   }
 
-  // ── search ───────────────────────────────────────────────────────────────────────────
   search(query, cx) {
     this.query = query;
     if (this.edit && query) this.cancelEdit(cx);
@@ -351,7 +329,7 @@ class FileTree extends View {
         if (seq !== this.searchSeq) return;
         const index = this.index,
           prev = this.matchCache;
-        // A query that extends the previous one narrows its matches (same index, same dotfile setting).
+
         const from = prev && prev.index === index && prev.showHidden === this.showHidden && q.startsWith(prev.q) ? prev.ids : null;
         const ids = matchIds(index, q, this.showHidden, from);
         this.matchCache = { index, q, showHidden: this.showHidden, ids };
@@ -396,7 +374,6 @@ class FileTree extends View {
     });
   }
 
-  // ── rows ─────────────────────────────────────────────────────────────────────────────
   rows() {
     const out = [];
     if (this.hits) {
@@ -470,7 +447,6 @@ class FileTree extends View {
     if (this.rowDisplayState().column === "size" && this.view === "tree") this.pumpSizes(cx);
   }
 
-  // The 1 s size tick runs only while the size column is shown: started and cancelled with that setting.
   syncSizeTimer(cx) {
     const need = !windows(this.on) && this.rowDisplayState().column === "size";
     if (need && !this.sizeTimer) this.sizeTimer = cx.timer.every(1000, (cx) => this.tick(cx));
@@ -480,7 +456,6 @@ class FileTree extends View {
     }
   }
 
-  // ── sizes ────────────────────────────────────────────────────────────────────────────
   pumpSizes(cx) {
     if (windows(this.on)) return;
     const ctx = this.ctx;
@@ -508,7 +483,7 @@ class FileTree extends View {
     if (this.trash) return this.renderTrash();
     if (this.menu) return this.renderMenu(cx);
     this.sync(cx);
-    // The menu and the keys ask this tree for new items, renames and moves to the Trash (§4.3c).
+
     const op = shared(`${NAME}.op`);
     if (op && op.n !== this.seenOp) {
       this.seenOp = op.n;
@@ -542,9 +517,9 @@ class FileTree extends View {
           cx.notify();
         });
     }
-    // Another mod (session-bar's changed chip) asks for a view.
+
     const go = shared(`${NAME}.goto`);
-    // Drawing here: enterFolder may clear the filter box, which waits for a turn of its own.
+
     if (go && go.n !== this.seenGoto) {
       this.seenGoto = go.n;
       if (go.root === this.root)
@@ -575,7 +550,7 @@ class FileTree extends View {
       R = look.radius,
       now = Date.now();
     const rows = this.file || this.view === "search" ? [] : this.rows();
-    this.lastRows = rows; // the drag handlers find the row under the pointer in this list (drag-move.js)
+    this.lastRows = rows;
     if (this.scrollTo !== null && this.scrollTo !== undefined) {
       const at = rows.findIndex((r) => r.rel === this.scrollTo);
       if (at >= 0) {
@@ -585,7 +560,7 @@ class FileTree extends View {
     }
     const title = this.file ?? (this.root ? baseOf(this.root) : "Files");
     const btn = (id, label, tip, on, fn) => this.button(id, label, tip, on, fn, t, R);
-    // Tools sit in the title row and change with the view.
+
     const tools =
       this.view === "search"
         ? this.searchTools(btn, ic)
@@ -775,29 +750,27 @@ class FileTree extends View {
           .on_mouse_down("left", (e, cx) => {
             this.lastDown = { mods: e.modifiers, count: e.click_count };
             this.dragDown(e, ROW);
-            // Below the last row only: with the list scrolled it is taller than the view, so this never fires.
-            if (this.sel.size && e.local_position && e.local_position.y / (settings().zoom ?? 1) > this.rows().length * ROW + 4) {
+
+            if (this.sel.size && e.local_position && e.local_position.y / (settings().zoom ?? 1) > rows.length * ROW + 4) {
               this.clearSelection();
               cx.notify();
             }
           })
-          // Right-click on the blank space: New file / New folder in the root. A right-click on a row is
-          // the list's own (below), and the same "below the last row" test keeps the two apart.
+
           .on_mouse_down("right", (e, cx) => {
-            if (this.root && !this.hits && !this.edit && e.local_position && e.local_position.y / (settings().zoom ?? 1) > this.rows().length * ROW + 4) {
+            if (this.root && !this.hits && !this.edit && e.local_position && e.local_position.y / (settings().zoom ?? 1) > rows.length * ROW + 4) {
               this.openBlankMenu();
               cx.notify();
             }
           })
-          // Drag to move (drag-move.js): the list container, since a virtual list's rows take no handlers.
+
           .on_mouse_move((e, cx) => this.dragMove(e, cx, ROW))
           .on_mouse_up("left", (_e, cx) => this.dragUp(cx))
           .on_hover((hovered, cx) => {
             if (!hovered) this.dragLeave(cx);
           })
           .when(this.dragBlocked(), (el) => el.cursor_not_allowed())
-          // One more item at the end: panel.end of space, so the last row isn't flush with the
-          // panel's edge and the end reads as the end (§4.5b B4).
+
           .child(
             v_virtual_list(
               "ft-rows",
@@ -816,7 +789,7 @@ class FileTree extends View {
               .size_full()
               .on_item_click((rel, cx) => this.press(rel, cx))
               .on_item_secondary_click((rel, _e, cx) => {
-                const r = this.rows().find((x) => x.rel === rel);
+                const r = rows.find((x) => x.rel === rel);
                 if (!r || r.edit) return;
                 if (this.sel.size > 1 && this.sel.has(rel)) this.openManyMenu();
                 else {

@@ -5,7 +5,6 @@ import { sortPaths, batchMatters } from "../../mods/awsome-changes/git/watch-fil
 const ROOT = "C:/repo";
 const BACKSLASH = String.fromCharCode(92);
 
-// A fake `git check-ignore`: prints the given paths that match one of the ignored names.
 function fakeGit(ignored) {
   const calls = [];
   const git = async (args) => {

@@ -1,24 +1,18 @@
-// The design kit: Herdr's own conventions, measured from its shipped mods, as
-// tokens and small components, with only what this mod uses. UI only: values in,
-// callbacks out. Components return ordinary elements, so callers can chain.
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popover, TextView } from "gpui-base";
 import { theme, settings } from "herdr";
 import { fileIcon, isLight } from "../files/file-icons.js";
 
-// Plain px: Herdr scales a mod's sizes by zoom itself.
 export const TEXT = { badge: 10, caption: 11, small: 12, tab: 12.8, body: 13 };
-// One turn of a spinning icon, the speed of Herdr's own spinner.
+
 export const SPIN_MS = 900;
 
 export const codeFont = () => settings().font_family;
-// The terminals' size, so a file reads like the terminal beside it.
+
 export const codeSize = () => settings().font_size;
 
 export const Icon = (name, size = 14) => svg(`mods/awsome-viewer/icons/${name}.svg`).size(size).flex_none();
 
-// A file's or folder's icon: Awsome Icons' full-colour one when it's installed, else this
-// mod's own, tinted. t: the theme the caller already holds, so a row asks Herdr for nothing more.
 export function FileIcon({ icons, path, dir = false, open = false, color, t, size = 14 }) {
   const picture = fileIcon(icons, path, { dir, open, light: isLight(t.background) });
   return picture ? image(picture).size(size).flex_none() : Icon(dir ? "folder" : "file", size).text_color(color);
@@ -49,10 +43,6 @@ export function IconButton({ id, icon, label, onClick, disabled = false, spinnin
     .child(spinning ? Icon(icon, 15).spin(SPIN_MS) : Icon(icon, small ? 13 : 15));
 }
 
-// Herdr's own pane-header button (mods/pane): a 14px icon in p3, radius 4, dim until the pointer
-// is on it. `active` marks the chosen one of a pair, with the selected fill the file tree's
-// tool buttons use. The icon is a Phosphor one from Awsome Icons, by name. Without onClick it is
-// a menu's trigger, and the click goes to the menu.
 export function PaneButton({ id, icon, label, onClick, active = false }) {
   const t = theme();
   return div()
@@ -75,7 +65,6 @@ export function PaneButton({ id, icon, label, onClick, active = false }) {
     .child(svg(`mods/awsome-icons/ui/${icon}.svg`).size(14));
 }
 
-// A small labelled action, for a row with room to say what it does.
 export function TextButton({ id, icon, label, onClick, disabled = false, active = false }) {
   const t = theme();
   return h_flex()
@@ -113,7 +102,6 @@ export function Message(text, error = false) {
     .child(text);
 }
 
-// Rendered Markdown, selectable, in Herdr's own TextView, the way its PR mod shows a description.
 export const Markdown = (id, text) => TextView.markdown(id, text).text_size(TEXT.body).w_full().min_w(0).scrollable(false).selectable(true);
 
 function MenuBody({ id, width, focus, children, onKey }) {
@@ -135,8 +123,6 @@ function MenuBody({ id, width, focus, children, onKey }) {
     .children(children);
 }
 
-// A chooser: a trigger and a popup of `choices`, with arrow keys, Enter and Esc.
-// Each choice is {id, label, detail?, disabled?, divided?}. `value` marks the current one.
 export function Select({
   id,
   label,

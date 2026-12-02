@@ -28,7 +28,6 @@ const comment = (over = {}) => ({
   ...over,
 });
 
-// Inline rows: "-" is LEFT line 1, "+" is RIGHT line 1, the context row is both on line 2.
 const inline = [
   { kind: "@", text: "@@ -1,2 +1,2 @@" },
   { kind: "-", old: 1, text: "a" },
@@ -121,7 +120,6 @@ test("sideLines leaves gaps empty when a side skips a line", () => {
 });
 
 test("a one-line note is one text line plus the fixed parts", () => {
-  // 7 * 2 = 14 px wide, one line of 18: 12 + 12 + 16 + 2 + 18.
   assert.equal(noteHeight("hi", 338, 7), 60);
 });
 
@@ -131,13 +129,11 @@ test("each newline adds a text line, and an empty line still counts", () => {
 });
 
 test("a long line wraps by the text width", () => {
-  // Text width is 316 at width 338, so 40 chars at 7 px (280) is one line, 46 chars (322) is two.
   assert.equal(noteHeight("x".repeat(40), 338, 7), 60);
   assert.equal(noteHeight("x".repeat(46), 338, 7), 78);
 });
 
 test("the text width never drops below 40px", () => {
-  // Width 10 would leave nothing, so the text width is 40: 10 chars at 7 px (70) is two lines.
   assert.equal(noteHeight("x".repeat(10), 10, 7), 78);
 });
 
@@ -193,7 +189,6 @@ test("notes keep their save order, and the form comes after the notes of its row
 });
 
 test("a comment on a line with no row goes after the nearest row above it on its side", () => {
-  // LEFT line 3 has no row. The last LEFT row above it is LEFT line 1, so the note goes after row1.
   const missing = comment({ id: "m", side: "LEFT", start_line: 3, line: 3, code: "x" });
   const { items } = layoutRows({ ...base, rows: inline, comments: [missing] });
   assert.deepEqual(kinds(items), ["row0", "row1", "note", "row2", "row3"]);
@@ -314,7 +309,6 @@ test("the editing buttons do not overlap and keep the gap between the right ones
 });
 
 test("hitButton finds a button inside its box and nothing on its edge past the end", () => {
-  // Review is at x 484..588, y 120..144 at width 600 with padRight 12.
   assert.equal(hitButton(484, 120, 600, 50, false), "review");
   assert.equal(hitButton(587, 143, 600, 50, false), "review");
   assert.equal(hitButton(588, 120, 600, 50, false), null);

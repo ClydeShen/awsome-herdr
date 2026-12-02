@@ -3,7 +3,6 @@ import { v_flex, h_flex, Select, Popup } from "gpui-base";
 import { I } from "./shared.js";
 
 export const dropdownMethods = {
-  // A dropdown for a choice with too many options for buttons. Arrows, Enter and Esc work in it.
   dropdown(t, id, label, choices, now, onPick) {
     const entries = Object.entries(choices);
     const open = this.openMenu === id;
@@ -13,7 +12,7 @@ export const dropdownMethods = {
         0,
         entries.findIndex(([v]) => v === now),
       );
-      // Opened by a click, the keyboard would stay on the trigger.
+
       if (value) this.menuFocus.focus();
       else this.handle.focus();
       cx.notify();
@@ -87,7 +86,7 @@ export const dropdownMethods = {
             .when(value === now, (el) => el.child(svg(I("check")).size(12).text_color(t.accent))),
         ),
       );
-    // Base owns the open state and moving the keyboard onto the list; the list moves its highlight.
+
     return Select.new(id)
       .accessibility_label(label)
       .open(open)
@@ -101,7 +100,6 @@ export const dropdownMethods = {
       );
   },
 
-  // − value +
   stepper(t, id, value, step, onStep) {
     const b = (k, label, by) =>
       div()

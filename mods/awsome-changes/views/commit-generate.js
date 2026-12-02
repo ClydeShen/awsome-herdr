@@ -1,6 +1,3 @@
-// The commit box's AI parts and smart commit (docs/REQUIREMENTS.md §4.11 sections 4, 7, 8): a
-// commit message written by an agent's command line, and committing with nothing staged (VS Code's
-// smart commit).
 import { div } from "gpui-kit";
 import { exec, knownAgents, readTextFile } from "herdr";
 import { AGENT_COMMANDS, pickAgent, truncateDiff, messagePrompt, cleanMessage, fallbackMessage, diffLimit } from "../git/ops.js";
@@ -9,7 +6,6 @@ import { PaneButton } from "./ui.js";
 
 const NO_DIFF = ["--no-color", "--no-ext-diff", "--no-textconv"];
 
-// Why the agent's command didn't answer, in the words of the hint line.
 function agentFailure(agent, why, seconds) {
   if (/time/i.test(why)) return `${agent.name} took longer than ${seconds}s.`;
   if (/not found|no such|cannot find|ENOENT/i.test(why)) return `${agent.argv[0]} not found.`;
@@ -17,9 +13,6 @@ function agentFailure(agent, why, seconds) {
 }
 
 export const commitGenerateMethods = {
-  // ── Smart commit (section 4) ───────────────────────────────────────────────
-
-  // Whether Commit may stage everything itself: nothing staged, something to stage, not "never".
   smartCommit() {
     return (
       this.commitMode !== "amend" &&
@@ -29,7 +22,6 @@ export const commitGenerateMethods = {
     );
   },
 
-  // Commit with nothing staged: ask first (or not, with "always"), then stage all and commit.
   commitOrAsk(cx, after = null) {
     if (!this.smartCommit()) return this.commit(cx, after);
     if (this.settings.commit?.stageAll === "always") return this.commit(cx, after, { stageAll: true });
@@ -50,11 +42,9 @@ export const commitGenerateMethods = {
   stageAllAnswered(always, cx) {
     this.commit(cx, this.pendingAfter ?? null, { stageAll: true });
     this.pendingAfter = null;
-    // Written after the commit: writing mod.json reloads this mod (§4.11, Boundary).
+
     if (always) this.afterGit(() => this.writeOwnSettings([["commit.stageAll", "always", "ask"]]), cx);
   },
-
-  // ── Generating a message (section 7) ───────────────────────────────────────
 
   generateTip() {
     if (this.generating) return "Stop (Esc)";
@@ -65,7 +55,6 @@ export const commitGenerateMethods = {
     return Boolean(this.root) && (this.allFiles ?? []).length > 0;
   },
 
-  // A click while it runs stops waiting (Herdr can't kill the process; its answer is dropped).
   toggleGenerate(cx) {
     if (this.generating) return this.stopGenerating(cx);
     if (!this.canGenerate()) return undefined;
@@ -103,7 +92,6 @@ export const commitGenerateMethods = {
     cx.notify();
   },
 
-  // The agent to ask: the setting (auto, a known agent, or a custom command line).
   async commitAgent(on) {
     const setting = this.settings.commit?.agent ?? "auto";
     if (setting === "custom") {
@@ -117,11 +105,10 @@ export const commitGenerateMethods = {
     return picked ? { ...picked, argv: [...AGENT_COMMANDS[picked.key]] } : null;
   },
 
-  // Reads the diff, the recent subjects and the instructions, and runs the agent with them.
   async askAgent(agent, root, on) {
     const git = (args) => this.git(args, root, on);
     const staged = this.stagedCount > 0;
-    // Staged changes, else every change (HEAD may not exist yet in a new repository).
+
     const against = !staged && this.hasHead ? ["HEAD"] : ["--cached"];
     const untracked = staged ? [] : this.allFiles.filter((f) => f.fresh).map((f) => `New file: ${f.path}`);
     const [diff, subjects, instructions] = await Promise.all([
@@ -151,8 +138,6 @@ export const commitGenerateMethods = {
     return cleanMessage(result.stdout);
   },
 
-  // The instructions, files first, then the text (Copilot uses both too). A file that can't be read
-  // is skipped and named in the hint line. Paths are from the repository's root, or absolute.
   async readInstructions(root, on) {
     const files = this.instructionFiles();
     const out = [];
@@ -180,7 +165,6 @@ export const commitGenerateMethods = {
           .child(PaneButton({ id: "generate", icon: "sparkle", label: "Generate commit message", onClick: () => {} }));
   },
 
-  // The line under the button: generating, a fallback's reason, or a replaced message.
   generateHint() {
     if (this.generating) return { text: `Generating with ${this.generating.name}…`, spin: true };
     if (this.generateNote) return { text: this.generateNote, warn: true };

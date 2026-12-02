@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileStatus } from "../../mods/awsome-changes/git/reads.js";
 import { commitFiles } from "../../mods/awsome-changes/git/model.js";
 
-// A fake `git` runner: answers each call by what the arguments ask for, and records the calls.
 function fakeGit({ status = "", cached = "", unstaged = "", code = 0, stderr = "" }) {
   const calls = [];
   const git = async (args) => {

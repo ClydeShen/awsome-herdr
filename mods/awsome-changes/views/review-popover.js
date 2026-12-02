@@ -1,4 +1,3 @@
-// Finish review popover and comment-sending methods for Awsome Changes (docs/REQUIREMENTS.md §4.10).
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popover, TextareaState } from "gpui-base";
 import { agents, hc, notify, shared, setShared, theme } from "herdr";

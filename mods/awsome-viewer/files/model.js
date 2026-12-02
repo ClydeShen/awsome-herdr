@@ -1,17 +1,12 @@
-// What the folder, Git and editors say, as plain data. No drawing and no side effects.
 export const MAX_CHARS = 400000;
 
-// Editors found by app ID: a Nix or per-user install isn't in /Applications.
-// More can be added under `settings.editors` in mod.json.
-// bins: the editor's commands on Linux, first found wins. Arch names Zed's `zeditor`
-// (with `zed` too), its own installer `zed`; Code - OSS builds name theirs `code-oss`.
 export const EDITORS = [
   { name: "Zed", bundle: "dev.zed.Zed", exe: "Zed.exe", bins: ["zeditor", "zed"] },
   { name: "VS Code", bundle: "com.microsoft.VSCode", exe: "Code.exe", bins: ["code", "code-oss"] },
   { name: "Cursor", bundle: "com.todesktop.230313mzl4w4u92", exe: "Cursor.exe", bins: ["cursor"] },
   { name: "Windsurf", bundle: "com.exafunction.windsurf", exe: "Windsurf.exe", bins: ["windsurf"] },
   { name: "Sublime Text", bundle: "com.sublimetext.4", exe: "sublime_text.exe", bins: ["subl"] },
-  // Nova is macOS-only, no Windows or Linux executable
+
   { name: "Nova", bundle: "com.panic.Nova" },
 ];
 
@@ -40,8 +35,6 @@ const IMAGES = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"]);
 export const isImage = (path) => IMAGES.has(extOf(path));
 export const isMarkdown = (path) => ["md", "markdown"].includes(extOf(path));
 
-// A link or image source in a Markdown file as an absolute path, from the file's folder.
-// Web addresses and other schemes aren't paths, so they come back null.
 export function resolvePath(folder, link) {
   let rel = String(link ?? "").replace(/^file:\/\//, "");
   if (/^[a-z][a-z0-9+.-]*:/i.test(rel)) return null;
@@ -59,13 +52,8 @@ export function resolvePath(folder, link) {
   return parts.join("/") || "/";
 }
 
-// A code fence, at any indent (one in a list item is indented): its indent, its run of
-// backticks or tildes, and what follows, the language.
 const FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
-// `[label]: url "title"`, which reference links and images are resolved against.
-// Front matter: `---` on a file's first line (a byte-order mark allowed) up to the next
-// `---` or `...`. Only when empty or opening with a `key:` or a `#` comment, so a file that
-// merely starts with a rule and some prose is left as it is.
+
 const FRONT_OPEN = /^\uFEFF?---\s*$/;
 const FRONT_CLOSE = /^(---|\.\.\.)\s*$/;
 const FRONT_FIRST = /^\s*(#|["']?[\w.-]+["']?\s*:(\s|$))/;
@@ -87,8 +75,6 @@ export const REFERENCE = /^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?(?:\s+(?:"[^"]*"|'
 const HEADING = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
 const LIST_ITEM = /^([*+-]|\d{1,9}[.)])\s+/;
 
-// The `#anchor` GitHub gives a heading: lower case, punctuation dropped, spaces as dashes.
-// An underscore inside a word stays (`snake_case`); one marking emphasis (`_word_`) goes.
 export function headingAnchor(title) {
   return String(title)
     .replace(/<[^>]*>/g, "")
@@ -108,11 +94,6 @@ const attribute = (tag, name) =>
     .find((v) => v != null);
 const pixels = (value) => (/^\d+$/.test(value ?? "") ? Number(value) : undefined);
 
-// A line made only of pictures, as `{ items }`, or null when anything else is on it:
-// `![alt](src)` and `![alt][ref]`, each maybe in a link (`[![alt](src)](href)`), and HTML
-// `<img>`, maybe in `<a href>` or a wrapper such as `<p>`. Markdown images must start the
-// line (or follow a list marker, kept as `bullet`); an indented one is code or belongs to the
-// item above. HTML may be indented, as it is inside a `<div>`.
 export function imageLine(line, refs, folder) {
   let rest = line.replace(/\r$/, "");
   const html = /^\s*</.test(rest);
@@ -171,20 +152,11 @@ export function imageLine(line, refs, folder) {
     } else if (name === "a") href = tag[0].startsWith("</") ? null : (attribute(tag[0], "href") ?? null);
     else if (!["p", "div", "span", "center", "picture", "source", "br"].includes(name)) return null;
   }
-  // One that can't be drawn (a PDF, a missing reference, a `data:` source) leaves the whole
-  // line to TextView, so nothing on it is lost.
+
   if (!items.length || items.some((item) => !item.path && !item.url)) return null;
   return { bullet, items };
 }
 
-// Markdown as blocks for the preview. Herdr's TextView draws the text, split at each heading so
-// an `#anchor` link can reach it (`anchor`), with the file's reference definitions added to
-// every piece so its reference links still resolve. Code fences become code blocks the viewer
-// draws itself. A line of pictures becomes an image block: one plain image as `image`, else
-// `images`, consecutive lines in one block, a row each. Pictures inside a paragraph, a quote
-// or under a list item are left to TextView. Front matter comes first as a `yaml` code block,
-// as GitHub shows it apart from the text: TextView would draw its `---` as a rule and the
-// YAML as one long heading.
 export function markdownBlocks(text, folder) {
   const all = String(text ?? "").split("\n");
   const front = frontMatter(all);
@@ -258,7 +230,7 @@ export function markdownBlocks(text, folder) {
   }
   if (code) blocks.push({ type: "code", lang: code.lang, text: code.lines.join("\n") });
   flush();
-  // One plain picture on its own stays the simple shape the viewer has always drawn.
+
   return blocks.map((block) => {
     const only =
       block.type === "images" && block.rows.length === 1 && block.rows[0].items.length === 1 && !block.rows[0].bullet ? block.rows[0].items[0] : null;
@@ -274,9 +246,6 @@ export function languageOf(path) {
   return LANGUAGES[ext] ?? ext;
 }
 
-// `git diff -U0` as changes, by 0-based line in the file as it is now, each with the old
-// lines it replaced. A hunk with new lines and none removed is added; with both, changed;
-// with only removed lines, there's no line to colour, so it marks the place they were.
 export function parseHunks(diff) {
   const hunks = [];
   let current = null;
@@ -317,8 +286,6 @@ export function expandTabs(line) {
 const cleanLine = expandTabs;
 export const fileLinesOf = (text) => text.split("\n").map(cleanLine);
 
-// What to draw, top to bottom: the file's lines, and where a change is open, the lines it
-// replaced. A closed removal is a thin row of its own, so it can be clicked without a line.
 export function buildRows(lines, hunks, open) {
   const covering = new Map();
   const startingAt = new Map();
@@ -356,16 +323,12 @@ export function buildRows(lines, hunks, open) {
 
 export const hunkKey = (hunk) => `${hunk.kind}-${hunk.oldStart}`;
 
-// The text to show: what can't be shown says why. A cut file is marked, so it is never edited:
-// saving it would drop everything after the cut (docs/REQUIREMENTS.md section 4.8).
 export function viewable(text) {
   if (text === null) return { problem: "This file is no longer available." };
   if (text.includes("\0")) return { problem: "This is a binary file, so there's no text to show." };
   return text.length > MAX_CHARS ? { text: `${text.slice(0, MAX_CHARS)}\n… (file truncated)`, truncated: true } : { text };
 }
 
-// A file's text as the editor holds it: line feeds only, no byte order mark. What was taken
-// off is kept, so a save writes the file back the way it was.
 const BOM = String.fromCharCode(0xfeff);
 export function splitText(raw) {
   const bom = raw.startsWith(BOM);

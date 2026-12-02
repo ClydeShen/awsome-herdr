@@ -1,6 +1,3 @@
-// Windows: PowerShell 5.1 for everything, with the `& { … } '<arg>'` scriptblock
-// wrapper (required on 5.1 because bare trailing -Command args are appended to the
-// command text). Each command keeps the wire contract its POSIX twin has.
 import { BUSY } from "./posix.js";
 
 export const psQuote = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
@@ -10,12 +7,8 @@ const powershell = (script, args = []) => ({
   args: ["-NoProfile", "-NoLogo", "-Command", `& { ${script} } ${args.map(psQuote).join(" ")}`],
 });
 
-// The cleanup sweep's contract (see CLEANUP_LISTING in posix.js): a missing cache folder is an
-// empty success; a path that exists but can't be listed is an error.
 const CLEANUP_LISTING_PS = `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $p=$args[0]; $skip=[int]$args[1]; if (-not (Test-Path -LiteralPath $p -PathType Container)) { if (Test-Path -LiteralPath $p) { [Console]::Error.WriteLine('The cache folder is not a folder.'); exit 1 }; exit 0 }; Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Sort-Object Name | Select-Object -Skip $skip -First 501 | ForEach-Object { $k=if ($_.PSIsContainer) {'d'} else {'f'}; [Console]::Out.Write($k+[char]0+$_.Name+[char]0) }`;
 
-// The image-copy contract (see COPY_IMAGE in posix.js): the name is a SHA-256 prefix and the
-// size, and the copy it replaces is matched by file name, since this shell's separators may differ.
 const COPY_IMAGE_PS = `$src,$dir,$start,$ext,$old=$args; try {
 if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { exit 1 }
 $sum=(Get-FileHash -LiteralPath $src -Algorithm SHA256 -ErrorAction Stop).Hash.Substring(0,16).ToLower()
@@ -39,17 +32,8 @@ if ($args[5] -ne 'retain') {
 
 const RM_PS = `$failed=$false;foreach($p in $args){try{if(Test-Path -LiteralPath $p -ErrorAction Stop){Remove-Item -LiteralPath $p -Force -ErrorAction Stop}}catch{$failed=$true;[Console]::Error.WriteLine($_)}};if($failed){exit 1};exit 0`;
 
-// PowerShell 5.1 joins -ArgumentList unquoted, so the path is quoted here. Trailing
-// backslashes are doubled so a folder like C:\ doesn't end in \" (an escaped quote).
 const OPEN_IN_EDITOR_PS = `$a=$args[1] -replace '(\\\\+)$','$1$1'; Start-Process -FilePath $args[0] -ArgumentList ([char]34 + $a + [char]34)`;
 
-// --- Editor detection ---
-// One PowerShell process probes App Paths (HKLM→HKCU), PATH, and well-known dirs for
-// every candidate; first hit wins. Emits name\0exePath\0 pairs (UTF-8, NUL convention).
-// Always exits 0.
-
-// Each entry is `ENVVAR|path under it`; the base is looked up at run time, so an unset
-// variable (ProgramFiles(x86) on 32-bit Windows) skips that entry instead of failing.
 const KNOWN_WINDOWS_DIRS = {
   "Zed.exe": ["LOCALAPPDATA|Programs\\Zed\\Zed.exe"],
   "Code.exe": ["LOCALAPPDATA|Programs\\Microsoft VS Code\\Code.exe", "ProgramFiles|Microsoft VS Code\\Code.exe"],
@@ -78,9 +62,6 @@ function detectEditorsPs(allEditors) {
   return { program: "powershell.exe", args: ["-NoProfile", "-NoLogo", "-Command", script] };
 }
 
-// The web-picture contract (see FETCH_IMAGE in posix.js) with curl.exe, which ships with
-// Windows 10 and later. Only http(s) is fetched, redirects included. The address and the copy's
-// path come percent-encoded, so no quote or `$` in an address can reach the script as code.
 const FETCH_IMAGE_PS = `$url=[Uri]::UnescapeDataString($args[0]); $base=[Uri]::UnescapeDataString($args[1])
 try {
   $uri=[Uri]$url

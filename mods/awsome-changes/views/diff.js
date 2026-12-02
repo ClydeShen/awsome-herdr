@@ -1,4 +1,3 @@
-// The diff: opening a file in the centre tab, reading it, and drawing it.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, readTextFile, theme, shared, setShared, run, layout } from "herdr";
@@ -14,7 +13,7 @@ import { fileIcon } from "../file-icons.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
 const NO_PATCH = "No text diff: GitHub leaves out binary and very large files.";
-// In widths of the code font's size, so a diff looks the same at any terminal size.
+
 const CHAR_WIDTH = 0.62;
 const GUTTERS = 10;
 const GUTTER_PLUS = 20;
@@ -49,8 +48,6 @@ function normRepoPath(p) {
 }
 
 export const diffMethods = {
-  // A reopened tab shows the file it last showed. Never replaces a live entry,
-  // which may hold a newer pick.
   restoreDiffSelection(p) {
     if (this.mode !== "diff" || !this.diffSpace) return;
     const entries = shared("awsome-changes.diff-tabs") ?? {};
@@ -63,13 +60,9 @@ export const diffMethods = {
         selection = saved;
         source = JSON.parse(saved.context);
       }
-    } catch {
-      // Missing or malformed saved state is harmless: the props still say what to show.
-    }
+    } catch {}
     setShared("awsome-changes.diff-tabs", { ...entries, [this.diffSpace]: { source, selection } });
   },
-
-  // ── Opening a file in the centre ──────────────────────────────────────────
 
   diffTab(space = this.diffSpace) {
     const ids = new Set((spaces().find((s) => s.id === space)?.tabs ?? []).map((t) => t.id));
@@ -103,8 +96,7 @@ export const diffMethods = {
     const tab = this.diffTab(space.id);
     const baseName = file.path.split("/").pop();
     const name = scope === "head" ? `${baseName} (HEAD)` : baseName;
-    // Published before the tab opens so its copy sees the latest pick. The
-    // pending time keeps rapid clicks from opening two tabs.
+
     setShared("awsome-changes.diff-tabs", {
       ...entries,
       [space.id]: {
@@ -200,10 +192,10 @@ export const diffMethods = {
     if (["commit", "committed", "patch"].includes(this.scope)) return this.commitFile;
     const file = this.files.find((f) => f.path === this.path) ?? (this.commitFile?.path === this.path ? this.commitFile : null);
     if (!file) return null;
-    // Git's counts for a conflict are of the markers, so they would mislead.
+
     if (file.conflict) return { ...file, add: 0, del: 0 };
     const stats = this.scope === "staged" ? file.stagedStats : file.unstagedStats;
-    // Git counts nothing for an untracked file, so its lines come from reading it.
+
     return {
       ...file,
       ...stats,
@@ -211,7 +203,6 @@ export const diffMethods = {
     };
   },
 
-  // Whether diffs show the whole file around their changes. The header row toggles it for every diff tab.
   fullFile() {
     return shared("awsome-changes.full-file") ?? localStorage.getItem("full-file") === "1";
   },
@@ -222,9 +213,6 @@ export const diffMethods = {
     setShared("awsome-changes.full-file", full);
   },
 
-  // How a diff is shown (§4.5b B3): state, so always visible, beside the diff it changes (L16), and
-  // acting on every diff tab. Full file is an on/off switch; the layout is a pair of which exactly
-  // one is chosen, as the viewer's Rendered view / Source.
   diffViewButtons() {
     const full = this.fullFile();
     const split = (shared("awsome-changes.diff-layout") ?? this.diffLayout) === "split";
@@ -265,8 +253,6 @@ export const diffMethods = {
     return ["diff", ...(this.scope === "staged" ? ["--cached"] : [])];
   },
 
-  // What to show for a conflicted file: its marked blocks, or a sentence when
-  // there are none, as when one side deleted the file.
   async readConflict(path, root, on) {
     const stages = await this.git(["ls-files", "-u", "-z", "--", path], root, on);
     if (stages.code !== 0) throw Error(stages.stderr || "Cannot read the conflict");
@@ -345,8 +331,6 @@ export const diffMethods = {
   },
 
   async readDiffContent(file, path, root, on) {
-    // A diff handed over whole, as Branch PR does with GitHub's patch for a PR's file.
-    // shortcut: Full file has no effect here, GitHub's patch has only its hunks.
     if (this.scope === "patch") return { lines: file.patch?.split(/\r?\n/) ?? [NO_PATCH] };
     if (this.scope === "head") return this.readHeadFile(path, root, on);
     if (file.fresh) return this.readFreshFile(path, root, on);
@@ -357,7 +341,6 @@ export const diffMethods = {
     return { lines: await this.readDiffLines(file, path, root, on) };
   },
 
-  // A file's content at HEAD, shown read-only without diff markers (§4.11b).
   async readHeadFile(path, root, on) {
     const result = await this.git(["show", `HEAD:${path}`], root, on);
     if (result.code !== 0) throw Error("File not found in HEAD.");
@@ -369,7 +352,6 @@ export const diffMethods = {
     };
   },
 
-  // An untracked file has nothing to diff against, so every line is an addition.
   async readFreshFile(path, root, on) {
     const text = await readTextFile(`${root}/${path}`, { on });
     if (text === null) return { lines: ["Cannot preview this file: binary, too large, or unreadable."] };
@@ -384,7 +366,7 @@ export const diffMethods = {
 
   async readDiffLines(file, path, root, on) {
     const args = ["--literal-pathspecs", ...this.diffArgs()];
-    // shortcut: a file over 1,000,000 lines still shows in pieces, fine for a diff view.
+
     if (this.shownFull) args.push("--unified=1000000");
     args.push("--no-ext-diff", "--no-textconv", "--no-color", "--", path);
     const result = await this.git(args, root, on);
@@ -421,7 +403,6 @@ export const diffMethods = {
     return count ? `${count} ${count === 1 ? "conflict" : "conflicts"}` : "Conflict";
   },
 
-  // What this diff is, for the row above it.
   head() {
     const file = this.diffFile();
     const parts = (this.path ?? "").split("/");
@@ -439,7 +420,7 @@ export const diffMethods = {
     return {
       title,
       detail: [parts.join("/"), scope].filter(Boolean).join(" · "),
-      // color: a full-colour picture, which the pane header draws untinted.
+
       ...(picture ? { icon: picture, color: true } : { icon: "mods/awsome-changes/icons/file.svg" }),
       add: this.scope === "head" ? 0 : (file?.add ?? 0),
       del: this.scope === "head" ? 0 : (file?.del ?? 0),
@@ -449,7 +430,6 @@ export const diffMethods = {
     };
   },
 
-  // Shown in the pane's own header when the layout uses ours, so there's one row.
   publishHead() {
     const pane = this.headPane();
     if (!pane) return;
@@ -462,14 +442,12 @@ export const diffMethods = {
     return panes().find((p) => p.mod === "awsome-changes" && p.tab === this.diffTab())?.pane;
   },
 
-  // Read in render: whether publishHead would write. Only then does follow queue it.
   headChanged() {
     const pane = this.headPane();
     if (!pane) return false;
     return JSON.stringify((shared("pane-heads") ?? {})[pane]) !== JSON.stringify(this.head());
   },
 
-  // Read in render: whether the picked file differs from the one shown. syncSelection applies it.
   selectionChanged() {
     const selected = (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.selection;
     return Boolean(selected && selected.context === this.context && JSON.stringify(selected) !== this.selection);
@@ -527,7 +505,6 @@ export const diffMethods = {
     return root;
   },
 
-  // In-place actions for unstaged, staged, and HEAD views (§4.11b).
   renderScopeBar(file) {
     const t = theme();
     const busy = Boolean(this.busy);
@@ -564,7 +541,6 @@ export const diffMethods = {
       .children(btns);
   },
 
-  // For a layout that uses Herdr's own pane header.
   renderFileRow() {
     const t = theme();
     const head = this.head();
@@ -664,7 +640,6 @@ export const diffMethods = {
       .child(Scrollbar.vertical(listId).viewport_from_layout().absolute().inset_0());
   },
 
-  // Side by side moves both columns with one offset, keeping the line numbers still.
   scrollsTogether(list) {
     return list.on_scroll_wheel((e, cx) => {
       const delta = e.delta.x || (e.modifiers?.shift ? e.delta.y : 0);
@@ -690,7 +665,6 @@ export const diffMethods = {
       );
   },
 
-  // The text colour and background of a row, by what kind of line it is.
   rowLook(kind) {
     const t = theme();
     const tinted = (color) => ({ color, background: `${color}26` });
@@ -730,9 +704,6 @@ export const diffMethods = {
       .child(div().flex_1().min_w(0).whitespace_nowrap().child(this.codeText(row, color)));
   },
 
-  // Worked out once per diff, since rows are drawn on every scroll. The old and new sides
-  // each carry their own open comment or string, and a hunk header starts both afresh. A
-  // huge diff, or one the lexer fails on, is left to `runsOf`, a row at a time.
   highlightRows() {
     const language = languageOf(this.path);
     const runs = new Map();
@@ -755,7 +726,6 @@ export const diffMethods = {
     this.syntaxRuns = runs;
   },
 
-  // A conflict's side-by-side rows are copies, so they miss the map and start fresh.
   runsOf(row) {
     if (["@", "marker", "base", ""].includes(row.kind)) return null;
     if (this.syntaxFor !== this.rows) this.highlightRows();
@@ -764,8 +734,6 @@ export const diffMethods = {
     return tokenizeLine(row.text ?? "", languageOf(this.path)).runs;
   },
 
-  // Text that isn't a token takes the theme's own colour on a change: the background and
-  // the sign already say it was added or removed.
   codeText(row, color) {
     const runs = row ? this.runsOf(row) : null;
     if (!runs)

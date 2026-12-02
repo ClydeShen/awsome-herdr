@@ -4,8 +4,6 @@ import { boundKeyFor, getPath, problemWith, parseInput, showValue, isChanged, is
 import { S, I, INSTALLED } from "./shared.js";
 
 export const settingsMethods = {
-  // Text boxes for the settings typed in. Herdr allows making them only outside render,
-  // so they're made here, after each load.
   makeInputs() {
     for (const mod of this.mods) {
       if (!mod.manifest) continue;
@@ -20,7 +18,7 @@ export const settingsMethods = {
     const shown = value === undefined ? field.default : value;
     if (field.editor === "file-list") return false;
     if (field.type === "boolean") return false;
-    if (field.type === "key") return false; // recorded, never typed
+    if (field.type === "key") return false;
     if (field.type === "choice" && field.choices) return false;
     return !(field.type === "number" && typeof shown === "number");
   },
@@ -33,7 +31,7 @@ export const settingsMethods = {
     const opts = { placeholder, value: showValue(value) };
     const state = field.editor === "multiline" ? TextareaState.new({ ...opts, rows: 3 }) : InputState.new(opts);
     const box = (this.inputs[id] = { state, focused: false, shown: showValue(value) });
-    // Saves on Enter or when the box loses focus.
+
     const commit = (cx) => {
       const now = this.mods.find((m) => m.name === name);
       const f = now?.manifest && now.fields.find((x) => x.key === field.key);
@@ -63,7 +61,7 @@ export const settingsMethods = {
     const id = `${mod.name}:${field.key}`;
     const box = this.inputs[id];
     if (!box) return div().text_size(13).text_color(t.dim).child(showValue(value));
-    // Follow the file while the person isn't typing in it.
+
     if (!box.focused && box.shown !== showValue(value)) {
       box.state.set_value(showValue(value));
       box.shown = showValue(value);
@@ -105,11 +103,13 @@ export const settingsMethods = {
     return this.textBox(t, mod, field, value);
   },
 
-  // One setting: title (and only if needed one line) on the left; the control, then a fixed reset
-  // slot, on the right, so every control and every reset icon share one right edge.
+  fieldValue(mod, field) {
+    return field.type === "key" ? boundKeyFor(this.keys, field.action, field.section, field.default) : getPath(mod.manifest.settings, field.key);
+  },
+
   row(t, mod, field, last) {
     const id = `${mod.name}:${field.key}`;
-    const value = field.type === "key" ? boundKeyFor(this.keys, field.action, field.section, field.default) : getPath(mod.manifest.settings, field.key);
+    const value = this.fieldValue(mod, field);
     const problem = this.notes[id] ?? problemWith(field, value);
     const changed = isChanged(field, value);
     const recording = this.rec?.id === id ? (this.keyProblem(this.rec) ?? { text: "Enter to save \u00b7 Esc to cancel", hint: true }) : null;
@@ -158,7 +158,7 @@ export const settingsMethods = {
     }
     return h_flex()
       .w_full()
-      .min_h(S.rowPadY * 2 + 28) // every row as tall as one with a 28px control, whatever its control
+      .min_h(S.rowPadY * 2 + 28)
       .px(S.rowPadX)
       .py(S.rowPadY)
       .gap(S.rowGap)
@@ -175,8 +175,6 @@ export const settingsMethods = {
       );
   },
 
-  // When an update put the shipped values back over the person's own.
-  // What an update (or anything else) put back over the person's values: each one, yours then now.
   lostBanner(t, mod) {
     const keys = Object.keys(mod.lost);
     const updated = mod.kept?.version && mod.manifest?.version && mod.kept.version !== mod.manifest.version;
@@ -262,10 +260,9 @@ export const settingsMethods = {
   page(t, mod) {
     if (this.section === INSTALLED) return this.installedPage(t);
     const fields = mod.manifest ? mod.fields : [];
-    const changed = fields.filter((f) => isChanged(f, getPath(mod.manifest.settings, f.key)));
+    const changed = fields.filter((f) => isChanged(f, this.fieldValue(mod, f)));
     const visibleFields = fields.filter((f) => isVisible(f, mod.manifest?.settings, fields));
-    // Grouped by the first part of the key. Ungrouped settings and one-setting groups share the
-    // first card, with no heading (docs/REQUIREMENTS.md 3: no heading for a group of one).
+
     const named = new Map();
     for (const field of visibleFields) {
       const name = field.key.includes(".") ? field.key.split(".")[0] : "";

@@ -1,5 +1,3 @@
-// The mod's Git state: following the repository, changing the index, history,
-// commit and amend. The reads themselves are in git-reads.js.
 import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, notify, run } from "herdr";
 import { batchMatters } from "./watch-filter.js";
 import {
@@ -19,13 +17,10 @@ import { layoutLanes, orderSpacesAfter } from "./model.js";
 import { commitFailureNotification } from "./ops.js";
 import { sharedScanCache, sharedTopCache } from "./repo-cache.js";
 
-// Reads must not take optional index locks or start fsmonitor helpers.
 const READ_ONLY = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
-const BULK_PATHS = 200; // Per command, to stay under the system's argument limit.
+const BULK_PATHS = 200;
 const SLOW_REFRESH_MS = 800;
 
-// The active terminal's folder, or the repository saved for our own diff tab,
-// since a mod pane has no terminal folder.
 function activeLocation() {
   const space = spaces().find((s) => s.active);
   const tab = space?.tabs?.find((t) => t.active)?.id;
@@ -41,14 +36,11 @@ function activeLocation() {
 }
 
 export const gitMethods = {
-  // ── Repository ────────────────────────────────────────────────────────────
-
   location() {
     if (this.mode === "diff") return (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.source ?? this.source ?? activeLocation();
     return this.source ?? activeLocation();
   },
 
-  // Both folder and machine: the same path on two machines is two repositories.
   contextKey() {
     return JSON.stringify(this.location());
   },
@@ -57,7 +49,6 @@ export const gitMethods = {
     return exec("git", [...READ_ONLY, ...args], { cwd: root, on, ...options });
   },
 
-  // A slow read may finish after the person moved to another repository.
   isCurrent(context) {
     return context === this.contextKey();
   },
@@ -67,15 +58,14 @@ export const gitMethods = {
     const { cwd, on } = this.location();
     const context = this.contextKey();
     if (options.force) sharedScanCache.invalidate(context);
-    // A folder switch starts at once, even over a read still running: that read's result is
-    // dropped by the context check, and only the newest read clears the loading flag.
+
     const moved = context !== this.context;
     if (moved) {
       this.startNewContext(context);
       this.refreshAgain = false;
     }
     if (!cwd) return;
-    // A request during a read is kept, not lost: the read's end starts one more refresh.
+
     if (!moved && (this.loading || this.busy)) {
       if (this.loading) this.refreshAgain = true;
       return;
@@ -94,7 +84,6 @@ export const gitMethods = {
       } catch (error) {
         if (this.isCurrent(context)) this.error = error.message;
       } finally {
-        // How long the Git work took sets the status poll's pace (main.js pollIfDue).
         const took = Date.now() - started;
         this.pollEvery = Math.max(this.pollBase, took < 500 ? 0 : Math.min(60000, 5 * took));
         if (token === this.refreshToken) {
@@ -109,7 +98,6 @@ export const gitMethods = {
     });
   },
 
-  // Forget everything about the last repository, including diffs still loading.
   startNewContext(context) {
     this.context = context;
     this.root = null;
@@ -274,26 +262,15 @@ export const gitMethods = {
 
     if (this.mode === "diff") {
       await this.readDiffRepository(root, on, context, cx, false);
-      return;
     }
-
-    const git = (args) => this.git(args, root, on);
-    const status = await readStatus(git);
-    if (!this.isCurrent(context)) return;
-    this.storeStatus(root, on, status);
-    this.watch(root, cx);
-    this.syncSelection(cx);
-    if (this.path && !this.diffLoading) this.loadDiff(cx);
   },
 
-  // The file and scope a diff copy shows, as syncSelection will set them next.
   shownFile() {
     const selected = (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.selection;
     if (selected && selected.context === this.context) return { path: selected.path, scope: selected.scope };
     return { path: this.path ?? null, scope: this.scope };
   },
 
-  // A diff copy keeps the one file it shows; `files` holds that file, or nothing.
   storeFileStatus(root, on, file) {
     this.root = root;
     this.on = on;
@@ -315,7 +292,6 @@ export const gitMethods = {
     this.error = null;
   },
 
-  // Remote repositories rely on the poll: watchFolder is local only.
   watch(root, cx) {
     if (checking() || this.on || this.watchState?.root === root) return;
     const state = { root, request: watchFolder(root) };
@@ -327,8 +303,7 @@ export const gitMethods = {
           const paths = await state.request;
           if (this.watchState !== state) return;
           state.request = watchFolder(root);
-          // A change is only marked: the poll's tick reads once for a whole burst, and not while
-          // the window is inactive (as Herdr's own Changes does; main.js pollIfDue).
+
           const git = (args) => this.git(args, root, null);
           if (await batchMatters(git, paths, root)) {
             this.changed = true;
@@ -348,13 +323,6 @@ export const gitMethods = {
     state?.request?.cancel?.();
   },
 
-  // ── Stage and unstage ─────────────────────────────────────────────────────
-
-  // Never touches working files. Before the first commit there is no HEAD to
-  // reset to. Literal pathspecs keep names such as [a].txt from being patterns.
-  // With no path, it acts on the whole repository, including files past the list
-  // limit, but never on a conflict: staging one would mark it resolved with its
-  // markers still in, and unstaging would throw away Git's record of the conflict.
   indexArgs(action, path) {
     const literal = ["--literal-pathspecs"];
     if (action === "stage") return [...literal, "add", "--", path];
@@ -362,8 +330,6 @@ export const gitMethods = {
     return [...literal, "rm", "--cached", "-r", "-f", "--", path];
   },
 
-  // The commands for Stage all or Unstage all. Git's exclude pathspecs don't stop
-  // `add -A` from resolving a conflict, so during a merge they name each file.
   bulkIndexCommands(action) {
     const stage = action === "stage";
     if (!this.conflicts) {
@@ -415,8 +381,6 @@ export const gitMethods = {
     });
   },
 
-  // ── History ───────────────────────────────────────────────────────────────
-
   resetCommits() {
     this.commits = [];
     this.graph = { rows: [], width: 1 };
@@ -433,7 +397,6 @@ export const gitMethods = {
     this.commitToken = (this.commitToken ?? 0) + 1;
   },
 
-  // `more` appends the next page; otherwise this reloads the pages already shown.
   loadCommits(cx, more = false) {
     if (this.commitsLoading || !this.root) return;
     if (!this.hasHead) {
@@ -467,7 +430,7 @@ export const gitMethods = {
           this.remoteHead = remoteHead;
         }
         this.commits = more ? [...this.commits, ...page] : page;
-        // Every page re-runs the layout over all loaded commits, so lanes continue across pages.
+
         if (this.historyView === "graph") this.graph = layoutLanes(this.commits);
         this.commitsDone = page.length < count;
         this.commitsError = null;
@@ -482,11 +445,9 @@ export const gitMethods = {
     });
   },
 
-  // ── Commit and amend ──────────────────────────────────────────────────────
-
   setCommitMode(mode, cx) {
     if (!this.input || !this.root || this.busy || this.contextKey() !== this.context || (mode === "amend" && !this.hasHead)) return;
-    // Leaving Amend takes back the message it loaded, unless it was edited.
+
     if (mode === "commit" && this.amendLoaded && this.message === this.amendLoaded) {
       this.message = "";
       this.input.set_value("");
@@ -511,7 +472,7 @@ export const gitMethods = {
         const head = result.stdout.slice(0, separator);
         if (separator < 0 || !/^[0-9a-f]{40,64}$/i.test(head)) throw Error("Cannot read the latest commit.");
         this.amendHead = head;
-        // Never replace a draft, or one edited while this read was running.
+
         if (!this.message.trim() && this.messageRevision === revision) {
           this.message = result.stdout.slice(separator + 1).trimEnd();
           this.input.set_value(this.message);
@@ -528,7 +489,6 @@ export const gitMethods = {
     });
   },
 
-  // Why Commit can't run now, for its tooltip (§4.5); null while it can, or while busy.
   commitBlocker() {
     if (this.canCommit() || this.busy || this.loading) return null;
     if (this.conflicts) return "Resolve conflicts first";
@@ -539,12 +499,10 @@ export const gitMethods = {
 
   canCommit() {
     if (!this.input || !this.message.trim() || !this.root || this.busy || this.loading || this.conflicts || this.contextKey() !== this.context) return false;
-    // A message-only amend is valid; a new commit needs something staged.
+
     return Boolean(this.commitMode === "amend" ? this.hasHead && this.amendHead && !this.amendLoading : this.stagedCount || this.smartCommit());
   },
 
-  // Both use the index as it is, never `-a`. A failure keeps the draft, and a
-  // success keeps anything typed while it ran. `after`: "push" or "sync" runs next (§4.11 section 4).
   commit(cx, after = null, { stageAll = false } = {}) {
     if (!this.canCommit()) return;
     const { root, on, context } = this;
@@ -562,7 +520,6 @@ export const gitMethods = {
       let headChanged = false;
       try {
         if (amend) {
-          // Another tool may have moved HEAD since Amend was chosen.
           const head = await this.git(["rev-parse", "--verify", "HEAD"], root, on);
           if (head.code !== 0) {
             failure = head;
@@ -573,7 +530,7 @@ export const gitMethods = {
             throw Error("The latest commit changed. Choose Amend again before retrying.");
           }
         }
-        // Smart commit (§4.11 section 4): everything is staged first, new files too.
+
         if (stageAll) {
           const add = await this.git(["add", "-A"], root, on);
           if (add.code !== 0) {
@@ -616,8 +573,6 @@ export const gitMethods = {
     });
   },
 
-  // What the history walks (§4.6a): the list reads HEAD; the graph adds the upstream, or every
-  // branch, remote and tag (not --all, which would draw the stash).
   historyRevs() {
     if (this.historyView !== "graph") return [];
     if (this.range === "all") return ["--branches", "--remotes", "--tags", "HEAD"];
@@ -646,21 +601,18 @@ export const gitMethods = {
     cx.notify();
   },
 
-  // A click shows a commit's details under the list; a second click on it closes them.
   openCommit(commit, cx) {
     this.focus.focus();
     if (this.selectedCommit?.hash === commit.hash) {
       this.closeCommit(cx);
       return;
     }
-    // Picking a commit asks to see it: a folded Details block opens again.
+
     if (this.collapsed.delete("h-detail")) localStorage.setItem("collapsed", JSON.stringify([...this.collapsed]));
     this.selectedCommit = commit;
     this.loadCommitFiles(commit, cx);
   },
 
-  // The files a commit changed. Loading… shows only after 300ms (§4.5b B1), so a quick read
-  // doesn't flash it; Retry after an error comes back here.
   loadCommitFiles(commit, cx) {
     const context = this.context;
     const token = ++this.commitToken;

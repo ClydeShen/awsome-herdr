@@ -1,5 +1,3 @@
-// The content search: runs rg (or git grep inside a repository without rg) and hands the output to the
-// parsers in search-parse.js. Nothing is indexed or scanned here; the tools do the work.
 import { exec } from "herdr";
 import { READ } from "./listing.js";
 import { EXIT_MARK, firstLine, matcherFor, parseGitGrep, parseRgJson, takeExit } from "./search-parse.js";
@@ -14,7 +12,6 @@ const globs = (text) =>
     .map((g) => g.trim())
     .filter(Boolean);
 
-// rg arguments: the query goes after "--" so a query that starts with "-" is not an option.
 function rgArgs(o) {
   const args = ["--json", o.matchCase ? "-s" : "-i"];
   if (o.word) args.push("-w");
@@ -27,8 +24,6 @@ function rgArgs(o) {
   return args;
 }
 
-// With sh, rg's output goes through head, so a huge result stops rg at HEAD_LINES lines; the status is
-// printed after rg, so a cut output has no status line (takeExit gives null).
 async function runRg(o, t0) {
   const args = rgArgs(o);
   const r = o.sh
@@ -38,13 +33,11 @@ async function runRg(o, t0) {
   const timedOut = Date.now() - t0 >= TIMEOUT - 100;
   if (code === 2) return { files: [], count: 0, truncated: false, error: firstLine(r.stderr), engine: "rg" };
   const parsed = parseRgJson(body, { total: o.total, perFile: o.perFile });
-  // The status is missing (cut by head) or the run stopped at the timeout: the results are partial.
+
   const partial = o.sh ? code === null : false;
   return { ...parsed, error: null, engine: "rg", truncated: parsed.truncated || partial || timedOut };
 }
 
-// git grep, inside a repository only (exit 128 says it isn't one). A "--max-count" this git doesn't
-// know (before 2.38) is dropped and the cap is made in parseGitGrep.
 async function runGit(o, t0) {
   const base = ["grep", "-n", "--column", "-I", "--no-color", "-z"];
   if (!o.matchCase) base.push("-i");
@@ -64,12 +57,11 @@ async function runGit(o, t0) {
   return { ...parsed, error: null, engine: "git grep", truncated: parsed.truncated || Date.now() - t0 >= TIMEOUT - 100 };
 }
 
-// The one entry point. hasSh / hasRg may be booleans or promises (listing.js hasSh, hasTool).
 export async function runSearch(opts) {
   const o = { ...opts, perFile: opts.perFile ?? 20, total: opts.total ?? 500 };
   const empty = (error, engine = null) => ({ files: [], count: 0, truncated: false, error, engine });
   if (!o.query) return empty(null);
-  // Checked here, so a bad regex gives the same message whichever engine runs.
+
   if (o.regex) {
     try {
       matcherFor(o);

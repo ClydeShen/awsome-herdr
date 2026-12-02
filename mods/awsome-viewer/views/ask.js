@@ -1,7 +1,3 @@
-// The editor's two questions (docs/REQUIREMENTS.md section 4.8): "Save changes to 1 file?" before
-// the preview column lets go of edited text, and "Overwrite 1 file changed on disk?" when a
-// save finds the file changed since it was read. Each is its own copy of this mod, opened as
-// a dialog; the answer comes back to the viewer that asked through shared state.
 import { div } from "gpui-kit";
 import { closeOverlay, openOverlay, props, setShared, shared } from "herdr";
 import { CONFIRM, confirmHeight, confirmKey, confirmView } from "../confirm.js";
@@ -27,7 +23,6 @@ const QUESTIONS = {
 };
 
 export const askMethods = {
-  // In the viewer: ask, and run `onAnswer(choice, cx)` with "yes", "other" or "cancel".
   ask(kind, name, onAnswer) {
     if (this.asking) return;
     const at = Date.now();
@@ -43,13 +38,11 @@ export const askMethods = {
     });
   },
 
-  // In the viewer, on each frame: whether the answer to this viewer's question is waiting.
   answerWaiting() {
     const answer = shared(ANSWER);
     return Boolean(this.asking && answer && answer.viewer === this.viewerId && answer.at === this.asking.at);
   },
 
-  // In the viewer, from follow: the answer to this viewer's question, once.
   takeAnswer(cx) {
     const answer = shared(ANSWER);
     const asking = this.asking;
@@ -59,7 +52,6 @@ export const askMethods = {
     asking.onAnswer(answer.choice, cx, answer);
   },
 
-  // In the dialog's copy.
   answer(choice) {
     if (this.answered) return;
     this.answered = true;
@@ -74,7 +66,7 @@ export const askMethods = {
     let other = null;
     if (kind === "unsaved") other = { label: "Don’t save", danger: true, onClick: () => this.answer("other") };
     else if (kind === "conflict") other = { label: "Compare", danger: false, onClick: () => this.answer("other") };
-    // The report is the dialog's own box, which openOverlay sized to the confirmation's height.
+
     return div()
       .size_full()
       .on_size_change((s) => {

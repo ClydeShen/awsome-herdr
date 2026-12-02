@@ -1,21 +1,9 @@
-// model.js: what a mod's settings are, whether a value fits, and what changed.
-// No Herdr calls here, so the tests can run it as it is.
-//
-// A mod describes its settings in mods/<name>/mod.schema.json, a JSON Schema of its whole
-// mod.json. Under properties.settings, each setting has the standard title, description,
-// type, default, enum, minimum and maximum, plus format "duration", "size" or "key", and
-// x-step, x-unit and x-labels ({ "id": "Label" } for an enum). A "key" setting names, in
-// x-action, the keys.json action it binds ("mod.open:better-search"), and in x-default-macos its
-// default on macOS, where cmd stands in for ctrl. mod.json's own settings block holds
-// only what the person changed. A key there the schema doesn't describe still shows.
-
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const DURATION = /^\s*\d+(?:\.\d+)?\s*(ms|s|m|h)\s*$/;
 const SIZE = /^\s*\d+(?:\.\d+)?\s*(B|KB|MB)\s*$/i;
-// "cmd-p", "cmd-alt-shift-]", "ctrl--": keys.json's spelling, without spaces.
+
 const KEY = /^\S+$/;
 
-// { "a.b": 1 } from { a: { b: 1 } }. Lists are values, not branches.
 export function flatten(obj, prefix = "", out = {}) {
   for (const [key, value] of Object.entries(isObject(obj) ? obj : {})) {
     const name = prefix ? `${prefix}.${key}` : key;
@@ -29,7 +17,6 @@ export function getPath(obj, dotted) {
   return dotted.split(".").reduce((at, key) => (isObject(at) ? at[key] : undefined), obj);
 }
 
-// Sets a.b.c, making the objects on the way.
 export function setPath(obj, dotted, value) {
   const keys = dotted.split(".");
   let at = obj;
@@ -40,7 +27,6 @@ export function setPath(obj, dotted, value) {
   at[keys.at(-1)] = value;
 }
 
-// Removes a.b.c, and any object it leaves empty.
 export function deletePath(obj, dotted) {
   const keys = dotted.split(".");
   const trail = [obj];
@@ -66,13 +52,11 @@ function guessType(value) {
   return "text";
 }
 
-// "max_width" → "Max width"
 export function humanize(key) {
   const words = key.split(".").at(-1).replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-// A schema leaf's type in Awsome Config's words.
 function typeOf(spec) {
   const types = new Set([spec.type].flat());
   if (Array.isArray(spec.enum)) return "choice";
@@ -91,7 +75,6 @@ function editorOf(spec) {
   return null;
 }
 
-// The leaves under a schema's settings, as [dotted key, spec].
 function leaves(node, prefix = "", out = []) {
   for (const [key, spec] of Object.entries(isObject(node?.properties) ? node.properties : {})) {
     const name = prefix ? `${prefix}.${key}` : key;
@@ -102,9 +85,6 @@ function leaves(node, prefix = "", out = []) {
   return out;
 }
 
-// Every setting a mod has: those its mod.schema.json describes, in order, then any others
-// in its settings block, with a guessed type. On macOS a key setting's default is its
-// x-default-macos when it has one.
 export function fieldsOf(schema, settings, platform) {
   const fields = leaves(schema?.properties?.settings).map(([key, spec]) => {
     const macos = platform === "macos" && typeof spec["x-default-macos"] === "string";
@@ -168,7 +148,6 @@ export function isVisible(field, settings, fields) {
   return true;
 }
 
-// Why a value doesn't fit its field, or null.
 export function problemWith(field, value) {
   if (value === undefined) return null;
   const { type } = field;
@@ -194,7 +173,6 @@ export function problemWith(field, value) {
   return typeof value === "string" ? null : "Should be text.";
 }
 
-// What a typed value means for a field: { value } or { error }.
 export function parseInput(field, text) {
   const trimmed = text.trim();
   let value = trimmed;
@@ -212,8 +190,6 @@ export function parseInput(field, text) {
   return error ? { error } : { value };
 }
 
-// File lists are edited as arrays, never as comma-separated text.
-// A replacement uses the original index and value so concurrent edits cannot be overwritten.
 export function editFileList(current, edit) {
   const files = Array.isArray(current) ? current.slice() : [];
   if (edit.kind === "add") return { value: [...files, ...edit.paths] };
@@ -228,19 +204,16 @@ export function editFileList(current, edit) {
   return { value: files };
 }
 
-// How a value reads in a text box.
 export function showValue(value) {
   if (value === undefined || value === null) return "";
   return Array.isArray(value) ? value.join(", ") : String(value);
 }
 
-// Set by the person: present and not the default. Without a default, anything present counts.
 export function isChanged(field, value) {
   if (value === undefined) return false;
   return field.default === undefined ? false : !equal(value, field.default);
 }
 
-// The person's own values: what Awsome Config keeps a copy of.
 export function changedValues(fields, settings) {
   const out = {};
   for (const field of fields) {
@@ -250,8 +223,6 @@ export function changedValues(fields, settings) {
   return out;
 }
 
-// The kept values an update took away: gone, or back at the default. Another value is the
-// person editing by hand. Without a described default, only a new version can tell.
 export function lostValues(kept, fields, manifest) {
   if (!isObject(kept?.values)) return {};
   fields = new Map(fields.map((f) => [f.key, f]));
@@ -266,8 +237,6 @@ export function lostValues(kept, fields, manifest) {
   return lost;
 }
 
-// The manifest's text with one setting changed. Undefined, or the default, removes it,
-// and an empty settings block goes too.
 export function editManifest(raw, field, value) {
   const manifest = JSON.parse(raw);
   if (!isObject(manifest.settings)) manifest.settings = {};
@@ -277,13 +246,7 @@ export function editManifest(raw, field, value) {
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
-// The Installed page ---------------------------------------------------------
-
-// Where a mod is used: "layout" when the layout names it anywhere (a block, a floating block,
-// a pane header, the root toast or terminal menu), "key" when keys.json opens it or runs one
-// of its commands, else null.
 export function modUse(name, layout, keys) {
-  // Arrays are objects too, so here and in byKey their items are walked the same way.
   const inLayout = (node) => {
     if (!node || typeof node !== "object") return false;
     if (node.mod === name || node.toast === name || node.terminal_menu === name) return true;
@@ -299,20 +262,15 @@ export function modUse(name, layout, keys) {
   return byKey(keys) ? "key" : null;
 }
 
-// Herdr's own mods, from its installed.json, which records the files it ships: mods by name,
-// layouts as "layout:<name>".
 export function shippedMods(installed) {
   return new Set(Object.keys(installed ?? {}).filter((key) => !key.startsWith("layout:")));
 }
 
-// A mod's name to show: its mod.json title when that's text, else its folder.
 export function modTitle(name, manifest) {
   const title = manifest?.title;
   return typeof title === "string" && title.trim() ? title : name;
 }
 
-// One row per mod folder, the person's own first, then Herdr's, each by title. A folder with
-// no mod.json still gets a row, marked missing.
 export function installedRows(entries, shipped) {
   const rows = entries.map(({ name, manifest, missing = false }) => ({
     name,
@@ -324,19 +282,15 @@ export function installedRows(entries, shipped) {
   return rows.sort((a, b) => a.herdr - b.herdr || a.title.localeCompare(b.title));
 }
 
-// The rows on one Installed tab, "yours" or "herdr", whose title or folder holds the search.
 export function filterInstalled(rows, tab, query) {
   const text = query.trim().toLowerCase();
   return rows.filter((row) => row.herdr === (tab === "herdr") && `${row.title} ${row.name}`.toLowerCase().includes(text));
 }
 
-// keys.json with `action` moved onto `key` in its global section. A key that did something
-// else is taken, and what it did goes in `displaced` ({ key: action }); when the action
-// moves off a key again, what that key did before comes back.
 export function rebind(keys, displaced, action, key, section = "global") {
   keys = isObject(keys) ? { ...keys } : {};
   displaced = isObject(displaced) ? { ...displaced } : {};
-  // A section other than "global" (e.g. "mod:awsome-filetree") keeps what it displaced under "<section> <key>".
+
   const slot = (k) => (section === "global" ? k : `${section} ${k}`);
   const binds = isObject(keys[section]) ? { ...keys[section] } : {};
   for (const old of Object.keys(binds).filter((k) => equal(binds[k], action))) {

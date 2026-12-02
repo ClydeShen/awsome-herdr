@@ -1,5 +1,3 @@
-// Pure conflict resolution and in-progress Git operation logic (docs/REQUIREMENTS.md §4.12).
-// No Herdr APIs or filesystem access belong here, so node can test every rule.
 import { expandTabs } from "./model.js";
 
 const POSITIVE_INT = /^\d+$/;
@@ -31,7 +29,6 @@ function parseRebaseState(files) {
   };
 }
 
-/** Strip `#` comment lines and surrounding blank lines from `.git/MERGE_MSG`. */
 export function cleanMergeMessage(raw) {
   if (typeof raw !== "string") return "";
   return raw
@@ -42,10 +39,6 @@ export function cleanMergeMessage(raw) {
     .trim();
 }
 
-/**
- * Determine the active in-progress Git operation from `.git` state files.
- * Missing files must be passed as `null`. Priority: rebase > merge > cherry-pick > revert.
- */
 export function parseInProgressState(files) {
   const rebase = parseRebaseState(files);
   if (rebase) return rebase;
@@ -66,7 +59,6 @@ const IN_PROGRESS_TITLE = {
   revert: "Reverting",
 };
 
-/** Short heading shown in the Changes sidebar banner. */
 export function inProgressLabel(state) {
   if (!state) return "";
   const base = IN_PROGRESS_TITLE[state.kind] ?? "";
@@ -76,7 +68,6 @@ export function inProgressLabel(state) {
   return base;
 }
 
-/** Git CLI arguments for continuing or aborting an in-progress operation. */
 export function inProgressCommands(kind, action) {
   if (!IN_PROGRESS_TITLE[kind]) return null;
   if (action === "continue") return ["-c", "core.editor=true", kind, "--continue"];
@@ -107,13 +98,11 @@ const ABORT_CONFIRM = {
   },
 };
 
-/** Confirmation dialog payload for `confirm.js`. */
 export function abortConfirmText(state) {
   const copy = ABORT_CONFIRM[state?.kind] ?? ABORT_CONFIRM.merge;
   return { ...copy, danger: true, dontAsk: null };
 }
 
-/** Confirmation dialog when staging a file that still has conflict markers. */
 export function stageConflictConfirmText(path) {
   const name = (path ?? "").split("/").pop() || "file";
   return {
@@ -168,10 +157,6 @@ function readConflictBlock(lines, start, index) {
   return null;
 }
 
-/**
- * Parse Git conflict markers from file text, preserving EOL and trailing newline info.
- * Unclosed markers are left as plain text.
- */
 export function parseConflictBlocks(text) {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const normalized = text.replace(/\r\n/g, "\n");
@@ -199,10 +184,6 @@ function pickReplacement(block, choice) {
   return [...block.yours, ...block.incoming];
 }
 
-/**
- * Replace one conflict block (`blockIndex`) with `"current"`, `"incoming"`, or `"both"`.
- * Returns `null` when `blockIndex` or `choice` is invalid.
- */
 export function resolveBlock(text, blockIndex, choice) {
   if (!Number.isInteger(blockIndex) || blockIndex < 0) return null;
   if (choice !== "current" && choice !== "incoming" && choice !== "both") return null;
@@ -216,10 +197,6 @@ export function resolveBlock(text, blockIndex, choice) {
   return `${nextLines.join(parsed.eol)}${parsed.trailingNewline ? parsed.eol : ""}`;
 }
 
-/**
- * Git commands to accept one whole side of a conflicted file and stage it.
- * Handles delete/modify (`DU`/`UD`/`DD`) via `git rm -f`.
- */
 export function wholeFileResolveCommands(conflictCode, side, path) {
   if (side !== "current" && side !== "incoming") return [];
   const remove =
@@ -244,10 +221,6 @@ const CONFLICT_BUTTONS = [
 const BTN_GAP = 8;
 const BTN_RIGHT_PAD = 12;
 
-/**
- * Right-aligned compact button boxes inside a conflict heading row.
- * Returns `[]` when the viewport is narrower than 380px.
- */
 export function conflictHeaderButtons(layoutWidth, rowHeight) {
   if (layoutWidth < 380) return [];
   const h = Math.min(20, rowHeight - 6);
@@ -264,13 +237,11 @@ export function conflictHeaderButtons(layoutWidth, rowHeight) {
   return boxes;
 }
 
-/** Hit-test (x, y) in conflict heading row coordinates; returns button id or null. */
 export function hitConflictButton(x, y, layoutWidth, rowHeight) {
   const box = conflictHeaderButtons(layoutWidth, rowHeight).find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
   return box ? box.id : null;
 }
 
-/** Wrapped 0-based conflict index for Prev/Next navigation, or -1 when `count <= 0`. */
 export function nextConflictIndex(current, count, delta) {
   if (count <= 0) return -1;
   if (current < 0 || current >= count) return delta >= 0 ? 0 : count - 1;
@@ -283,10 +254,6 @@ function classifyBlockLine(block, index, text) {
   return { kind: "conflict", text };
 }
 
-/**
- * Full-file rows for the live bottom Result preview pane on a conflicted file.
- * Highlights unresolved conflict blocks and keeps line numbers aligned with disk.
- */
 export function resultPreviewRows(text) {
   if (typeof text !== "string" || text === "") return [];
   const { lines, blocks } = parseConflictBlocks(text);
@@ -306,13 +273,11 @@ export function resultPreviewRows(text) {
   return rows;
 }
 
-/** Clamp the bottom Result pane height to `[120, max(120, totalHeight - 160)]`. */
 export function clampResultHeight(height, totalHeight) {
   const max = Math.max(120, Math.round(totalHeight) - 160);
   return Math.max(120, Math.min(max, Math.round(height)));
 }
 
-/** 1-based file line number for an inline or split conflict diff row, or null. */
 export function fileLineOfDiffRow(row) {
   if (!row) return null;
   if (row.kind === "pair") {
@@ -323,7 +288,6 @@ export function fileLineOfDiffRow(row) {
   return null;
 }
 
-/** Nearest 1-based file line number around `index` (forward then backward), or 1. */
 export function fileLineAtDiffIndex(rows, index) {
   if (!rows?.length) return 1;
   const start = Math.max(0, Math.min(rows.length - 1, index));
@@ -338,7 +302,6 @@ export function fileLineAtDiffIndex(rows, index) {
   return 1;
 }
 
-/** First diff row index whose file line is >= `fileLine`, or last lined row if past end. */
 export function diffIndexForFileLine(rows, fileLine) {
   if (!rows?.length) return 0;
   let last = 0;

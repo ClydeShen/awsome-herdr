@@ -1,14 +1,10 @@
-// The Files tree's preview and opening: the preview column of the layout, the preview inside the panel, the viewer tabs, the menus and the press on a row.
-// Mixed into FileTree.prototype (see main.js); `this` is the tree.
 import { EditorState } from "gpui-base";
 import { spaces, panes, layout, run, readTextFile, exec, shared, setShared, theme, settings, window, notify, openOverlay } from "herdr";
-import { menuWidth, menuHeight } from "./menu.js"; // shared awsome-* menu (identical copies in each mod)
+import { menuWidth, menuHeight } from "./menu.js";
 import { join, relTo, words } from "./util.js";
 import { menuEntries, openExternal } from "./menu-entries.js";
 import { NAME } from "./look.js";
 
-// A request to the viewer mod, which owns the tabs and the preview column (docs/REQUIREMENTS.md 4.0).
-// This mod writes only its own entry of the request table.
 const askViewer = (kind, args) => setShared("awsome-viewer.requests", { ...shared("awsome-viewer.requests"), [NAME]: { kind, ...args, n: Date.now() } });
 
 const LANG = {
@@ -30,7 +26,6 @@ const LANG = {
 };
 
 export const previewMethods = {
-  // ── preview and opening ──────────────────────────────────────────────────────────────
   closePreview() {
     this.code?.release();
     this.code = null;
@@ -39,7 +34,6 @@ export const previewMethods = {
     this.fileError = null;
   },
 
-  // inRender: called while drawing (a request from another mod), where notify is refused.
   show(rel, cx, inRender = false) {
     this.closePreview();
     this.file = rel;
@@ -80,8 +74,6 @@ export const previewMethods = {
     if (!inRender) cx.notify();
   },
 
-  // ── the preview column of the layout (docs/REQUIREMENTS.md section 4.4a) ─────────────────
-  // The layout's `preview` node, or null in a layout that has none (Herdr's own layouts).
   slotNode() {
     const find = (n) => (n?.id === "preview" ? n : (n?.children ?? []).map(find).find(Boolean));
     return find(layout()) ?? null;
@@ -100,11 +92,6 @@ export const previewMethods = {
     this.waiting = null;
   },
 
-  // Single click, or Space (`explicit`): the file in the preview column. Showing a hidden column
-  // moves the layout, so a click waits previewDelay for a second click first (a double-click then
-  // opens a tab and the layout changes once); with the column already shown it swaps at once.
-  // A layout without the column, or no viewer mod, previews inside this panel instead.
-  // `aim` ({ line, range }, from the Search view) asks the viewer to put the caret there; none for the tree.
   previewSlot(rel, cx, explicit = false, aim = {}) {
     this.cancelWait();
     if (this.openPreview === "off" && !explicit) return;
@@ -131,8 +118,6 @@ export const previewMethods = {
     });
   },
 
-  // Double-click and Enter: open.double in mod.json. "preview" shows it here; "" the default
-  // app; anything else is a command with {path} and {dir}, run without a shell.
   openFile(rel, cx) {
     const how = String(this.openWith).trim(),
       abs = join(this.root, rel);
@@ -162,12 +147,6 @@ export const previewMethods = {
     });
   },
 
-  // open.double "awsome-viewer": shows a file in a Awsome Viewer viewer tab instead of in
-  // this panel. It follows Awsome Viewer' own click rules (actions/open.js): a file already open
-  // goes to its tab; otherwise the space's one shared preview tab is reused, or made; keep=true
-  // (a double-click) turns that tab into one you keep, so the next click starts a new shared tab.
-  // `aim` ({ line, range }) jumps the viewer's caret to a line: one request per mod, so a line goes as "show"
-  // (keep is then not sent; a double-click on an open preview tab keeps it only when no line is given).
   openViewer(rel, keep, cx, aim = {}) {
     if (!this.hasAwsomeViewer) {
       this.show(rel, cx);
@@ -181,8 +160,7 @@ export const previewMethods = {
     const entries = () => shared(VIEWERS) ?? {};
     const where = new Map(spaces().flatMap((s) => (s.tabs ?? []).map((t) => [t.id, s.id])));
     const tabLive = (tab) => panes().some((p) => p.tab === tab && p.mod === "awsome-viewer");
-    // A tab asked for a moment ago registers itself only once its copy starts: until then this
-    // tree's own note of it counts as an entry, so a second click does not open a second tab.
+
     this.askedTabs = (this.askedTabs ?? []).filter((a) => Date.now() - a.at < 1500 && !entries()[a.id]);
     const asked = this.askedTabs.map((a) => [a.id, { space: a.space, file: a.file, preview: a.preview, tab: null, at: a.at }]);
     const live = [...Object.entries(entries()), ...asked].filter(
@@ -202,7 +180,6 @@ export const previewMethods = {
           run("tab.select", { id: reuse[1].tab });
         }
       } else {
-        // The new tab registers its own entry from these props (views/viewer.js, main.js initViewer).
         const id = `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
         const others = panes()
           .filter((p) => p.mod === "awsome-viewer")
@@ -213,7 +190,7 @@ export const previewMethods = {
         run("tab.new", { space, name, mod: "awsome-viewer", props: { mode: "viewer", viewer: id, space, file, preview: !keep, others, at, ...goto } });
       }
     }
-    // The tab takes the file over: the preview column showing it closes, so it isn't on screen twice.
+
     if (keep && shared("awsome-viewer.slot")?.file?.path === file.path) this.hideSlot();
     cx.notify();
   },
@@ -239,37 +216,32 @@ export const previewMethods = {
     openOverlay({ mod: NAME, kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { menu: m } });
   },
 
-  // The menu for blank space below the rows: New file and New folder in the root.
   openBlankMenu() {
     const m = { root: this.root, blank: true, local: !this.on };
     const entries = menuEntries(m, null);
     openOverlay({ mod: NAME, kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { menu: m } });
   },
 
-  // The menu for the selected rows. `copyOnly` is the selection bar's Copy path menu.
   openManyMenu(copyOnly = false) {
     const m = { root: this.root, paths: this.paths(), copyOnly, local: !this.on };
     const entries = menuEntries(m, null);
     openOverlay({ mod: NAME, kind: "popup", frame: "none", width: menuWidth(entries), height: menuHeight(entries), props: { menu: m } });
   },
 
-  // A virtual list's rows can't hold handlers, so the list reports the row and
-  // a second press on the same row within 450 ms is the double-click.
   press(rel, cx) {
-    // The click that ends a drag (drag-move.js) is not a click.
     if (Date.now() < this.quietUntil) {
       this.lastDown = null;
       return;
     }
     const rows = this.rows(),
       r = rows.find((x) => x.rel === rel);
-    if (!r || r.edit) return; // the name row being typed in is not an item
-    // The list reports no modifiers, so the mouse-down above it noted them (see render).
+    if (!r || r.edit) return;
+
     const { mods: m, count } = this.lastDown;
     this.lastDown = null;
     this.cancelWait();
     this.handle.focus();
-    // Ctrl (Cmd on macOS) and Shift only change the selection: nothing opens, nothing expands.
+
     if (m.shift) {
       this.extendSelection(rel, rows);
       cx.notify();

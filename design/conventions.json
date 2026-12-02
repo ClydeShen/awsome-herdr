@@ -848,7 +848,7 @@
       "herdr": "Herdr's EditorState soft_wrap option and set_soft_wrap().",
       "deviation": "macOS uses Ctrl+Alt+Z: Option+Z types a character there.",
       "code": {
-        "awsome-viewer": ["set_soft_wrap(", "Markdown only"]
+        "awsome-viewer": ["set_soft_wrap(", "\"markdown\""]
       }
     },
     {

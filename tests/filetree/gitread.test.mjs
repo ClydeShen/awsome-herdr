@@ -20,8 +20,7 @@ test("parseStatus reads branch, files, untracked, ignored, folder status and cou
   assert.ok(git.untracked.has("newdir"));
   assert.ok(git.ignored.has("node_modules"));
   assert.equal(git.status.get("src"), "M");
-  // Hand count: "" holds newdir, top.txt, src/new.js (new = 3), src/a.js (modified = 1), gone.txt (deleted = 1).
-  // The ignored entry is not counted. "src" holds src/a.js (modified) and src/new.js (new).
+
   assert.deepEqual(git.counts.get(""), [3, 1, 1]);
   assert.deepEqual(git.counts.get("src"), [1, 1, 0]);
 });

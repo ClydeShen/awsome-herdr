@@ -3,7 +3,6 @@ import { h_flex } from "gpui-base";
 import { S, UI } from "./shared.js";
 
 export const widgetMethods = {
-  // An icon button: 24px, a 16px muted icon, a tooltip always; disabled ones fade and do nothing.
   iconButton(t, id, icon, tip, onClick, disabled = false) {
     return div()
       .id(id)
@@ -26,7 +25,6 @@ export const widgetMethods = {
   },
 
   kbd(t, label) {
-    // shadcn Kbd: h-5 min-w-5 px-1 rounded-sm bg-muted text-xs font-medium text-muted-foreground
     return div()
       .h(20)
       .min_w(20)
@@ -40,12 +38,6 @@ export const widgetMethods = {
       .font_medium()
       .text_color(t.muted)
       .child(label);
-  },
-
-  // Pieces, as Herdr's Settings draws them -------------------------------
-
-  heading(t, text) {
-    return div().pt(18).pb(2).text_size(12).font_semibold().text_color(t.dim).child(text.toUpperCase());
   },
 
   button(t, id, label, onClick) {
@@ -87,7 +79,6 @@ export const widgetMethods = {
       );
   },
 
-  // 28px tall like every other control, so rows line up (docs/REQUIREMENTS.md 3).
   segments(t, id, choices, now, onPick) {
     return h_flex()
       .h(28)

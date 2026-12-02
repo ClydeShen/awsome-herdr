@@ -1,6 +1,3 @@
-// Pure logic for AI-assisted code editing and hunk-by-hunk review (docs/REQUIREMENTS.md §4.8b).
-// Nothing here imports Herdr or gpui-*, so node can test every function directly.
-
 const PASTE_END = "\u001b[201~";
 const LCS_CELL_LIMIT = 4_000_000;
 
@@ -58,7 +55,6 @@ export function fenceFor(code) {
   return "`".repeat(Math.max(3, longest + 1));
 }
 
-// Converts UTF-16 editor selection offsets into a 1-based inclusive whole-line scope.
 export function selectionSpec(text, range) {
   const lines = text.split("\n");
   const start = Math.max(0, Math.min(range?.start ?? 0, text.length));
@@ -67,7 +63,7 @@ export function selectionSpec(text, range) {
   const hi = Math.max(start, end);
   const hasSelection = hi > lo;
   const startLine = text.slice(0, lo).split("\n").length;
-  // If selection ends right at column 1 of the next line, exclude that trailing empty slice.
+
   const endSlice = hasSelection && hi > lo && text[hi - 1] === "\n" ? hi - 1 : hi;
   const endLine = Math.max(startLine, text.slice(0, endSlice).split("\n").length);
   const code = lines.slice(startLine - 1, endLine).join("\n");
@@ -75,7 +71,6 @@ export function selectionSpec(text, range) {
   return { startLine, endLine, hasSelection, code, label };
 }
 
-// Pick the target agent in `spaceId`: preferred address first, then focused, then highest `seq`.
 export function pickAgent(agents, spaceId, preferredAddress) {
   const inSpace = agents.filter((a) => a.space === spaceId);
   if (inSpace.length === 0) return null;
@@ -176,8 +171,6 @@ function lcsOps(aMid, bMid) {
   return ops;
 }
 
-// Compute line-based hunks between `beforeText` and `afterText`.
-// Each hunk stores 1-based `oldStart` / `newStart`, line counts, and `oldLines` / `newLines`.
 export function computeHunks(beforeText, afterText) {
   if (beforeText === afterText) return [];
   const a = beforeText.split("\n");
@@ -225,7 +218,6 @@ export function computeHunks(beforeText, afterText) {
   return hunks;
 }
 
-// Reconstruct file text from `beforeText`, `hunks`, and per-hunk decisions ("keep" | "revert" | undefined).
 export function buildResolvedText(beforeText, hunks, decisions) {
   const beforeLines = beforeText.split("\n");
   const out = [];
@@ -242,7 +234,6 @@ export function buildResolvedText(beforeText, hunks, decisions) {
   return out.join("\n");
 }
 
-// Build virtual-list rows for all unresolved (pending) hunks with surrounding context lines.
 export function buildReviewRows(beforeText, hunks, decisions, contextLines = 3) {
   const beforeLines = beforeText.split("\n");
   const pending = hunks.filter((h) => !decisions[h.id]);

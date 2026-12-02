@@ -1,10 +1,7 @@
-// The More actions menu (docs/REQUIREMENTS.md §4.11 section 2), the confirmations of the Git
-// operations, and where a choice made in a popup or dialog copy runs: the sidebar copy, which
-// holds the repository (as the row menu does, row-actions.js).
 import { div } from "gpui-kit";
 import { setShared, openOverlay, closeOverlay, props, notify, window } from "herdr";
 import { menuView, menuFrame, menuNav, menuWidth, menuHeight, menuKey, keyFor } from "../menu.js";
-import { confirmView, confirmHeight, confirmKey, CONFIRM } from "../confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
+import { confirmView, confirmHeight, confirmKey, CONFIRM } from "../confirm.js";
 import { codeFont } from "./ui.js";
 
 const BUSY = "Another Git operation is running";
@@ -35,8 +32,6 @@ function moreReasons(s) {
   };
 }
 
-// The menu's entries from a snapshot of the panel (taken when it opens). act(id) hands the choice back.
-// s: { busy, remotes, upstream, hasHead, changes, staged, stashes, branch, detached, inProgress }
 export function moreEntries(s, act) {
   const item = (id, label, reason = null, keys = null) => ({ id, label, keys, disabled: Boolean(reason), reason, run: () => act(id) });
   const r = moreReasons(s);
@@ -107,7 +102,6 @@ export function moreEntries(s, act) {
   ];
 }
 
-// A commit's right-click menu in History (docs/REQUIREMENTS.md §4.11b).
 export function historyCommitMenuEntries(m, act) {
   const busy = m.busy ? BUSY : null;
   const cherryReason = busy ?? (m.inProgress ? IN_PROGRESS : null);
@@ -120,7 +114,6 @@ export function historyCommitMenuEntries(m, act) {
   ];
 }
 
-// A stash row's right-click menu in Changes (docs/REQUIREMENTS.md §4.11b).
 export function stashMenuEntries(m, act) {
   const busy = m.busy ? BUSY : null;
   return [
@@ -133,7 +126,6 @@ export function stashMenuEntries(m, act) {
   ];
 }
 
-// A changed file's right-click menu inside Commit Details (docs/REQUIREMENTS.md §4.11b).
 export function commitFileMenuEntries(act) {
   return [
     { id: "diff", label: "Open diff", icon: UI("git-diff"), run: () => act("commit-file-diff") },
@@ -144,7 +136,6 @@ export function commitFileMenuEntries(act) {
 }
 
 export const gitMenuMethods = {
-  // Opens the menu under the pointer. The stash count is read first: it decides four entries.
   openMoreMenu(cx) {
     if (!this.root) return;
     const { root, on, context } = this;
@@ -167,7 +158,6 @@ export const gitMenuMethods = {
     });
   },
 
-  // The popup copy. Submenus open on hover and with the arrow keys (menuNav).
   renderMoreMenu() {
     const close = () => closeOverlay(props().overlay);
     const act = (id) => setShared("awsome-changes.row-action", { action: `git:${id}`, context: this.more.context, at: Date.now() });
@@ -203,7 +193,6 @@ export const gitMenuMethods = {
       );
   },
 
-  // Opens the History commit context menu under the pointer.
   openHistoryCommitMenu(commit, cx) {
     if (!this.root || !commit) return;
     const m = {
@@ -321,8 +310,6 @@ export const gitMenuMethods = {
       .child(menuView({ id: "changes-commit-file-menu", entries, at: this.at, run: runEntry }));
   },
 
-  // A confirmation as a dialog copy (§2.6). `reply` is the action its yes hands back; the dialog's
-  // "Don't ask again" and its extra button come back with it.
   openAsk({ reply, text, paths = [], extra = null }) {
     openOverlay({
       mod: "awsome-changes",
@@ -333,7 +320,6 @@ export const gitMenuMethods = {
     });
   },
 
-  // The dialog copy of any confirmation (the discard one too).
   renderAsk() {
     const close = () => closeOverlay(props().overlay);
     const { context, paths, text, reply, extra } = this.ask;
@@ -366,8 +352,6 @@ export const gitMenuMethods = {
       );
   },
 
-  // A choice from the menu, a dialog or the status bar, in the sidebar copy. `a` carries what a
-  // dialog handed back: { dontAsk, value, extra, paths }.
   gitAction(action, a = {}, cx) {
     const handlers = {
       "sync-confirmed": () => this.confirmedGit(action, a.dontAsk, cx),

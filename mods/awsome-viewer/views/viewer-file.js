@@ -5,8 +5,6 @@ import { fileCacheKey } from "../files/cache.js";
 import { ACTIVE } from "./viewer-shared.js";
 
 export const viewerFileMethods = {
-  // Asked on every check, not just when the text changes: a commit clears marks without
-  // touching the file.
   readHunks(cx) {
     const file = this.file;
     if (!file || !this.gutterOn || this.diffing || isImage(file.path)) return;
@@ -30,9 +28,6 @@ export const viewerFileMethods = {
     });
   },
 
-  // Only a real change touches the view, so the place you're reading stays put. The editor
-  // follows the file only while it has no unsaved edits; with edits it keeps them, and the
-  // save finds the change (docs/REQUIREMENTS.md section 4.8).
   readFile(cx) {
     if (this.closed) return;
     const file = this.file;
@@ -41,7 +36,6 @@ export const viewerFileMethods = {
     this.reading = file;
     const needDraft = this.raw === undefined && !this.code && !this.gutterOn && !file.on;
     cx.spawn(async (cx) => {
-      // Only a visible change re-draws the preview's images and the view (the file is read every tick).
       let changed = false;
       let raw;
       let shown;
@@ -56,14 +50,14 @@ export const viewerFileMethods = {
       }
       if (this.reading === file) this.reading = null;
       if (this.file !== file) return;
-      // The first read of a file looks for a draft left when it last closed with unsaved edits.
+
       if (needDraft && !shown.truncated && draft) {
         this.restoreDraft(file, draft, raw);
         this.readMarkdownImages(cx);
         cx.notify();
         return;
       }
-      // A file deleted under an open editor keeps its text: saving makes it again.
+
       if (raw === null && this.code && this.editable()) {
         if (!this.deleted) {
           this.deleted = true;
@@ -91,8 +85,7 @@ export const viewerFileMethods = {
         this.problem = null;
         const truncated = Boolean(shown.truncated);
         const { text, eol, bom } = truncated ? { text: shown.text, eol: "\n", bom: false } : splitText(raw);
-        // Whether it can be edited is fixed when the editor is made, so a file that grew past
-        // the limit gets a new one.
+
         if (this.code && truncated !== this.truncated) {
           this.code.release();
           this.code = null;
@@ -113,8 +106,6 @@ export const viewerFileMethods = {
     });
   },
 
-  // A file in this viewer can be changed: it's on this machine (writeTextFile has no `on`),
-  // all of it was read, and it shows in the editor rather than as changed lines.
   editable() {
     return Boolean(this.file) && !this.file.on && !this.truncated && !this.gutterOn;
   },
@@ -126,12 +117,10 @@ export const viewerFileMethods = {
     return null;
   },
 
-  // Line endings count too: changing them changes what a save writes.
   dirty() {
     return Boolean(this.code) && this.editable() && (this.code.value() !== this.base || this.eol !== this.baseEol);
   },
 
-  // The editor is what's on screen: not an image, a problem, the preview or changed lines.
   editorShown() {
     return (
       Boolean(this.code) &&

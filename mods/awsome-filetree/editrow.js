@@ -1,5 +1,3 @@
-// The inline name row of the Files tree (docs/REQUIREMENTS.md §4.3c). Drawn in place of a row
-// while a name is typed (new file, new folder, rename).
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex, Input } from "gpui-base";
 import { settings } from "herdr";

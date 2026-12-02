@@ -1,5 +1,3 @@
-// The preview column's zoom (docs/REQUIREMENTS.md section 4.4b): a layout block can't take
-// pane.zoom, so zooming hides the blocks beside it and putting them back ends it.
 import { focused, layout, run, setShared, shared } from "herdr";
 
 const ZOOM = "awsome-viewer.zoom";
@@ -10,7 +8,6 @@ const node = (id) => {
   return find(layout());
 };
 
-// { panel, tab, pane } while zoomed: whether the side panel was shown, and where focus was.
 export const zoomState = () => shared(ZOOM) ?? null;
 
 export function zoomIn() {
@@ -30,8 +27,6 @@ export function zoomOut() {
   if (state.panel) run("layout.show", { id: "panel" });
 }
 
-// Ends the zoom once what it zoomed is gone or focus moved to another tab or pane, the way a
-// zoomed pane is left behind when you go elsewhere.
 export function zoomStillFits(slotShown) {
   const state = zoomState();
   if (!state) return;
@@ -39,7 +34,6 @@ export function zoomStillFits(slotShown) {
   if (!slotShown || at?.tab !== state.tab || at?.pane !== state.pane) zoomOut();
 }
 
-// Closes the preview column, putting the blocks a zoom hid back first.
 export function hideSlot() {
   zoomOut();
   run("layout.hide", { id: SLOT_NODE });

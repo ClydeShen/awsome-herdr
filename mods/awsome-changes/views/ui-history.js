@@ -1,4 +1,3 @@
-// Commit graph lane and ref label components (docs/REQUIREMENTS.md §4.6a).
 import { div, PathBuilder } from "gpui-kit";
 import { theme } from "herdr";
 import { PANEL as P, HISTORY as H, codeFont } from "./ui.js";
@@ -10,12 +9,10 @@ function refColors(kind, t, color) {
   return { current: false, edge: color, fg: t.foreground };
 }
 
-// One commit's lanes. row: { lane, segments } from layoutLanes; lanes: the column's lane count;
-// color(lane): that lane's color; ring: a hollow ring (HEAD, a merge) instead of a dot.
 export function LaneCell({ row, lanes, color, ring }) {
   const x = (lane) => H.lane * lane + H.lane / 2;
   const centre = P.list / 2;
-  // A ring is hollow: a line stops at its edge rather than run through it.
+
   const gap = ring ? H.ring / 2 : 0;
   const y = (lane, v, towards) => {
     if (v !== 0.5 || lane !== row.lane) return v * P.list;
@@ -52,10 +49,6 @@ export function LaneCell({ row, lanes, color, ring }) {
     .child(ring ? dot.border(H.ringStroke).border_color(own) : dot.bg(own));
 }
 
-// A branch or tag on a commit, in Herdr changes' count-chip shape. kind: current, head (a
-// detached HEAD), branch, remote, tag, more (the "+3" of the ones left out); color: the
-// commit's lane, which outlines a local branch. `full`: the whole name, as a commit's details
-// show it (§4.5b B1), where the graph row shortens it.
 export function RefLabel({ kind, name, color, full = false }) {
   const t = theme();
   const { current, edge, fg } = refColors(kind, t, color);

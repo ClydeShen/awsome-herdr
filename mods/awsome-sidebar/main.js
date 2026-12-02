@@ -1,5 +1,3 @@
-// Awsome Sidebar: spaces, agents, both in one block (lists), a footer and a right
-// panel toggle. A layout puts one copy per block, and `view` in its props picks which part.
 import { View } from "gpui-kit";
 import { props } from "herdr";
 import { Spaces } from "./views/spaces.js";

@@ -1,16 +1,11 @@
-// The sidebar: Files' frame (docs/REQUIREMENTS.md §2.9) around the Changes and History views.
 import { div } from "gpui-kit";
 import { setShared, shared, spaces, run } from "herdr";
 import { Panel, zoomScale } from "./ui.js";
 
-// A request to the viewer mod, which owns the preview column (docs/REQUIREMENTS.md 4.0). This mod
-// writes only its own entry of the request table.
 const askViewer = (kind, args) =>
   setShared("awsome-viewer.requests", { ...shared("awsome-viewer.requests"), "awsome-changes": { kind, ...args, n: Date.now() } });
 
 export const sidebarMethods = {
-  // ── Preferences ───────────────────────────────────────────────────────────
-
   setTab(tab, cx) {
     this.tab = tab;
     localStorage.setItem("tab", tab);
@@ -37,7 +32,6 @@ export const sidebarMethods = {
     cx.notify();
   },
 
-  // One row at a time shows its actions: the one under the pointer.
   hover(key) {
     return (over, cx) => {
       const next = over ? key : this.hoverKey === key ? null : this.hoverKey;
@@ -47,10 +41,7 @@ export const sidebarMethods = {
     };
   },
 
-  // ── Frame ─────────────────────────────────────────────────────────────────
-
   render(cx) {
-    // Sidebar and diff copies follow Herdr's live data here, once per frame (no timer).
     if (this.mode === "sidebar" || this.mode === "diff") this.follow(cx);
     if (this.mode === "panel-key") return div();
     if (this.mode === "pane-header") return this.renderPaneHeader();
@@ -63,8 +54,7 @@ export const sidebarMethods = {
     if (this.mode === "more") return this.renderMoreMenu();
     if (this.mode === "pick") return this.renderPicker();
     if (this.mode === "input") return this.renderInputDialog();
-    // The graph asks for its next page while it draws (wantMore). Arm one check after this draw;
-    // it reads the flag and loads, outside the draw. It is armed only while history is unfinished.
+
     if (this.mode === "sidebar" && this.tab === "commit" && !this.commitsDone && !this.moreArmed) {
       this.moreArmed = true;
       cx.timer.after(50, (cx) => {
@@ -80,7 +70,7 @@ export const sidebarMethods = {
         const zoom = zoomScale();
         const height = size.height / zoom;
         const width = size.width / zoom;
-        // The width tells a tooltip whether a name is cut off (tipFor).
+
         if (Math.abs(height - (this.panelHeight ?? 0)) > 4 || Math.abs(width - (this.panelWidth ?? 0)) > 4) {
           this.panelHeight = height;
           this.panelWidth = width;
@@ -93,10 +83,7 @@ export const sidebarMethods = {
       .child(this.tab === "commit" ? this.renderHistory() : this.renderChanges());
   },
 
-  // Ctrl+Enter (macOS Cmd+Enter) commits from the message box; 1 and 2 switch views, as in Files;
-  // the arrows, Enter and Space work the changed files (§4.5a); Esc closes a commit's details.
   key(event, cx) {
-    // Esc stops waiting for a message being generated (§4.11 section 7).
     if (event.key === "escape" && this.generating) {
       cx.stop_propagation();
       this.stopGenerating(cx);
@@ -104,7 +91,7 @@ export const sidebarMethods = {
     }
     if (this.typing) {
       const mod = event.modifiers.control || event.modifiers.platform;
-      // Ctrl+Z (macOS Cmd+Z) right after Undo or Generate brings back what was typed before.
+
       if (event.key === "z" && mod && this.restoreReplaced(cx)) {
         cx.stop_propagation();
         return;
@@ -129,7 +116,6 @@ export const sidebarMethods = {
     this.closeCommit(cx);
   },
 
-  // The keyboard cursor over the rows drawn last (navRows, in order): the same keys as Files.
   rowKey(event, cx) {
     const rows = this.navRows ?? [];
     if (!rows.length) return false;
@@ -148,7 +134,6 @@ export const sidebarMethods = {
       return true;
     }
     if (event.key === "space" && row.file) {
-      // In Conflicts, Space stages the file: marks it resolved, as VS Code does (§4.5b B2).
       const stage = row.scope === "staged" ? "unstage" : "stage";
       this.indexAction(stage, row.file.path, cx);
       return true;
@@ -160,13 +145,11 @@ export const sidebarMethods = {
     return false;
   },
 
-  // A row the pointer or the menu acted on becomes the cursor, and the panel takes the keyboard.
   point(key) {
     this.cursor = key;
     this.focus.focus();
   },
 
-  // The file as it is now, in the layout's preview column, the way Files previews one (§4.4a).
   openFile(path, cx) {
     const space = spaces().find((s) => s.active)?.id;
     const file = { path: `${this.root}/${path}`, root: this.root, on: this.on ?? null };

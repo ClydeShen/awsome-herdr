@@ -1,21 +1,13 @@
-// Names shared by main.js and the views/ mixins: the shortcut recorder's keys and helpers, the
-// dialog's sizes and icon paths, and the Installed page's constants.
-// ── Shortcut recorder (docs/REQUIREMENTS.md 3, design/conventions.json key-recording) ──
-// Press the keys once; they show as keycaps (shadcn Kbd). Keys Herdr already binds never reach a
-// focused view, so CAPTURE, a keys.json section that only applies while this dialog has focus,
-// hands every bound key to this mod as "cap:<key>"; when not recording, the key's own action runs.
 import { keyParts, keyCaps } from "../key-caption.js";
 
 export { keyParts, keyCaps };
 export const CAPTURE = "mod:awsome-config";
-export const RESERVED = "ctrl-alt-shift-escape"; // Herdr's emergency reset
+export const RESERVED = "ctrl-alt-shift-escape";
 export const MODIFIERS = ["ctrl", "alt", "shift", "cmd", "fn", "control", "platform", "function"];
 export const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 export const bareKey = (stroke) => !keyParts(stroke).some((p) => p === "ctrl" || p === "alt" || p === "cmd");
 export const actionName = (a) => (isPlainObject(a) ? a.command : String(a ?? ""));
 
-// The dialog's look (design/tokens.json settings; docs/REQUIREMENTS.md 3): grouped bordered cards
-// after shadcn Item/Field and macOS / Windows 11 Settings, icon buttons, one reset column.
 export const S = {
   navWidth: 200,
   navInset: 8,
@@ -47,7 +39,6 @@ export const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 
 export const I = (name) => `mods/awsome-config/icons/${name}.svg`;
 
-// The Installed page's place in the list; no mod folder can have this name.
 export const INSTALLED = "*installed";
 export const USE = { layout: "In this layout", key: "Opens by key" };
 export const INSTALLED_TABS = { yours: "Yours", herdr: "Herdr's" };

@@ -1,22 +1,17 @@
-// Reading from Git, with no view state: each function takes a `git(args)` runner
-// and returns plain data. Nothing here fetches, so it all reads the last fetch.
 import { changedFiles, parseLog, commitFiles, githubRepo } from "./model.js";
 import { parseBranchLine, parseStashList, STASH_FORMAT } from "./ops.js";
 
 const NO_HELPERS = ["--no-renames", "--no-ext-diff", "--no-textconv"];
-// The committer (%cn, %ct) is shown when it isn't the author, as after a rebase (§4.5b B1).
+
 const LOG_FORMAT = "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%P%x00%D%x00%cn%x00%ct%x00%s%x00%b%x1e";
 
 const lines = (text) => text.split("\n").filter(Boolean);
 
-// The names of the repository's remotes, e.g. ["origin"].
 export async function readRemotes(git) {
   const result = await git(["remote"]);
   return result.code === 0 ? lines(result.stdout) : [];
 }
 
-// `--branch` adds a first record with the branch, its upstream and how far apart they are
-// (§4.11), so the sync counts cost no extra process.
 export async function readStatus(git) {
   const [status, staged, unstaged, head] = await Promise.all([
     git(["status", "--porcelain=v1", "-z", "--branch", "--no-renames", "--untracked-files=all"]),
@@ -38,10 +33,6 @@ export async function readStatus(git) {
   };
 }
 
-// One file's status, for a diff copy (which shows one file, not the repository). Its line counts
-// come only from the side the diff shows: scope "staged" reads the index, "unstaged" the worktree.
-// Untracked and conflicted files have nothing to count, so they cost one process. Returns null
-// when the file has no changes.
 export async function readFileStatus(git, path, scope) {
   const status = await git(["--literal-pathspecs", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", path]);
   if (status.code !== 0) throw Error(status.stderr || "Cannot read changes");
@@ -59,9 +50,7 @@ export async function readFileStatus(git, path, scope) {
   return changedFiles(status.stdout, numstats)[0] ?? null;
 }
 
-// The current branch, and "owner/repo" when origin is on GitHub.
 export async function readBranchAndRepo(git) {
-  // shortcut: only GitHub remotes get a commit link, upgrade when another host is needed.
   const [branch, origin] = await Promise.all([git(["rev-parse", "--abbrev-ref", "HEAD"]), git(["remote", "get-url", "origin"])]);
   return {
     branch: branch.code === 0 ? branch.stdout.trim() : null,
@@ -69,9 +58,6 @@ export async function readBranchAndRepo(git) {
   };
 }
 
-// What to compare HEAD with: its upstream, or on a branch never pushed, the
-// remote's default branch. Null with neither.
-// shortcut: a branch pushed without an upstream compares with the default branch, upgrade by also trying <remote>/<branch>.
 async function comparisonRef(git) {
   const upstream = await git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
   if (upstream.code === 0) return { ref: "@{u}", name: upstream.stdout.trim() };
@@ -84,8 +70,6 @@ async function comparisonRef(git) {
   return null;
 }
 
-// The files and commits HEAD has over that ref. `previous` is the last result:
-// this runs with every status poll, and only a new commit or fetch can change it.
 export async function readCommitted(git, previous, fileLimit) {
   try {
     const against = await comparisonRef(git);
@@ -119,8 +103,6 @@ export async function readCommitted(git, previous, fileLimit) {
   }
 }
 
-// The remote's default branch: its name, how far behind it we are, and which
-// commits it lacks. Null when the clone never recorded one.
 export async function readRemoteHead(git, committed) {
   const remote = committed?.name.split("/")[0] ?? "origin";
   const ref = `refs/remotes/${remote}/HEAD`;
@@ -140,15 +122,12 @@ export async function readRemoteHead(git, committed) {
   };
 }
 
-// How many commits the compared ref has that HEAD lacks.
 export async function readBehind(git, committed) {
   if (!committed) return 0;
   const behind = await git(["rev-list", "--count", `HEAD..${committed.ref}`]);
   return behind.code === 0 ? Number(behind.stdout) || 0 : 0;
 }
 
-// revs: what to walk, HEAD by default; the graph adds the upstream or every branch.
-// --date-order keeps every child before its parents, which the lane layout needs.
 export async function readLog(git, count, skip, revs = []) {
   const log = await git(["log", "--no-color", "--date-order", "--decorate=full", LOG_FORMAT, "-n", String(count), "--skip", String(skip), ...revs]);
   if (log.code !== 0) throw Error(log.stderr || "Cannot read history");
@@ -161,7 +140,6 @@ export async function readStashes(git) {
 }
 
 export async function readCommitFiles(git, hash, stashRef = null) {
-  // Together, --numstat and --name-status print only the last, so ask twice.
   const show = (flag) =>
     stashRef
       ? git(["stash", "show", "--include-untracked", "-M", "--no-ext-diff", "--no-textconv", flag, "-z", stashRef])

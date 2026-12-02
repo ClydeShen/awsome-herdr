@@ -1,13 +1,3 @@
-// Awsome Tabs: a tab bar with draggable tabs that wrap onto more lines, and a
-// toolbar for panels with a ⋮ menu. A popup menu is another copy of this mod.
-// The class is built from separate files:
-//   views/panel-memory.js  which panel each space had open
-//   views/arrangement.js   which toolbar actions show, saved per layout
-//   views/drags.js         dragging tabs and toolbar actions
-//   views/tab-bar.js       the bar: tabs, +, toolbar, ⋮
-//   views/menu.js          the ⋮ menu and toolbar action buttons
-//   actions/names.js       tabs named after what runs in them
-// actions/ holds the logic with no drawing, views/ui.js the shared look.
 import { View } from "gpui-kit";
 import { appHome, readTextFile, layout, shared, setShared, nextCommand, props, notify, openOverlay, spaces, agents, checking } from "herdr";
 import { later as runLater } from "./later.js";
@@ -21,7 +11,6 @@ import { tabBarMethods } from "./views/tab-bar.js";
 import { menuMethods } from "./views/menu.js";
 import { nameMethods } from "./actions/names.js";
 
-// Preferences a person may change in the installed mod.json under `settings`.
 const DEFAULT_SETTINGS = {
   tabs: { max_width: 170, drag_delay: "0ms", auto_name: true, middle_click_close: true },
   menu: { width: 240 },
@@ -39,8 +28,7 @@ const DEFAULTS = {
     },
     {
       id: "changes",
-      // The whole Git panel (Changes and History views): "Changes" and its icon name one of those
-      // views inside it (docs/REQUIREMENTS.md §4.5a).
+
       label: "Git",
       icon: "mods/awsome-icons/ui/git-branch.svg",
       when: { node: "changes" },
@@ -50,8 +38,6 @@ const DEFAULTS = {
 };
 
 class Tabs extends View {
-  // ── Configuration, lifecycle, and command dispatch ────────────────────────
-
   config() {
     return { ...DEFAULTS, ...props() };
   }
@@ -59,18 +45,16 @@ class Tabs extends View {
   init(_props, cx) {
     this.settings = DEFAULT_SETTINGS;
     this.tabDrag = null;
-    this.actionPoint = null; // { token: the drag's pressedAt, point }: this copy's pointer in an action drag
-    this.actionSeen = 0; // last pointer move this copy handled during an active action drag
+    this.actionPoint = null;
+    this.actionSeen = 0;
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.panels = {};
     this.installedMods = null;
     try {
       const saved = JSON.parse(localStorage.getItem("panels") ?? "{}");
       if (saved && typeof saved === "object" && !Array.isArray(saved)) this.panels = saved;
-    } catch {
-      /* Ignore malformed saved preferences. */
-    }
-    // herdr-app check runs init: start no helpers and write nothing there.
+    } catch {}
+
     if (checking()) return;
     cx.spawn(async (cx) => {
       const root = layout();
@@ -101,23 +85,16 @@ class Tabs extends View {
     }
   }
 
-  // Runs first in render (the bar's copy only), so every frame follows Herdr's live data. It only
-  // compares and sets fields; any command or write it finds is queued with later(). No timer polls.
   follow(cx) {
     this.syncPanel(cx);
     this.nameTabs(cx);
     this.watchDrag(cx);
   }
 
-  // Queues fn to run in its own task after this frame, then redraws. Work never starts in render.
-  // With a flag name, a queued task is not queued again. The flag clears first, so fn reads what
-  // changed while the task waited, and a throw in fn cannot leave the flag set.
   later(cx, fn, flag) {
     runLater(this, cx, fn, flag);
   }
 
-  // A toolbar drag left in shared state is cleared once it is stale. The first frame that sees a
-  // drag arms one check; the check re-arms while the drag is still fresh, and ends once it's gone.
   watchDrag(cx) {
     const drag = shared(DRAG_KEY);
     if (!drag || this.dragWatch) return;
@@ -142,9 +119,7 @@ class Tabs extends View {
 
   command(command) {
     if (command === "overflow") return this.openActions(this.toolbar().overflow);
-    // The shown space's menu from the keyboard (unbound by default; set it in Mod settings).
-    // scripts/ui-open-check.py opens each awsome-menu popup this way, for the shown space (and,
-    // for the several-spaces popups, the first two on its machine), to check it is really laid out.
+
     if (command.startsWith("check-open:")) {
       const named = command.slice(11),
         shown = spaces().find((s) => s.active);
@@ -152,7 +127,7 @@ class Tabs extends View {
         .filter((s) => (s.machine ?? null) === (shown?.machine ?? null))
         .slice(0, 2)
         .map((s) => s.id);
-      // "grouplooks" is the Appearance picker of the first group; "group" is that group's menu.
+
       const group = (shared("awsome-sidebar.groups")?.list ?? [])[0]?.id;
       const scope = named === "grouplooks" ? "looks" : named;
       return openOverlay({

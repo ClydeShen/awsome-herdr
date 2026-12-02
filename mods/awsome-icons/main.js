@@ -1,5 +1,3 @@
-// Awsome Icons holds the Material Icon Theme's icons for this repo's mods, which read them by
-// path. It needs no block in a layout; shown anyway, it lists a few names with their icons.
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, checking } from "herdr";
@@ -19,7 +17,7 @@ export default class AwsomeIcons extends View {
   init(_props, cx) {
     this.table = null;
     this.loaded = false;
-    // herdr-app check runs init too: load nothing while checking.
+
     if (checking()) return;
     cx.spawn(async (cx) => {
       this.table = await loadFileIcons(this);

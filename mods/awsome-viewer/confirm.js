@@ -1,6 +1,3 @@
-// Shared byte-identical confirmation dialog (scripts/ui-check.py SHARED).
-// other: { label, danger, onClick } on left; extra: { label, onClick } between Cancel and action.
-
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
@@ -16,7 +13,6 @@ export function confirmHeight({ names = [], note, dontAsk = null }) {
   return h;
 }
 
-// Text on a colored button: whichever of the theme's foreground and background reads better on it.
 function inkOn(hex, t) {
   const lum = (h) => {
     const c = String(h ?? "")

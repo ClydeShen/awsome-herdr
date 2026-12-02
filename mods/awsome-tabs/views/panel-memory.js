@@ -1,14 +1,9 @@
-// Which panel each space had open, restored when you return to the space.
 import { spaces, run, layout } from "herdr";
 import { find } from "../actions/engine.js";
 
-// How long a restore may take to reach the layout before the saved choice is taken again.
 const RESTORE_MS = 1000;
 
 export const panelMemoryMethods = {
-  // ── Per-space panel memory ───────────────────────────────────────────────
-
-  // Called from follow() in render: compares, and queues the commands and the save with later().
   syncPanel(cx) {
     const memory = this.config().rememberPanels;
     if (!memory) return;
@@ -34,14 +29,13 @@ export const panelMemoryMethods = {
               run("layout.show", { id: memory.container });
             } else run("layout.hide", { id: memory.container });
           });
-          // Frame back once the wait is over, so the pending restore is judged then.
+
           cx.timer.after(RESTORE_MS, (cx) => cx.notify());
           return;
         }
       }
     }
-    // Commands are queued. Let a restore reach the layout before saving again,
-    // or the old visible panel would overwrite the preference we just restored.
+
     if (this.pending) {
       if (this.pending.want !== now && Date.now() < this.pending.until) return;
       this.pending = null;

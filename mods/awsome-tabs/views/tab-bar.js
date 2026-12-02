@@ -1,14 +1,13 @@
-// The bar: tabs that wrap onto more lines, the + after them, then the toolbar and ⋮.
 import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
-import { keyFor } from "../key-caption.js"; // shared key captions (identical copies in each mod)
+import { keyFor } from "../key-caption.js";
 import { find } from "../actions/engine.js";
 import { TEXT, Icon, IconButton, DropLine } from "./ui.js";
 
-const CHAR_WIDTH = 8; // Roughly, to size the drag preview.
+const CHAR_WIDTH = 8;
 const TAB_HEIGHT = 29;
-const TAB_GAP = 6; // Wide enough for the drop line to stand clear of both tabs.
+const TAB_GAP = 6;
 const BAR_HEIGHT = 42;
 const BAR_PADDING = BAR_HEIGHT - TAB_HEIGHT;
 
@@ -16,7 +15,6 @@ const contains = (bounds, point) =>
   bounds && point.x >= bounds.x && point.x <= bounds.x + bounds.width && point.y >= bounds.y && point.y <= bounds.y + bounds.height;
 
 export const tabBarMethods = {
-  // A small button that ignores the click a drag's release can leave behind.
   simple(id, content, label, action) {
     return IconButton({
       id,
@@ -32,22 +30,17 @@ export const tabBarMethods = {
   tabIcon(tab, ps, t) {
     const mine = ps.filter((p) => p.tab === tab.id);
     const draw = (pic) => (pic?.icon ? (pic.tint ? svg(pic.icon).size(14).text_color(t.muted) : image(pic.icon).size(14)) : null);
-    // A program pane leads, picked the way Awsome Sidebar's lead() picks it: an agent, else the
-    // focused one, else the first. So both show the same icon for a tab.
+
     const progs = mine.filter((p) => !p.mod);
     const program = (progs.find((p) => p.program?.agent) ?? progs.find((p) => p.focused) ?? progs[0])?.program;
     if (program?.icon) return draw(program);
-    // Mod panes carry no program. Any of them may publish its own icon in shared("pane-heads"), as
-    // a Awsome Viewer or Awsome Changes tab does for its file, with color: true for a full-colour
-    // picture; else the mod may publish an icon for itself.
+
     const heads = shared("pane-heads") ?? {};
     const head = heads[mine.find((p) => p.mod && heads[p.pane]?.icon)?.pane];
     if (head) return draw({ icon: head.icon, tint: !head.color });
     return draw({ icon: shared("mod-icons")?.[mine.find((p) => p.mod)?.mod], tint: true });
   },
 
-  // Smooth touchpad gestures can emit many small events. Accumulate them into
-  // one tab step at a time, while a wheel notch switches immediately.
   wheelTabs(event) {
     if (event.delta_lines) {
       if (event.delta_lines.y) run(event.delta_lines.y > 0 ? "tab.prev" : "tab.next");
@@ -69,56 +62,54 @@ export const tabBarMethods = {
   tabItem(tab, space, ps, t) {
     const icon = this.tabIcon(tab, ps, t);
     const drag = this.tabDrag;
-    return (
-      h_flex()
-        .id(`tab-${tab.id}`)
-        .relative()
-        .h(TAB_HEIGHT)
-        .px(10)
-        .gap(7)
-        .rounded(7)
-        .items_center()
-        .flex_none()
-        .text_size(TEXT.tab)
-        .border(1)
-        .border_color(tab.active ? t.border : t.chrome)
-        .bg(tab.active ? t.raised : t.chrome)
-        .text_color(tab.active ? t.foreground : t.muted)
-        .hover((s) => s.bg(t.hover))
-        .when(drag?.active && drag.id === tab.id, (el) => el.opacity(0.35))
-        .on_mouse_down("left", (event, cx) => this.beginTabDrag(tab, event, cx))
-        .on_mouse_move((event, cx) => this.hoverTab(tab, event, cx))
-        .on_mouse_up("left", (event, cx) => this.finishTabDrag(tab, event, cx))
-        // Middle-click closes the tab, as in a browser: on release, the same as the close button.
-        .on_mouse_up("middle", (_e, cx) => {
-          if (this.settings.tabs.middle_click_close === false) return;
-          cx.stop_propagation();
-          this.closeTab(tab, cx);
-        })
-        .on_mouse_down("right", (_e, cx) => {
-          cx.stop_propagation();
-          this.cancelDrags(cx);
-          openOverlay({
-            mod: "menu",
-            kind: "popup",
-            width: 200,
-            props: { tab: "tab", target: { id: tab.id, space: space.id } },
-          });
-        })
-        .when(Boolean(icon), (el) => el.child(icon))
-        .child(
-          div()
-            .max_w(this.settings.tabs.max_width)
-            .truncate()
-            // The full name only when it's cut off (~6.6px a character of Geist 12; L20).
-            .when(tab.name.length * 6.6 > this.settings.tabs.max_width, (el) => el.tooltip(tab.name))
-            .child(tab.zoomed ? `${tab.name} Z` : tab.name),
-        )
-        .when(tab.status === "working", (el) => el.child(Icon("spinner", 12).text_color(t.working).spin(900)))
-        .when(["blocked", "done"].includes(tab.status), (el) => el.child(div().size(6).rounded(3).bg(t[tab.status])))
-        .when(tab.active, (el) => el.child(this.closeTabButton(tab)))
-        .when(drag?.active && drag.target?.id === tab.id, (el) => el.child(DropLine(drag.target.after)))
-    );
+    return h_flex()
+      .id(`tab-${tab.id}`)
+      .relative()
+      .h(TAB_HEIGHT)
+      .px(10)
+      .gap(7)
+      .rounded(7)
+      .items_center()
+      .flex_none()
+      .text_size(TEXT.tab)
+      .border(1)
+      .border_color(tab.active ? t.border : t.chrome)
+      .bg(tab.active ? t.raised : t.chrome)
+      .text_color(tab.active ? t.foreground : t.muted)
+      .hover((s) => s.bg(t.hover))
+      .when(drag?.active && drag.id === tab.id, (el) => el.opacity(0.35))
+      .on_mouse_down("left", (event, cx) => this.beginTabDrag(tab, event, cx))
+      .on_mouse_move((event, cx) => this.hoverTab(tab, event, cx))
+      .on_mouse_up("left", (event, cx) => this.finishTabDrag(tab, event, cx))
+
+      .on_mouse_up("middle", (_e, cx) => {
+        if (this.settings.tabs.middle_click_close === false) return;
+        cx.stop_propagation();
+        this.closeTab(tab, cx);
+      })
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        this.cancelDrags(cx);
+        openOverlay({
+          mod: "menu",
+          kind: "popup",
+          width: 200,
+          props: { tab: "tab", target: { id: tab.id, space: space.id } },
+        });
+      })
+      .when(Boolean(icon), (el) => el.child(icon))
+      .child(
+        div()
+          .max_w(this.settings.tabs.max_width)
+          .truncate()
+
+          .when(tab.name.length * 6.6 > this.settings.tabs.max_width, (el) => el.tooltip(tab.name))
+          .child(tab.zoomed ? `${tab.name} Z` : tab.name),
+      )
+      .when(tab.status === "working", (el) => el.child(Icon("spinner", 12).text_color(t.working).spin(900)))
+      .when(["blocked", "done"].includes(tab.status), (el) => el.child(div().size(6).rounded(3).bg(t[tab.status])))
+      .when(tab.active, (el) => el.child(this.closeTabButton(tab)))
+      .when(drag?.active && drag.target?.id === tab.id, (el) => el.child(DropLine(drag.target.after)));
   },
 
   closeTabButton(tab) {
@@ -130,7 +121,6 @@ export const tabBarMethods = {
     ).on_mouse_up("left", (_e, cx) => cx.stop_propagation());
   },
 
-  // The close button and a middle-click both come here; Herdr asks first when it needs to.
   closeTab(tab, cx) {
     this.cancelDrags(cx);
     run("tab.close", { id: tab.id });
@@ -140,13 +130,12 @@ export const tabBarMethods = {
     const own = this.tabDrag?.active ? this.tabDrag : null;
     const drag = own ?? this.actionDrag();
     if (!drag?.active) return null;
-    // An action drag started in the ⋮ popup has no point here until the pointer enters the bar: its
-    // moves go to the popup's copy, and leaveMenu closes the popup. So no ghost is drawn before then.
+
     const point = own ? own.point : this.actionPointOf(drag);
     if (!point) return null;
     const width = Math.min(200, Math.max(90, String(drag.label).length * CHAR_WIDTH + (drag.icon ? 52 : 32)));
     const x = point.x - (this.barBounds?.x ?? 0);
-    // Offset the preview from the pointer so it cannot cover the drop hitbox.
+
     const left = x + width + 12 < (this.width ?? 1200) ? x + 12 : Math.max(0, x - width - 12);
     return h_flex()
       .id("drag-preview")
@@ -168,9 +157,6 @@ export const tabBarMethods = {
       .child(div().min_w(0).truncate().child(drag.label));
   },
 
-  // Tabs wrap, and only the layout can make the bar taller. Sizes reach us scaled by
-  // zoom, while layout sizes are written as at zoom 1. The command is queued: a size callback
-  // runs inside the layout, and a command must not.
   fitHeight(size, cx) {
     const rows = Math.round(size.height / (settings().zoom || 1));
     const height = Math.max(BAR_HEIGHT, rows + BAR_PADDING);
@@ -179,7 +165,6 @@ export const tabBarMethods = {
     this.later(cx, () => run("layout.resize", { id: find(layout(), "tabs-row") ? "tabs-row" : "tabs", px: this.barHeight }), "resizePending");
   },
 
-  // Room for the macOS traffic lights when the sidebar doesn't already clear them.
   leftPadding() {
     const root = layout();
     const w = window();
@@ -247,10 +232,9 @@ export const tabBarMethods = {
       .child(this.newTabButton(tabs));
   },
 
-  // Dropping a tab on the + puts it last.
   newTabButton(tabs) {
     const asLast = (event) => ({ ...event, local_position: { x: Infinity } });
-    const quick = keyFor("tab.new", window()?.platform === "macos"); // the one-step default terminal
+    const quick = keyFor("tab.new", window()?.platform === "macos");
     return this.simple("tab-new", Icon("plus", 14), quick ? `New tab (${quick})` : "New tab", () =>
       openOverlay({
         mod: "awsome-menu",
@@ -298,7 +282,6 @@ export const tabBarMethods = {
     return toolbar.child(this.moreButton(overflow, t));
   },
 
-  // The ⋮: lists hidden actions, and takes a dragged action to hide it.
   moreButton(overflow, t) {
     const drag = this.actionDrag();
     return this.simple("actions-more", Icon("more-vertical", 16), "More actions · drop a toolbar action here to hide it", () => this.openActions(overflow))
@@ -317,7 +300,6 @@ export const tabBarMethods = {
       });
   },
 
-  // Windows and Linux draw their own window controls.
   windowButtons() {
     const w = window();
     const windows = w.platform === "windows";

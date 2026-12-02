@@ -12,7 +12,7 @@ import {
 } from "../../mods/awsome-filetree/search-parse.js";
 
 const bs = String.fromCharCode(92);
-// One rg --json "match" event, as rg prints it (one per line).
+
 const rgMatch = (path, line, text, subs, n = line) =>
   JSON.stringify({
     type: "match",
@@ -26,13 +26,11 @@ const rgMatch = (path, line, text, subs, n = line) =>
   });
 
 test("byteToCharOffsets: Chinese text, UTF-8 bytes to UTF-16 units", () => {
-  // 这是一个测试 is 18 bytes + 1 space: "follow" starts at byte 19, char 7.
   assert.deepEqual(byteToCharOffsets("这是一个测试 follow 中文", [19, 25]), [7, 13]);
   assert.equal("这是一个测试 follow 中文".slice(7, 13), "follow");
 });
 
 test("byteToCharOffsets: emoji takes four bytes and two UTF-16 units", () => {
-  // 😀 is 4 bytes and 2 units; the space is 1 and 1; "follow" starts at byte 5, unit 3.
   assert.deepEqual(byteToCharOffsets("😀 follow", [5, 11]), [3, 9]);
   assert.equal("😀 follow".slice(3, 9), "follow");
 });
@@ -51,7 +49,7 @@ test("normalizeRel strips ./ and turns backslashes into slashes", () => {
 
 test("parseRgJson: multiple submatches with Chinese text before them", () => {
   const text = "这是 follow(cx) 和 follow(cx)";
-  // bytes: 这是 = 6, space = 1 -> first "follow(cx)" at byte 7, 10 bytes; " 和 " = 5 bytes; second at 22
+
   const out = parseRgJson(
     `${rgMatch("./a.js", 4, text, [
       [7, 17],
@@ -144,7 +142,7 @@ test("matcherFor: case, word and literal rules", () => {
   ]);
   assert.deepEqual(rangesIn("Follow follow", matcherFor({ query: "follow", matchCase: true })), [[7, 13]]);
   assert.deepEqual(rangesIn("follows follow", matcherFor({ query: "follow", word: true })), [[8, 14]]);
-  // A Chinese letter next to the word is a letter for -w, as rg counts it.
+
   assert.deepEqual(rangesIn("中follow", matcherFor({ query: "follow", word: true })), []);
   assert.deepEqual(rangesIn("a.b axb", matcherFor({ query: "a.b" })), [[0, 3]]);
   assert.deepEqual(rangesIn("a1 a22", matcherFor({ query: "a\\d+", regex: true })), [
@@ -180,7 +178,7 @@ test("parseGitGrep: several matches in one line and Chinese text", () => {
 
 test("parseGitGrep: total and perFile caps (git rejected --max-count)", () => {
   const stdout = ["a.js", "b.js", "a.js", "c.js"].map((f, i) => `${f}\u0000${i + 1}\u00001\u0000follow\n`).join("");
-  // a.js's second line is over perFile: skipped, not counted; c.js is the third counted match.
+
   const out = parseGitGrep(stdout, { query: "follow", total: 3, perFile: 1 });
   assert.deepEqual(
     out.files.map((f) => f.rel),

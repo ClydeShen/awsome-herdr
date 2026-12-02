@@ -1,11 +1,7 @@
-// The design kit: Herdr's own conventions, measured from its shipped mods, as
-// tokens and small components. UI only: values in, callbacks out, no Git or
-// Herdr commands. Components return ordinary elements, so callers can chain.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Popover } from "gpui-base";
 import { theme } from "herdr";
 
-// Plain px: Herdr scales a mod's sizes by zoom itself.
 export const TEXT = {
   badge: 10,
   avatar: 10.5,
@@ -21,7 +17,6 @@ export const SIZE = { group: 30, menu: 31, row: 28, icon: 26, iconSmall: 20 };
 export const Icon = (name, size = 14) => svg(`mods/awsome-sidebar/icons/${name}.svg`).size(size).flex_none();
 
 export function Badge(text) {
-  // shadcn SidebarMenuBadge: 20px tall, 4px across, radius 8, 11 medium muted (docs/REQUIREMENTS.md 4.2.6).
   const t = theme();
   return div()
     .flex_none()
@@ -62,9 +57,7 @@ export function IconButton({ id, icon, label, onClick, iconSize = 15, muted = fa
     .child(Icon(icon, iconSize));
 }
 
-// A section heading in a list. Its chevron and click fold the section.
 export function GroupHeader({ id, label, count, labelColor, folded = false, mono = false, action, onClick }) {
-  // docs/REQUIREMENTS.md 4.2.6: 28px, 11 medium muted (SidebarGroupLabel); no bare count, a tooltip says it.
   const t = theme();
   return h_flex()
     .id(id)
@@ -93,9 +86,6 @@ export function GroupHeader({ id, label, count, labelColor, folded = false, mono
     .when(Boolean(action), (el) => el.child(action));
 }
 
-// One step of a tree's line, in front of a nested row: "│" carries on past it,
-// "├" branches to it, "└" ends at it, "" leaves the column blank. `mid` is how far
-// down the row its title sits, where the branch turns.
 export function Rail(kind, mid = 15) {
   const t = theme();
   const line = () => div().absolute().left(17.5).top(0).border_color(t.input);
@@ -108,7 +98,6 @@ export function Rail(kind, mid = 15) {
     .when(kind === "├" || kind === "└", (el) => el.child(line().h(mid).w(7).border_l(1.5).border_b(1.5).rounded_bl(6)));
 }
 
-// A popup anchored to its trigger.
 export function Menu({ id, open, onOpenChange, focus, trigger, children, width = 220 }) {
   const t = theme();
   const body = v_flex()

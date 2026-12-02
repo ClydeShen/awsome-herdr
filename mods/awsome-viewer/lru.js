@@ -1,4 +1,3 @@
-// Shared byte-identical bounded LRU helper (scripts/ui-check.py SHARED).
 export function createLru(limit = 20) {
   const map = new Map();
   return {

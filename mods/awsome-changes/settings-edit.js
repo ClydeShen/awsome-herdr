@@ -1,7 +1,3 @@
-// Changing this mod's own settings in place (docs/REQUIREMENTS.md §4.11, Boundary): the same file and
-// the same way Awsome Config writes it. One key at a time; a value equal to its default is removed,
-// so the file keeps only what was changed. Pure, so node can test it.
-
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -15,7 +11,6 @@ function setPath(obj, keys, value) {
   at[keys.at(-1)] = value;
 }
 
-// Removes a.b.c and any object the removal leaves empty.
 function deletePath(obj, keys) {
   const trail = [obj];
   for (const key of keys.slice(0, -1)) {
@@ -27,8 +22,6 @@ function deletePath(obj, keys) {
   for (let i = trail.length - 1; i > 0; i--) if (!Object.keys(trail[i]).length) delete trail[i - 1][keys[i - 1]];
 }
 
-// The mod.json text with each edit applied. `edits`: [[ "sync.confirm", false, true ], …] as
-// [dotted key, value, default].
 export function editSettings(raw, edits) {
   const manifest = JSON.parse(raw);
   if (!isObject(manifest.settings)) manifest.settings = {};

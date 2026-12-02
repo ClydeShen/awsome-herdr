@@ -1,26 +1,17 @@
-// The spaces list's Git refresh: which places are due, their reads, the repo watches and the machine list.
 import { machines, hc, watchFolder } from "herdr";
 import { readCheckout } from "../git/checkouts.js";
 import { duration } from "../settings.js";
 
-// Watches and terminal events handle most changes. Poll visible repositories
-// occasionally to catch edits and commits made outside Herdr (as the official spaces mod does).
 const GIT_FALLBACK_MS = 60000;
 
-// Places looked at together. All at once, a few hundred spaces run out of the
-// app's open files, or past a machine core's 16 running execs.
 const AT_ONCE = 6;
 
 export const gitMethods = {
-  // Places whose git could have changed: new ones (a new space, a cd), where a
-  // command or an agent's turn just ended (a checkout, a commit, edits), those on
-  // a machine that is back, and repos in view whose fallback is due.
   due(now, snap) {
     const places = Object.create(null);
     for (const [id, fact] of snap.facts) places[id] = fact.key;
     const used = new Set(Object.values(places).filter((key) => JSON.parse(key)[1]));
-    // Places that are gone: their Git answers go too, so a folder visited
-    // again is read fresh.
+
     for (const key of Object.keys(this.git)) {
       if (used.has(key)) continue;
       delete this.git[key];
@@ -37,8 +28,6 @@ export const gitMethods = {
     return due;
   },
 
-  // Branch names arrive live from Herdr. Refresh richer Git metadata promptly
-  // after a checkout, without waiting for the slower fallback poll.
   addChangedBranches(due, now, facts, places) {
     for (const [id, fact] of facts) {
       const key = places[id];
@@ -48,7 +37,6 @@ export const gitMethods = {
     }
   },
 
-  // Returning to a previously visited folder still requires a fresh read.
   addRevisited(due, places, used) {
     for (const [id, key] of Object.entries(places)) {
       if (this.at[id] && this.at[id] !== key && used.has(key)) due.add(key);
@@ -56,7 +44,6 @@ export const gitMethods = {
     this.at = places;
   },
 
-  // A completed command may have changed sibling worktrees' ahead/behind too.
   addFinishedWork(due, spaceList, paneList, places, used) {
     const spaceByTab = {};
     for (const space of spaceList) {
@@ -93,7 +80,6 @@ export const gitMethods = {
     }
   },
 
-  // `key` and the other places in its repo (a commit there moves their ahead/behind).
   sameRepo(key, keys) {
     const repo = this.git[key]?.repo;
     return [key, ...(repo ? [...keys].filter((k) => this.git[k]?.repo === repo) : [])];
@@ -104,14 +90,11 @@ export const gitMethods = {
       try {
         const r = await hc(["machine", "ls", "--json"]);
         if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary);
-      } catch {
-        // Keep the last machine list if core is temporarily unavailable.
-      }
+      } catch {}
       cx.notify();
     });
   },
 
-  // One look at a time, each place once however often it was asked for meanwhile.
   refreshGit(keys, cx) {
     for (const k of keys) this.pending.add(k);
     if (this.refreshing) return;
@@ -133,8 +116,6 @@ export const gitMethods = {
     });
   },
 
-  // Repos that are gone: their watches go with them, so they don't take up
-  // room among the folders Herdr watches at once.
   dropUnused() {
     const used = new Set(
       Object.values(this.git)
@@ -150,9 +131,6 @@ export const gitMethods = {
     }
   },
 
-  // ── Read-only Git metadata and local watches ──────────────────────────────
-
-  // One place's git. A failure to ask (the machine is away) keeps what it showed.
   async check(key, cx) {
     const [on, cwd] = JSON.parse(key);
     this.checked[key] = Date.now();
@@ -167,8 +145,6 @@ export const gitMethods = {
     }
   },
 
-  // The watch is kept, so it can be stopped when the repo goes away: Herdr
-  // watches at most 64 folders at once, and every caller takes a slot.
   watch(repo, cx) {
     if (this.watching.has(repo)) return;
     const pending = watchFolder(repo);
@@ -186,9 +162,7 @@ export const gitMethods = {
           current = watchFolder(repo);
           this.watching.set(repo, current);
         }
-      } catch {
-        /* The folder can't be watched: the timer fallback carries on. */
-      }
+      } catch {}
       if (this.watching.get(repo) === current) this.watching.delete(repo);
     });
   },

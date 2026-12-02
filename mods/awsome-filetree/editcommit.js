@@ -1,6 +1,3 @@
-// Commits the inline name edit of the Files tree: creates the file or folder, or renames the item
-// (docs/REQUIREMENTS.md §4.3c 3, 4). Every command comes from fileops.js.
-
 import { exec, notify, setShared } from "herdr";
 import { validateName, createPlan, renamePlan } from "./fileops.js";
 import { baseOf, join } from "./util.js";
@@ -26,8 +23,6 @@ async function runPlans(tree, plans, fallback) {
   return null;
 }
 
-// The work awaits Herdr's exec, and an event's `cx` is no longer valid afterwards ("cx is no longer
-// valid": the refresh after a create never ran), so it runs inside a spawn that has a `cx` of its own.
 export function commitEdit(tree, cx) {
   return new Promise((resolve) =>
     cx.spawn(async (cx) => {
@@ -65,7 +60,7 @@ async function commitEditNow(tree, cx) {
       const from = join(tree.root, edit.orig);
       const newRel = edit.folder ? `${edit.folder}/${name}` : name;
       const to = join(tree.root, newRel);
-      // The row takes its new name now, with the folders open under it; the disk catches up behind it.
+
       const old = tree.dropEntry(edit.folder, base);
       const kept = old ? { ...old, name } : null;
       const holds = [tree.hold({ kind: "del", folder: edit.folder, name: base })];
@@ -94,7 +89,6 @@ async function commitEditNow(tree, cx) {
       const err = await runPlans(tree, renamePlan(platform, from, to, String(Date.now())), "Could not rename it");
       tree.release(...holds);
       if (err) {
-        // Back to how it was.
         for (const [f, g] of moved) {
           tree.folders.delete(g);
           tree.folders.add(f);
@@ -125,7 +119,7 @@ async function commitEditNow(tree, cx) {
     const rel = edit.folder ? `${edit.folder}/${clean}` : clean;
     const abs = join(tree.root, rel);
     const plan = createPlan(platform, isDir ? "folder" : "file", abs);
-    // The new row is in the tree now (its first part, when the name is a path); the disk catches up.
+
     const first = clean.split("/")[0];
     const entry = { name: first, dir: isDir || clean.includes("/"), link: false, size: 0, mtime: Date.now() };
     const added = tree.putEntry(edit.folder, entry);

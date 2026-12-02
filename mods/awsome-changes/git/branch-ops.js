@@ -1,4 +1,3 @@
-// Local branch, merge, rebase, cherry-pick and stash-clear operations (docs/REQUIREMENTS.md §4.11b).
 import { notify } from "herdr";
 import { mergeArgs, rebaseArgs, cherryPickArgs, renameBranchArgs, deleteBranchArgs, dropAllStashesArgs } from "./ops.js";
 

@@ -42,6 +42,15 @@ Every feature belongs to the mod that owns the underlying data, never by UI labe
 Byte-identical pure-JS helpers placed at `mods/<mod>/<name>.js` (guarded by `ui-check.py` C5):
 `confirm.js`, `file-icons.js`, `git-status.js`, `key-caption.js`, `later.js`, `lru.js`, `menu.js`, `request-queue.js`, `settings.js`, `syntax.js`, `trash.js`.
 
+### Runtime State & Overlay Protocols
+
+- **Intentional module-scope state**:
+  - `mods/awsome-changes/git/repo-cache.js`: shared scan cache across sidebar and diff instances.
+  - `mods/awsome-viewer/main.js`: `cacheOwners` set and `cleanupDirty` flag coordinating shared `.cache` cleanup across viewer instances.
+  - `mods/awsome-config/main.js`: one-shot `migration` promise for copying legacy kept settings once per Herdr start.
+- **Shortcut capture protocol (`awsome-config`)**: `keys.json` `CAPTURE` section (`mod:awsome-config`) mirrors bound keys from other sections as `awsome-config.cap:<key>` so shortcut recording intercepts them and forwards non-recording presses back via `passOn`.
+- **Overlay scopes (`awsome-menu`)**: `space`, `spaces`, `group`, `grouplooks`, `looks`, `agent`, `statusline`, `close`, `killagent`.
+
 ## 3. Design System
 
 - **Tokens (`design/tokens.json`)**: Layout gap `4px`, bar height `32px`, card radius `10px`; panel header `30px` (`PaneButton` 14px icon in `p3`, `radius 4`); tree row `22px` (`12px` indent/level); list row `28px` (`radius 8`); menu row `31px`; confirm dialog `420px` wide; scrolling lists end with `panel.end` (`12px`).

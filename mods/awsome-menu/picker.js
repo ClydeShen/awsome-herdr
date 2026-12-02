@@ -1,13 +1,3 @@
-// The Appearance picker (docs/REQUIREMENTS.md §4.2.2): one popover from the menu family. Every
-// part sits in one grid of 28px cells, 7 across with no gaps: the colors in the first row (none
-// and the six space colors), a menu separator, then 28 icons in four rows. A group shows only the
-// colors, a space inside a group only the icons. The current choice has the menu's selected
-// overlay; the current color also has a ring inside its cell. Picking applies at once.
-//
-//   pickerView({ id, hues, colors, icons, color, icon, at, onPick(kind, value, cx), onDismiss, onSize })
-// hues: [[name, hex], ...] in order (from awsome-sidebar); color / icon: the current ones, or
-// null for the default; at: the keyboard cursor over the cells in reading order (-1: none).
-
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
@@ -53,7 +43,6 @@ const iconName = (n) => {
   return s[0].toUpperCase() + s.slice(1);
 };
 
-// The cells in reading order: { kind: "color" | "icon", value }.
 export function pickerCells({ hues, colors, icons }) {
   return [
     ...(colors
@@ -63,13 +52,11 @@ export function pickerCells({ hues, colors, icons }) {
   ];
 }
 
-// The popup's size, for openOverlay({ kind: "popup", frame: "none", ...pickerFrame(parts) }).
 export function pickerFrame({ colors, icons }) {
   const body = (colors ? PICKER.cell : 0) + (colors && icons ? PICKER.sep : 0) + (icons ? PICKER.iconRows * PICKER.cell : 0);
   return { width: MENU.margin * 2 + 2 + PICKER.pad * 2 + PICKER.columns * PICKER.cell, height: MENU.margin * 2 + 2 + PICKER.pad * 2 + body };
 }
 
-// Arrow keys move over the grid (across the separator), Enter picks, Esc closes.
 export function pickerNav(state, cells, key, pick, close) {
   const n = cells.length,
     c = PICKER.columns;

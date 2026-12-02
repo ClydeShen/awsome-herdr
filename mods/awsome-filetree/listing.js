@@ -1,5 +1,3 @@
-// The Files tree's folder reads: one folder's entries (sh, or PowerShell on Windows) and the file
-// index that search walks. Reads only; the parsing is in util.js.
 import { exec, home, window } from "herdr";
 import { parsePosixStat, parseNulList, dirsOf, sortEntries, searchIndex } from "./util.js";
 import { psQuote } from "./fileops.js";
@@ -8,17 +6,14 @@ const NAME = "awsome-filetree";
 
 export const PER_FOLDER = 2000;
 const MAX_INDEX = 20000;
-// Read-only git flags: reads write nothing under .git (no index refresh or lock, no fsmonitor cookie). The
-// folder watch would see such writes, and every refresh would start the next one. Shared with data.js.
+
 export const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
-// Used by the fallback walk (walkIndex) only; git, rg and fd follow the ignore rules themselves.
+
 const PRUNE = [".git", "node_modules", "target", ".venv", "__pycache__", "dist", ".next"];
 const HOME_PRUNE = ["Library", "AppData", ".Trash"];
 
 export const windows = (on) => !on && window()?.platform === "windows";
 
-// Windows lists with `sh` when it is there (Git for Windows brings it; about 30 ms a call) and with
-// PowerShell otherwise (about 200 ms: a PowerShell process takes that long to start).
 let shRuns;
 export const hasSh = () =>
   (shRuns ??= exec("sh", ["-c", "true"], { timeout: 10000 }).then(
@@ -31,9 +26,7 @@ export async function listDir(path, on) {
   if (await hasSh()) {
     try {
       return await listPosix(path, on);
-    } catch {
-      /* a path sh cannot take: PowerShell can */
-    }
+    } catch {}
   }
   return listPowerShell(path);
 }
@@ -55,7 +48,6 @@ export async function listPowerShell(path) {
 }
 
 export async function listPosix(path, on) {
-  // One stat call for the folder: GNU's -c, else BSD's -f. "/" can't be in a name, so it splits.
   const script = `cd "$1" 2>/dev/null || exit 3; set --; for p in * .[!.]* ..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; [ "$p" = .git ] && continue; set -- "$@" "$p"; [ $# -gt ${PER_FOLDER} ] && break; done; [ $# -eq 0 ] && exit 0; if stat -c %s . >/dev/null 2>&1; then stat -c '%F/%s/%Y/%n' -- "$@"; else stat -f '%HT/%z/%m/%N' -- "$@"; fi; exit 0`;
   const r = await exec("sh", ["-c", script, NAME, path], { on, timeout: 10000 });
   if (r.code === 3) throw new Error("Cannot open this folder");
@@ -63,7 +55,6 @@ export async function listPosix(path, on) {
   return { entries: sortEntries(list.slice(0, PER_FOLDER)), more: list.length > PER_FOLDER };
 }
 
-// rg and fd are looked up once per target (this machine or a remote one), like hasSh.
 const tools = new Map();
 export const hasTool = (name, on) => {
   const key = `${on ?? ""} ${name}`;
@@ -78,8 +69,6 @@ export const hasTool = (name, on) => {
   return tools.get(key);
 };
 
-// The file index, root-relative with "/" separators: git first (it follows .gitignore), then rg or fd
-// outside a repository, then the walk. Each step returns null when it does not apply.
 export async function buildIndex(root, on) {
   const atHome = root === home() || root === "/";
   const depth = atHome ? 5 : 12;
@@ -89,8 +78,6 @@ export async function buildIndex(root, on) {
   return { dirs: dirsOf(list), ...searchIndex(list) };
 }
 
-// Tracked and untracked (not ignored) files, minus the tracked ones deleted from the work tree. Null outside
-// a repository. Paths come relative to root, also when root is a folder inside the repository.
 async function gitFiles(root, on) {
   const git = (args) => exec("git", [...READ, ...args], { cwd: root, on, timeout: 30000 });
   const [files, gone] = await Promise.all([
@@ -102,9 +89,6 @@ async function gitFiles(root, on) {
   return parseNulList(files.stdout).filter((p) => !deleted.has(p));
 }
 
-// rg, else fd, outside a repository; null when neither runs. Outside a repository neither reads a
-// .gitignore, so the same folders the walk skips (node_modules, build output, the home's system
-// folders) are excluded here too, or they would fill the index's cap.
 async function toolFiles(root, on, depth, skip) {
   if (await hasTool("rg", on)) {
     const globs = skip.flatMap((n) => ["-g", `!${n}`]);
@@ -119,7 +103,6 @@ async function toolFiles(root, on, depth, skip) {
   return null;
 }
 
-// The fallback walk: PowerShell on Windows without sh, else find. Keeps the PRUNE lists and the depth limit.
 async function walkIndex(root, on, atHome, depth) {
   if (windows(on)) {
     const r = await exec(

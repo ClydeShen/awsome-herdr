@@ -1,4 +1,3 @@
-// scripts/merge-settings.py: a repo settings file goes into the live copy without undoing the user's values.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

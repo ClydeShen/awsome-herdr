@@ -1,6 +1,3 @@
-// The header row above each pane, as Herdr's own `pane` mod draws it, with one
-// addition: a Awsome Changes diff shows the file instead of the mod's name.
-// A layout turns it on with { "header": { "content": { "mod": "awsome-changes" } } }.
 import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, props, run, theme, home, shared } from "herdr";
@@ -48,85 +45,82 @@ export const paneHeaderMethods = {
       : programIcon(p.program, 14, t.dim);
     const pane = p.pane;
 
-    return (
-      h_flex()
-        .id(`pane-head-${pane}`)
-        .size_full()
-        .px(10)
-        .gap(8)
-        .items_center()
-        .bg(t.background)
-        .border_b(1)
-        .border_color(t.border)
-        .text_size(12)
-        .on_hover((hovered, cx) => {
-          this.hovered = hovered;
-          cx.notify();
-        })
-        .on_click(() => run("pane.focus", { pane }))
-        .when(Boolean(pic), (el) => el.child(pic))
-        .child(
+    return h_flex()
+      .id(`pane-head-${pane}`)
+      .size_full()
+      .px(10)
+      .gap(8)
+      .items_center()
+      .bg(t.background)
+      .border_b(1)
+      .border_color(t.border)
+      .text_size(12)
+      .on_hover((hovered, cx) => {
+        this.hovered = hovered;
+        cx.notify();
+      })
+      .on_click(() => run("pane.focus", { pane }))
+      .when(Boolean(pic), (el) => el.child(pic))
+      .child(
+        div()
+          .flex_none()
+          .truncate()
+          .max_w(260)
+          .font_medium()
+          .text_color(t.foreground)
+          .child(head?.title ?? name),
+      )
+      .child(
+        div()
+          .flex_1()
+          .truncate()
+          .text_color(t.dim)
+          .child(head?.detail ?? shortFolder(p.cwd)),
+      )
+      .when(head?.add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${head.add}`)))
+      .when(head?.del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${head.del}`)))
+      .when(p.status === "working", (el) => el.child(svg("mods/awsome-changes/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+      .when(p.status === "blocked", (el) =>
+        el.child(
           div()
             .flex_none()
-            .truncate()
-            .max_w(260)
-            .font_medium()
-            .text_color(t.foreground)
-            .child(head?.title ?? name),
-        )
-        .child(
-          div()
-            .flex_1()
-            .truncate()
-            .text_color(t.dim)
-            .child(head?.detail ?? shortFolder(p.cwd)),
-        )
-        .when(head?.add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${head.add}`)))
-        .when(head?.del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${head.del}`)))
-        .when(p.status === "working", (el) => el.child(svg("mods/awsome-changes/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
-        .when(p.status === "blocked", (el) =>
-          el.child(
-            div()
-              .flex_none()
-              .px(6)
-              .h(18)
-              .flex()
-              .items_center()
-              .rounded(5)
-              .bg(`${t.blocked}26`)
-              .text_size(10.5)
-              .font_semibold()
-              .text_color(t.blocked)
-              .child("Needs you"),
-          ),
-        )
-        .when(p.status === "done", (el) => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
-        // A diff's own switches (how it is shown) are state, so always there; a 1x12 line parts
-        // them from the pane's actions, as on the preview column's header (§4.5b B3, L16).
-        .when(p.mod === "awsome-changes", (el) => {
-          const finish = head?.root ? this.renderFinishReview(head.space, head.root, head.on ?? null, `ph-${pane}`) : null;
-          return el
-            .when(Boolean(finish), (el) => el.child(finish))
-            .child(this.diffViewButtons())
-            .when(Boolean(this.hovered), (el) => el.child(div().w(1).h(12).flex_none().bg(t.border)));
-        })
-        .when(Boolean(this.hovered), (el) =>
-          el
-            .child(
-              this.paneButton(t, `ph-r-${pane}`, "split-right", "pane.split", {
-                direction: "right",
-                pane,
-              }),
-            )
-            .child(
-              this.paneButton(t, `ph-d-${pane}`, "split-down", "pane.split", {
-                direction: "down",
-                pane,
-              }),
-            )
-            .child(this.paneButton(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }))
-            .child(this.paneButton(t, `ph-x-${pane}`, "close", "pane.close", { pane })),
-        )
-    );
+            .px(6)
+            .h(18)
+            .flex()
+            .items_center()
+            .rounded(5)
+            .bg(`${t.blocked}26`)
+            .text_size(10.5)
+            .font_semibold()
+            .text_color(t.blocked)
+            .child("Needs you"),
+        ),
+      )
+      .when(p.status === "done", (el) => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
+
+      .when(p.mod === "awsome-changes", (el) => {
+        const finish = head?.root ? this.renderFinishReview(head.space, head.root, head.on ?? null, `ph-${pane}`) : null;
+        return el
+          .when(Boolean(finish), (el) => el.child(finish))
+          .child(this.diffViewButtons())
+          .when(Boolean(this.hovered), (el) => el.child(div().w(1).h(12).flex_none().bg(t.border)));
+      })
+      .when(Boolean(this.hovered), (el) =>
+        el
+          .child(
+            this.paneButton(t, `ph-r-${pane}`, "split-right", "pane.split", {
+              direction: "right",
+              pane,
+            }),
+          )
+          .child(
+            this.paneButton(t, `ph-d-${pane}`, "split-down", "pane.split", {
+              direction: "down",
+              pane,
+            }),
+          )
+          .child(this.paneButton(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }))
+          .child(this.paneButton(t, `ph-x-${pane}`, "close", "pane.close", { pane })),
+      );
   },
 };

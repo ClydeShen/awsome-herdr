@@ -1,10 +1,3 @@
-// syntax.js: code as coloured runs, for views that draw their own rows. Herdr's highlighter
-// only reaches its Editor, which can't draw a diff or mark a line, so this is a small lexer:
-// no grammar, but block comments, template strings and open tags carry from line to line.
-// Shared byte for byte between Awsome Viewer and Awsome Changes; a test checks they match.
-
-// Each language's own keywords: a word is a keyword only in the languages that have it, so
-// `local` stays plain in TypeScript and `for` stays plain in an env file's comment.
 const words = (list) => new Set(list.split(" "));
 const JS_KEYWORDS = words(
   "abstract as async await break case catch class const continue debugger declare default delete do else " +
@@ -34,7 +27,7 @@ const SH_KEYWORDS = words(
 );
 const LUA_KEYWORDS = words("and break do else elseif end for function goto if in local not or repeat return then until while");
 const HS_KEYWORDS = words("case class data deriving do else if import in infix instance let module newtype of then type where");
-// C, C++, Java, Kotlin, Swift, C#, PHP, Dart and Scala share most of theirs.
+
 const C_KEYWORDS = words(
   "abstract async auto await break case catch char class const continue data default defer delete do double " +
     "else enum extends extension extern final float for friend fun func goto guard if implements import inline " +
@@ -51,7 +44,7 @@ const NONE = new Set();
 
 const C_LIKE = { line: "//", block: ["/*", "*/"] };
 const HASH = { line: "#" };
-// `regex`: a `/` where a value can start opens a regex literal, so `/\/*$/` opens no comment.
+
 const JS_LIKE = { ...C_LIKE, template: true, regex: true, keywords: JS_KEYWORDS };
 const SPECS = {
   js: JS_LIKE,
@@ -64,15 +57,15 @@ const SPECS = {
   html: { markup: true, markupComment: true, keywords: NONE },
   xml: { markup: true, markupComment: true, keywords: NONE },
   css: { block: ["/*", "*/"], keys: true, keywords: NONE },
-  // Go's backtick strings are raw: a backslash in them is just a backslash.
+
   go: { ...C_LIKE, template: true, rawTemplate: true, keywords: GO_KEYWORDS },
   rs: { ...C_LIKE, charQuotes: true, keywords: RS_KEYWORDS },
   c: { ...C_LIKE, charQuotes: true, keywords: C_KEYWORDS },
-  // PHP, Dart and Groovy quote strings with ' as well as ", unlike C's single characters.
+
   cstr: { ...C_LIKE, keywords: C_KEYWORDS },
   py: { ...HASH, triple: true, keywords: PY_KEYWORDS },
   rb: { ...HASH, keywords: RB_KEYWORDS },
-  // In shell a # starts a comment only at the start of a word, so `${#arr[@]}` and `$#` aren't.
+
   sh: { ...HASH, wordComment: true, keywords: SH_KEYWORDS },
   hash: { ...HASH, keywords: NONE },
   dockerfile: { ...HASH, keywords: DOCKER_KEYWORDS },
@@ -87,7 +80,7 @@ const SPECS = {
   jsonc: { ...C_LIKE, keys: true, keywords: NONE },
   yaml: { ...HASH, keys: true, data: true },
   toml: { ...HASH, keys: true, data: true },
-  // An env file: `# notes`, `KEY=value` (or `export KEY=value`), values left as written.
+
   env: { ...HASH, envKeys: true, data: true },
   md: { markdown: true },
   txt: { plain: true },
@@ -147,7 +140,7 @@ const ALIASES = {
   npmrc: "toml",
   mk: "makefile",
   elm: "hs",
-  // JSON with comments, and JSON under other names.
+
   "code-workspace": "jsonc",
   "code-snippets": "jsonc",
   json5: "jsonc",
@@ -157,7 +150,7 @@ const ALIASES = {
   ipynb: "json",
   geojson: "json",
   har: "json",
-  // Config and markup that read as their family.
+
   properties: "toml",
   cfg: "toml",
   service: "toml",
@@ -199,12 +192,9 @@ const SPECIAL_NAMES = {
   ".nuxtrc": "env",
   ".npmrc": "toml",
 };
-// JSON files that are known to allow comments, by name or by folder.
+
 const JSONC_NAME = /^(?:[jt]sconfig(?:[._-].+)?|devcontainer|\.devcontainer|deno|biome|turbo)\.json$/;
 
-// A file with more lines than this is coloured a row at a time, as rows are drawn, instead
-// of top to bottom: a comment or string doesn't carry from one line to the next there, but
-// a huge file opens at once.
 export const WHOLE_FILE_LINES = 5000;
 
 const SQL_KEYWORDS = new Set(
@@ -233,8 +223,6 @@ const DEFINES = new Set(["def", "fn", "fun", "func", "function"]);
 const KEY_LINE = /^(\s*(?:-\s+)?)(["']?[\w.@/-]+["']?)(?=\s*[:=](?:\s|$))/;
 const ENV_KEY = /^(\s*(?:export\s+)?)([A-Za-z_][\w.]*)(?=\s*=)/;
 
-// The kind of language a path is written in, by extension or by a well-known name. `.env`
-// and `.env.local`, `.env.test`, …, are env files whatever follows the dot.
 export function languageOf(path) {
   const parts = String(path ?? "").split("/");
   const name = parts.pop();
@@ -244,8 +232,6 @@ export function languageOf(path) {
   return name.includes(".") ? name.split(".").pop().toLowerCase() : "txt";
 }
 
-// A Markdown code fence's language as the lexer's: the names people write (`typescript`,
-// `shell`) as well as extensions (`ts`, `sh`). None, or one it doesn't know, stays plain.
 const FENCE_NAMES = {
   javascript: "js",
   node: "js",
@@ -282,7 +268,6 @@ export function fenceLanguage(word) {
   return FENCE_NAMES[name] ?? (name || "txt");
 }
 
-// The colour of each kind of run, from the theme, close to One Dark's choices.
 export function syntaxColors(t) {
   return {
     keyword: t.ansi5,
@@ -298,7 +283,6 @@ export function syntaxColors(t) {
   };
 }
 
-// A language it doesn't know is left plain: guessing it as code coloured prose.
 const specFor = (language) => SPECS[ALIASES[language] ?? language] ?? SPECS.txt;
 const closes = (line, at, quote, raw = false) => {
   for (let i = at; i < line.length; i++) {
@@ -308,7 +292,6 @@ const closes = (line, at, quote, raw = false) => {
   return -1;
 };
 
-// Every line of a file as runs, carrying state from one line to the next.
 export function highlightLines(lines, language) {
   let state = null;
   return lines.map((line) => {
@@ -318,12 +301,10 @@ export function highlightLines(lines, language) {
   });
 }
 
-// One line as `{ runs, state }`. `state` is what the line leaves open (a block comment, a
-// template string, a tag); pass it with the next line, or null to start fresh.
 export function tokenizeLine(line, language, state = null) {
   const spec = specFor(language);
   if (spec.plain) return { runs: [{ text: line, kind: null }], state: null };
-  // A very long line stays plain, but whatever was open before it is still open after it.
+
   if (line.length > HIGHLIGHT_CHARS) return { runs: [{ text: line, kind: null }], state };
   if (spec.markdown) return { runs: markdownRuns(line), state: null };
   const lexer = new Lexer(line, spec, state);
@@ -376,7 +357,6 @@ class Lexer {
     return pattern.exec(this.line)?.[0] ?? null;
   }
 
-  // Finishes whatever an earlier line left open; false while it's still open at the end.
   continueOpen() {
     const { kind, until } = this.open;
     const end = kind === "comment" ? this.line.indexOf(until, this.at) : closes(this.line, this.at, until, this.open.raw);
@@ -390,8 +370,6 @@ class Lexer {
   }
 
   run() {
-    // A key only starts a line that nothing was left open on: after a comment closes
-    // mid-line, the text before it is already drawn.
     const fresh = !this.open && !this.inTag;
     if (this.open && !this.continueOpen()) return;
     if (fresh && this.spec.keys) this.keyAtStart(KEY_LINE);
@@ -403,7 +381,6 @@ class Lexer {
     this.flushPlain();
   }
 
-  // `key:` in YAML, `key =` in TOML, a JSON key on its own line, `KEY=` in an env file.
   keyAtStart(pattern) {
     const match = pattern.exec(this.line);
     if (!match) return;
@@ -411,7 +388,6 @@ class Lexer {
     this.emit(this.at + match[2].length, "property");
   }
 
-  // Inside a tag, `{ … }` is code (a JSX or Svelte expression), so its `=>` doesn't close the tag.
   insideTag() {
     const { line, at } = this;
     if (line[at] === "{") {
@@ -443,7 +419,6 @@ class Lexer {
     return this.next();
   }
 
-  // One token at the cursor; false when the character there stays plain.
   next() {
     const { line, at, spec } = this;
     const char = line[at];
@@ -482,7 +457,7 @@ class Lexer {
     if (char === "`") return spec.template ? this.multiline("`") : this.quoted("`");
     if (/\d/.test(char) && !/[\w$]/.test(line[at - 1] ?? "")) {
       const number = this.sticky(NUMBER);
-      // In data, digits running into letters are a value like an id or a hash, not a number.
+
       if (spec.data && /[A-Za-z_]/.test(line[at + number.length] ?? "")) {
         this.at += this.sticky(/[\w-]+/y).length;
         return true;
@@ -514,8 +489,6 @@ class Lexer {
     return true;
   }
 
-  // Where a regex literal starting at the cursor ends, or -1 when this `/` divides. A regex
-  // can start where a value can: after an operator, an opening bracket, or a word like return.
   regexEnd() {
     const { line, at } = this;
     let p = at - 1;
@@ -540,7 +513,6 @@ class Lexer {
     return -1;
   }
 
-  // A string that must close on this line; an unclosed quote is an apostrophe, left plain.
   quoted(quote) {
     const end = closes(this.line, this.at + 1, quote);
     if (end < 0) return false;
@@ -549,7 +521,6 @@ class Lexer {
     return true;
   }
 
-  // A string that may run over lines: a template, a raw Go string, a Python docstring.
   multiline(quote) {
     const raw = Boolean(this.spec.rawTemplate && quote === "`");
     const end = closes(this.line, this.at + quote.length, quote, raw);

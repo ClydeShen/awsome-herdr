@@ -1,9 +1,8 @@
-// Which toolbar actions show, and in what order, saved per layout and toolbar.
 import { shared, setShared, openOverlay, settings } from "herdr";
 import { toolbarPreferences, toolbarPartition, placeToolbarAction } from "../actions/toolbar.js";
 
 const PREFERENCES_KEY = "awsome-tabs.toolbar";
-// Each row is 32px, with 2px gaps and 5px padding on each edge.
+
 const menuHeight = (count) => Math.min(420, Math.max(1, count) * 34 + 8);
 
 export const arrangementMethods = {
@@ -23,7 +22,6 @@ export const arrangementMethods = {
   },
 
   toolbar() {
-    // this.width is window px (tab-bar.js on_size_change); 350 and 100 are design px.
     const width = this.width == null ? 1200 : this.width / (settings().zoom || 1);
     const limit = Math.max(0, Math.floor((width - 350) / 100));
     return toolbarPartition(this.entries(), this.preferences(), limit);
@@ -36,8 +34,7 @@ export const arrangementMethods = {
 
   openActions(entries) {
     const bounds = this.moreBounds;
-    // A popup is another copy of this mod. Pass its originating scope and full
-    // action list so pinning can update the toolbar after the popup closes.
+
     openOverlay({
       ...(bounds
         ? {

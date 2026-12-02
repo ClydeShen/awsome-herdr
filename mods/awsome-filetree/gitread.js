@@ -1,4 +1,3 @@
-// Parsers for `git status --porcelain=v1 -z -b` and `git diff --numstat -z`. Pure: the tree does the exec.
 import { gitLetter, gitBucket, weightier } from "./git-status.js";
 import { ancestors } from "./util.js";
 

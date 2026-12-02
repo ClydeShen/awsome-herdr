@@ -1,16 +1,11 @@
-// Pure transformations: Git output → changed files → tree/diff display rows.
-// No Herdr APIs or filesystem access belong here, so parsing stays testable.
 import { gitLetter, weightier } from "../git-status.js";
 
-/** Parse `git diff --numstat -z` without losing tabs inside filenames. */
 function parseNumstat(text) {
-  // Filenames such as "constructor" and "__proto__" must be ordinary keys.
   const stats = Object.create(null);
   for (const entry of text.split("\0")) {
     const [added, deleted, ...pathParts] = entry.split("\t");
     if (!pathParts.length) continue;
 
-    // Git uses '-' instead of a line count for binary files.
     stats[pathParts.join("\t")] = {
       add: Number(added) || 0,
       del: Number(deleted) || 0,
@@ -20,7 +15,6 @@ function parseNumstat(text) {
   return stats;
 }
 
-// What each unmerged status means, in Git's X (yours) and Y (incoming) columns.
 const CONFLICT_KINDS = {
   UU: "both edited",
   AA: "both added",
@@ -31,11 +25,6 @@ const CONFLICT_KINDS = {
   UA: "added incoming",
 };
 
-/**
- * Combine porcelain-v1 status with [index, working-tree] numstat output.
- * Callers disable rename detection so each NUL-delimited entry has one path.
- * A partially staged file belongs to both groups, with separate statistics.
- */
 export function changedFiles(status, numstats) {
   const statistics = numstats.map(parseNumstat);
   const emptyStats = { add: 0, del: 0 };
@@ -44,7 +33,6 @@ export function changedFiles(status, numstats) {
     .split("\0")
     .filter(Boolean)
     .map((entry) => {
-      // Porcelain's X column describes the index; Y describes the working tree.
       const xy = entry.slice(0, 2);
       const path = entry.slice(3);
       const fresh = xy === "??";
@@ -58,7 +46,7 @@ export function changedFiles(status, numstats) {
         conflict,
         conflictCode: conflict ? xy : null,
         conflictKind: conflict ? CONFLICT_KINDS[xy] : null,
-        // `unstaged` stays true for a conflict; the sidebar lists conflicts apart.
+
         staged: !fresh && !conflict && xy[0] !== " " && xy[0] !== "?",
         unstaged: fresh || conflict || xy[1] !== " ",
         status: gitLetter(xy),
@@ -74,8 +62,6 @@ export function changedFiles(status, numstats) {
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** Build directory-first display rows, omitting descendants of closed folders. */
-// The most serious status among a folder's files (§4.3a): conflict, deleted, modified, new.
 function worstOf(node, statusOf) {
   let worst = null;
   const counts = {};
@@ -91,14 +77,11 @@ function worstOf(node, statusOf) {
   return { worst, counts };
 }
 
-// statusOf(file): the status a row shows, which depends on the group; folders take the worst one.
-// A folder whose only content is one folder joins it on one row ("mods/awsome-filetree"), as VS
-// Code's compact folders do (§4.5).
 export function fileTree(files, closed = new Set(), statusOf = (file) => file.status) {
   const root = { dirs: new Map(), files: [] };
   for (const file of files) {
     const parts = file.path.split("/");
-    parts.pop(); // The final component is the filename, not a directory.
+    parts.pop();
     let node = root;
     let path = "";
 
@@ -134,15 +117,10 @@ export function fileTree(files, closed = new Set(), statusOf = (file) => file.st
   return rows;
 }
 
-// Text draws a tab as nothing. Expand it to the next four-column stop.
 export function expandTabs(text) {
   return text.replace(/[^\t]*\t/g, (part) => part.slice(0, -1).padEnd(part.length - 1 - ((part.length - 1) % 4) + 4));
 }
 
-/**
- * Attach old/new line numbers to unified diff lines. Hunk headers reset both
- * counters; metadata such as "No newline at end of file" consumes neither.
- */
 export function diffRows(lines) {
   let oldLine = 0;
   let newLine = 0;
@@ -164,10 +142,6 @@ export function diffRows(lines) {
   });
 }
 
-/**
- * Align each replacement block by position, not textual similarity. Missing
- * counterparts become blank cells. Never pair across context or hunk boundaries.
- */
 export function splitDiffRows(rows) {
   const paired = [];
   const removed = [];
@@ -190,7 +164,7 @@ export function splitDiffRows(rows) {
     else if (row.kind === "+") added.push(row);
     else {
       flushReplacement();
-      // Context appears on both sides; headers and metadata span both columns.
+
       paired.push(row.kind === " " ? { kind: "pair", left: row, right: row } : row);
     }
   }
@@ -200,8 +174,6 @@ export function splitDiffRows(rows) {
 
 const CONTEXT_LINES = 3;
 
-// Split a conflicted file into its plain lines and its marked blocks, each line
-// keeping its number in the file. A marker with no end stays plain text.
 function conflictParts(text) {
   const lines = text
     .replace(/\r\n/g, "\n")
@@ -226,7 +198,6 @@ function conflictParts(text) {
   return parts;
 }
 
-// One block from its `<<<<<<<`: yours, the optional `|||||||` base, and incoming.
 function readBlock(lines, start) {
   const block = { open: lines[start], yours: [], base: [], incoming: [], end: start };
   let section = block.yours;
@@ -249,11 +220,6 @@ function readBlock(lines, start) {
   return null;
 }
 
-/**
- * Rows for showing a conflicted file with its traditional markers: only the
- * blocks, with a few lines around each. `inline` keeps the file as it is;
- * `split` puts yours on the left and incoming on the right. Null if no markers.
- */
 export function conflictRows(text) {
   const parts = conflictParts(text);
   const count = parts.filter((part) => part.block).length;
@@ -267,7 +233,7 @@ export function conflictRows(text) {
     next: entry.line,
     text: entry.text,
   });
-  // Two blocks close together share the lines between them, so show those once.
+
   let shownUpTo = 0;
   const addContext = (entries) => {
     for (const entry of entries) {
@@ -317,9 +283,6 @@ export function conflictRows(text) {
   return { inline, split, count };
 }
 
-// `git log` records separated by \x1e; fields by \0: hash, short hash, author, email,
-// unix time, parents, refs (%D with --decorate=full), subject, body. Git adds a newline
-// after each record.
 export function parseLog(text) {
   return text
     .split("\x1e")
@@ -344,8 +307,6 @@ export function parseLog(text) {
 
 const REF_ORDER = { head: 0, current: 0, branch: 1, remote: 2, tag: 3 };
 
-// `%D` with --decorate=full: "HEAD -> refs/heads/main, refs/remotes/origin/main, tag: refs/tags/v1".
-// A detached HEAD is a bare "HEAD". A remote's HEAD (origin/HEAD) only repeats a branch: left out.
 export function parseRefs(text) {
   const refs = [];
   for (const part of (text ?? "").split(", ").filter(Boolean)) {
@@ -362,14 +323,8 @@ export function parseRefs(text) {
   return refs.sort((a, b) => REF_ORDER[a.kind] - REF_ORDER[b.kind]);
 }
 
-// Lays commits out on lanes. Commits come newest first, every child before its parents
-// (git log --date-order). A lane is a column waiting for one commit and keeps its column
-// until that commit arrives, so lines bend only where branches fork or merge (the idea of
-// herdr-git-graph's lanes.js, MIT). Each row gets the commit's lane and its segments
-// [fromLane, fromY, toLane, toY, colorLane], y 0 = the row's top, 0.5 = the dot, 1 = its
-// bottom. width: the most lanes any row uses.
 export function layoutLanes(commits) {
-  const lanes = []; // lanes[i]: the hash column i waits for, or null
+  const lanes = [];
   const free = () => {
     const i = lanes.indexOf(null);
     return i < 0 ? lanes.length : i;
@@ -380,7 +335,7 @@ export function layoutLanes(commits) {
     const segments = [];
     let lane = above.indexOf(commit.hash);
     if (lane < 0) {
-      lane = free(); // a branch tip: nothing above it
+      lane = free();
       lanes[lane] = commit.hash;
     }
     above.forEach((hash, i) => {
@@ -388,7 +343,7 @@ export function layoutLanes(commits) {
       if (hash !== commit.hash) segments.push([i, 0, i, 1, i]);
       else {
         segments.push([i, 0, lane, 0.5, i]);
-        if (i !== lane) lanes[i] = null; // a branch that ends here
+        if (i !== lane) lanes[i] = null;
       }
     });
     const [first, ...rest] = commit.parents;
@@ -409,9 +364,6 @@ export function layoutLanes(commits) {
   return { rows, width };
 }
 
-// Combine `show --numstat -z` and `show --name-status -z` output for one commit.
-// Binary files report "-" counts. Status falls back to M when a path is missing.
-// A commit's files from `--numstat -z` and `--name-status -z`, with renames (-M): a rename is
 function commitStatusMap(nameStatus) {
   const status = new Map();
   const fields = nameStatus.split("\0");
@@ -429,7 +381,6 @@ function commitStatusMap(nameStatus) {
   return status;
 }
 
-// "R100\0old\0new" in name-status and "add\tdel\t\0old\0new" in numstat (§4.5b B1).
 export function commitFiles(numstat, nameStatus) {
   const status = commitStatusMap(nameStatus);
   const files = [];
@@ -457,7 +408,6 @@ export function commitFiles(numstat, nameStatus) {
   return files;
 }
 
-// "2026-11-26 14:03:12 +08:00": the full time with its zone, for a tooltip.
 export function stampFull(at) {
   const d = new Date(at * 1000);
   const two = (n) => String(Math.abs(n)).padStart(2, "0");
@@ -481,24 +431,20 @@ export function timeAgo(at, now = Date.now() / 1000) {
   return "just now";
 }
 
-// "3h": a graph row's time.
 export function shortAgo(at, now = Date.now() / 1000) {
   const seconds = Math.max(0, now - at);
   for (const [unit, size] of UNITS) if (seconds >= size) return `${Math.floor(seconds / size)}${unit}`;
   return "now";
 }
 
-// "2026-11-26 14:03": a commit's time in full.
 export function stamp(at) {
   const d = new Date(at * 1000);
   const two = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-// "1,015": the runtime's toLocaleString adds no separators.
 export const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-// "owner/repo" for a GitHub remote URL (https, git@, or ssh), else null.
 export function githubRepo(remote) {
   const match =
     /^(?:(?:https?|git):\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/(?:git@)?github\.com(?::[0-9]+)?\/)([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(
@@ -507,7 +453,6 @@ export function githubRepo(remote) {
   return match && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(match[1]) ? match[1] : null;
 }
 
-// Spaces with a folder ordered circularly after `activeId`, excluding `activeId` and duplicate folder+machine pairs.
 export function orderSpacesAfter(spaceList, activeId) {
   const list = spaceList ?? [];
   const start = list.findIndex((s) => s.id === activeId);

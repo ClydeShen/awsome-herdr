@@ -1,7 +1,3 @@
-// What a key does to the panel, as the commands to run. No Herdr calls, so it stays testable.
-
-// The nodes from the root to the block showing this mod, or null.
-// shortcut: floating blocks aren't searched, upgrade when a layout floats the panel.
 function pathTo(node, mod) {
   if (node?.content?.mod === mod) return [node];
   for (const child of node?.children ?? []) {
@@ -11,11 +7,6 @@ function pathTo(node, mod) {
   return null;
 }
 
-/**
- * Opens the panel: shows every hidden node above it and selects it in its stacks.
- * When it's already open, `toggle` closes it, otherwise nothing happens. Null when
- * the layout has no panel.
- */
 export function panelCommands(root, mod, toggle) {
   const path = pathTo(root, mod);
   if (!path) return null;
@@ -30,7 +21,7 @@ export function panelCommands(root, mod, toggle) {
     return commands;
   }
   if (!toggle) return [];
-  // Hide the whole slot it fills, so closing leaves no empty frame or sibling behind.
+
   let slot = path.length - 1;
   while (slot > 1 && (path[slot - 1].type === "stack" || path[slot - 1].children.length === 1)) slot--;
   return [["layout.hide", { id: path[slot].id }]];

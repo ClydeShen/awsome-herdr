@@ -7,13 +7,9 @@ import { GroupTitle } from "./ui-tree.js";
 import { LaneCell, RefLabel } from "./ui-history.js";
 import { MONO_11 } from "./sidebar-shared.js";
 
-// The graph's lane colors, one hue each, blue first like the current branch's label (§4.6a).
 const laneColors = (t) => [t.ansi4, t.ansi2, t.ansi5, t.ansi6, t.ansi3, t.ansi1];
 
 export const historyCommitsMethods = {
-  // ── History (§4.6a) ───────────────────────────────────────────────────────
-
-  // Commits and, when one is chosen, its details: groups that fold, in a resizable split.
   renderHistory() {
     const commitsOpen = !this.collapsed.has("h-commits");
     const detailOpen = !this.collapsed.has("h-detail");
@@ -32,8 +28,7 @@ export const historyCommitsMethods = {
       GroupTitle({
         id: "h-detail",
         open: detailOpen,
-        // A fixed title; which commit it is shows as the selected row above (§4.5b B1). The
-        // title row holds only what acts on the block itself (L16).
+
         title: [div().flex_none().child("Details")],
         hovered: this.hoverKey === "group:h-detail",
         onHover: this.hover("group:h-detail"),
@@ -62,14 +57,13 @@ export const historyCommitsMethods = {
       .when(Boolean(commit), (el) => el.child(detailTitle).when(detailOpen, (el) => el.child(this.renderCommitBody())));
   },
 
-  // The graph: a virtual list that reads the next page when it nears the end.
   renderGraph() {
     const t = theme();
     const list = div().id("graph").flex_1().min_h(0).relative().px(P.inset);
     if (this.commitsError) return list.child(Message(this.commitsError, true));
     if (!this.commits.length) return list;
     const commits = this.commits;
-    // The last item is the loading row while there's more, else panel.end of space (§4.5b B4).
+
     const count = commits.length + 1;
     const sizes = this.commitsDone ? [...commits.map(() => P.list), P.end] : P.list;
     return list
@@ -94,7 +88,7 @@ export const historyCommitsMethods = {
           },
         )
           .size_full()
-          // A virtual list's rows can't hold handlers (gpui-kit.d.ts): the list takes the click.
+
           .on_item_click((key, cx) => {
             const commit = this.commits.find((c) => c.hash === key);
             if (commit) this.openCommit(commit, cx);
@@ -107,8 +101,6 @@ export const historyCommitsMethods = {
       .child(Scrollbar.vertical("graph-rows").viewport_from_layout().absolute().inset_0());
   },
 
-  // Whether a graph row cuts its subject off: what's left after the lanes, the labels (their
-  // natural width, at most labelMax), the time and the hash (§4.6a's order).
   subjectCut(commit, row, shown) {
     const width = this.panelWidth ?? 360;
     const labels = shown.reduce((n, ref) => n + Math.min(H.labelMax, ref.name.length * 6 + 2 * H.labelPx + 2) + P.gap, 0);
@@ -126,46 +118,43 @@ export const historyCommitsMethods = {
     const shown = commit.refs.slice(0, H.labels);
     const hidden = commit.refs.slice(H.labels);
     const mono = (text) => div().flex_none().text_size(P.secondary).font_family(codeFont()).text_color(t.muted).child(text);
-    return (
-      h_flex()
-        .id(`graph-${commit.hash}`)
-        .w_full()
-        .h(P.list)
-        .flex_none()
-        .px(P.rowPx)
-        .gap(P.gap)
-        .items_center()
-        .rounded(P.radius)
-        .cursor_pointer()
-        .when(this.selectedCommit?.hash === commit.hash, (el) => el.bg(t.selected))
-        .hover((s) => s.bg(t.hover))
-        // The author and the full time aren't on the row; the subject only when it's cut off (L20).
-        .tooltip(`${this.subjectCut(commit, row, shown) ? `${commit.subject}\n` : ""}${commit.author} · ${stamp(commit.at)}`)
-        .child(LaneCell({ row, lanes: this.graph.width, color, ring: head || commit.parents.length > 1 }))
-        .child(div().flex_1().min_w(H.subjectMin).truncate().text_size(P.body).child(commit.subject))
-        .when(shown.length > 0, (el) =>
-          el.child(
-            h_flex()
-              .flex_shrink_1()
-              .min_w(H.labelMin)
-              .gap(P.gap)
-              .overflow_hidden()
-              .children(shown.map((ref) => RefLabel({ ...ref, color: color(row.lane) })))
-              .when(hidden.length > 0, (el) =>
-                el.child(
-                  RefLabel({ kind: "more", name: `+${hidden.length}` })
-                    .flex_none()
-                    .tooltip(hidden.map((ref) => ref.name).join(", ")),
-                ),
+    return h_flex()
+      .id(`graph-${commit.hash}`)
+      .w_full()
+      .h(P.list)
+      .flex_none()
+      .px(P.rowPx)
+      .gap(P.gap)
+      .items_center()
+      .rounded(P.radius)
+      .cursor_pointer()
+      .when(this.selectedCommit?.hash === commit.hash, (el) => el.bg(t.selected))
+      .hover((s) => s.bg(t.hover))
+
+      .tooltip(`${this.subjectCut(commit, row, shown) ? `${commit.subject}\n` : ""}${commit.author} · ${stamp(commit.at)}`)
+      .child(LaneCell({ row, lanes: this.graph.width, color, ring: head || commit.parents.length > 1 }))
+      .child(div().flex_1().min_w(H.subjectMin).truncate().text_size(P.body).child(commit.subject))
+      .when(shown.length > 0, (el) =>
+        el.child(
+          h_flex()
+            .flex_shrink_1()
+            .min_w(H.labelMin)
+            .gap(P.gap)
+            .overflow_hidden()
+            .children(shown.map((ref) => RefLabel({ ...ref, color: color(row.lane) })))
+            .when(hidden.length > 0, (el) =>
+              el.child(
+                RefLabel({ kind: "more", name: `+${hidden.length}` })
+                  .flex_none()
+                  .tooltip(hidden.map((ref) => ref.name).join(", ")),
               ),
-          ),
-        )
-        .child(mono(shortAgo(commit.at)).w(H.time).text_right())
-        .child(mono(commit.short))
-    );
+            ),
+        ),
+      )
+      .child(mono(shortAgo(commit.at)).w(H.time).text_right())
+      .child(mono(commit.short));
   },
 
-  // List: the commits grouped by where they are (local, remote, default branch), as before.
   renderCommitList() {
     const list = v_flex().id("commit-list").flex_1().min_h(0).overflow_y_scrollbar().pb(P.end);
     if (this.commitsError) return list.child(Message(this.commitsError, true));
@@ -194,7 +183,6 @@ export const historyCommitsMethods = {
       commits: this.commits.filter((c) => remote.unpushed.has(c.hash)),
     });
     if (head && head.target !== remote.name) {
-      // A feature branch: what the remote branch has, then the default branch under it.
       const onBranch = pushed.filter((c) => head.ahead.has(c.hash));
       const onDefault = pushed.filter((c) => !head.ahead.has(c.hash));
       this.addCommits(list, { scope: "remote", label: remote.name, count: onBranch.length, commits: onBranch, detail: notPulled(this.behind) });
@@ -294,7 +282,6 @@ export const historyCommitsMethods = {
       .child(div().flex_none().text_size(P.secondary).text_color(t.muted).font_family(codeFont()).child(commit.short));
   },
 
-  // Only a commit the remote has can be opened there.
   commitUrl(commit) {
     if (!this.repo || this.committed?.unpushed.has(commit.hash)) return null;
     return `https://github.com/${this.repo}/commit/${commit.hash}`;

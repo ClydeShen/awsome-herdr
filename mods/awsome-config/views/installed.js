@@ -5,8 +5,6 @@ import { modUse, filterInstalled } from "../model.js";
 import { USE, INSTALLED_TABS } from "./shared.js";
 
 export const installedMethods = {
-  // Every mod folder: the person's own, then Herdr's, with its version, where it's used, and
-  // a way to its settings.
   installedPage(t) {
     const shown = layout();
     const group = (rows) =>

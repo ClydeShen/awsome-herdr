@@ -33,7 +33,6 @@ test("gotoOf: keeps a valid line and range, drops the rest", () => {
   assert.deepEqual(gotoOf({ n: 9, file: { path: "/a.js" }, line: 0, range: [1] }), { n: 9, path: "/a.js", line: null, range: null });
 });
 
-// A stub copy: the entry holds the request, the copy holds the editor.
 const copy = (entry, shown = {}) => {
   const writes = [];
   const code = { value: () => text, set_selected_range: (r) => code.sel.push(r), sel: [] };

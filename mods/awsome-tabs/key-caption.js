@@ -1,5 +1,3 @@
-// Shared byte-identical copy in each mod that uses it (scripts/ui-check.py SHARED).
-// How a key binding is written as text: keyFor(action, mac) gives "Ctrl+Alt+Enter", or "⌘⇧G" on macOS.
 import { keys as boundKeys } from "herdr";
 
 const WORDS = {
@@ -57,7 +55,6 @@ export function formatKey(stroke, mac) {
   return mac ? parts.join("") : parts.join("+");
 }
 
-// The key bound to an action, as people read it ("Ctrl+Alt+Enter", "⌘⇧G" on macOS).
 export function keyFor(action, mac, options = {}) {
   const hit = (boundKeys() ?? []).find((k) => k.action === action && (!options.section || k.section === options.section));
   if (!hit) return null;

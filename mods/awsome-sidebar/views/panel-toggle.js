@@ -1,5 +1,3 @@
-// The button that hides and shows the right panel, in its own small block beside
-// the tab bar, and the key command that does the same.
 import { h_flex } from "gpui-base";
 import { theme, run, props, layout, nextCommand, checking } from "herdr";
 import { findNode } from "./find-node.js";
@@ -7,7 +5,6 @@ import { IconButton } from "./ui.js";
 
 export class PanelToggle {
   init(_props, cx) {
-    // A check starts no command loop (R1.13).
     if (checking()) return;
     cx.spawn(async () => {
       for (;;) if ((await nextCommand()) === "toggle-panel") this.toggle();
@@ -18,7 +15,6 @@ export class PanelToggle {
     return findNode(layout(), props()?.target ?? "panel");
   }
 
-  // Hide the container, not its active child, so reopening keeps the selection.
   toggle() {
     const panel = this.panel();
     if (panel) run("layout.toggle", { id: panel.id });

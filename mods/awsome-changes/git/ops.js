@@ -1,17 +1,12 @@
-// Git operations (docs/REQUIREMENTS.md §4.11). Pure functions only, so node can test them: nothing
-// here imports Herdr. The UI runs the git commands and calls these to read and show the results.
-
 const BACKSLASH = String.fromCharCode(92);
 
-// The "## " line of `git status --porcelain=v1 -z --branch`: branch, upstream and the counts.
-// Null for any other record.
 export function parseBranchLine(record) {
   if (!record.startsWith("## ")) return null;
   let rest = record.slice(3);
   let ahead = 0;
   let behind = 0;
   let gone = false;
-  // The bracket holds "[ahead 1, behind 2]" or "[gone]"; cut it off before reading the names.
+
   const bracket = rest.match(/ \[([^\]]*)\]$/);
   if (bracket) {
     rest = rest.slice(0, bracket.index);
@@ -25,17 +20,16 @@ export function parseBranchLine(record) {
   if (rest === "HEAD (no branch)") {
     return { branch: null, upstream: null, ahead, behind, gone, detached: true, noCommits: false };
   }
-  // A repository with no commit yet says "No commits yet on <branch>" in place of the name.
+
   const noCommits = rest.startsWith("No commits yet on ");
   if (noCommits) rest = rest.slice("No commits yet on ".length);
-  // Names never contain "...", so the first one splits the local branch from its upstream.
+
   const dots = rest.indexOf("...");
   const branch = dots < 0 ? rest : rest.slice(0, dots);
   const upstream = dots < 0 ? null : rest.slice(dots + 3);
   return { branch, upstream, ahead, behind, gone, detached: false, noCommits };
 }
 
-// The sync button's text: "1↓ 2↑". Both sides always show, down first, as VS Code does.
 export function syncLabel(behind, ahead) {
   if (behind === 0 && ahead === 0) return "";
   return `${behind}↓ ${ahead}↑`;
@@ -45,7 +39,6 @@ function commits(n) {
   return n === 1 ? "commit" : "commits";
 }
 
-// The sync button's tooltip, worded as VS Code words it.
 export function syncTooltip({ behind, ahead, upstream }) {
   if (behind > 0 && ahead > 0) {
     return `Pull ${behind} and push ${ahead} ${commits(ahead)} between ${upstream}`;
@@ -55,7 +48,6 @@ export function syncTooltip({ behind, ahead, upstream }) {
   return "Synchronize changes";
 }
 
-// What the main commit button does, first rule that holds.
 export function primaryAction({ canCommit, upstream, ahead, behind, hasRemote }) {
   if (canCommit) return { kind: "commit" };
   if (!upstream && hasRemote) return { kind: "publish" };
@@ -63,7 +55,6 @@ export function primaryAction({ canCommit, upstream, ahead, behind, hasRemote })
   return { kind: "none" };
 }
 
-// Git's stderr and stdout are lowercased before matching, so the case of a message does not matter.
 const REJECTED = ["[rejected]", "failed to push some refs", "non-fast-forward", "fetch first"];
 const AUTH = [
   "authentication failed",
@@ -90,13 +81,11 @@ function lastLine(text) {
   return lines[lines.length - 1] ?? "";
 }
 
-// Cut by code points, so a character is never split in half.
 function cut(text, max) {
   const chars = Array.from(text);
   return chars.length > max ? `${chars.slice(0, max).join("")}…` : text;
 }
 
-// The one-line message for a failed Git command. `result` is what the run returned.
 export function classifyGitError(op, result) {
   const { code, stdout, stderr, timedOut, timeoutText } = result;
   const text = `${stderr}\n${stdout}`.toLowerCase();
@@ -107,7 +96,7 @@ export function classifyGitError(op, result) {
   if (has(REJECTED)) {
     return failure("rejected", `${op} failed: the remote has commits you don't have. Pull first.`);
   }
-  // A 403 alone is not enough; a 403 on a page that says "denied" is the auth case.
+
   if (has(AUTH) || (text.includes("403") && text.includes("denied"))) {
     return failure("auth", `${op} failed: sign-in needed.`);
   }
@@ -120,7 +109,7 @@ export function classifyGitError(op, result) {
   if (text.includes("not fully merged")) {
     return failure("not-merged", `${op} failed: the branch is not fully merged.`);
   }
-  // "CONFLICT" is matched case-sensitively: Git prints it that way and nothing else uses it.
+
   if (`${stderr}\n${stdout}`.includes("CONFLICT") || text.includes("automatic merge failed") || text.includes("could not apply")) {
     const pull = op === "Pull" || op === "Sync";
     const message = pull ? "Pull stopped with conflicts. Resolve them in Conflicts." : `${op} stopped with conflicts. Resolve them in Conflicts.`;
@@ -134,7 +123,6 @@ export function classifyGitError(op, result) {
   return failure("other", `${op} failed: ${cut(reason, 200)}`);
 }
 
-// A notification must not reproduce a hook's log or present an unrelated final line as the cause.
 export function commitFailureNotification(op, result) {
   if (result.timedOut) return { title: `${op} timed out`, body: "Check history before retrying.", level: "error" };
   const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`, "g");
@@ -161,7 +149,6 @@ function isControl(code) {
   return code < 0x20 || code === 0x7f;
 }
 
-// Replace until the text stops changing, so "a///b" and "a...b" both settle.
 function settle(text, from, to) {
   let prev;
   do {
@@ -171,8 +158,6 @@ function settle(text, from, to) {
   return text;
 }
 
-// The branch name Git would accept, from what was typed. Not a full check-ref-format: see
-// branchNameCheck for the verdict.
 export function cleanBranchName(input) {
   let name = input.trim().replace(/\s+/g, "-");
   name = Array.from(name)
@@ -186,7 +171,6 @@ export function cleanBranchName(input) {
   return name;
 }
 
-// The verdict under the "Create branch" / "Rename branch" input. `existing` is the list of local branch names.
 export function branchNameCheck(input, existing, { current = null } = {}) {
   const name = cleanBranchName(input);
   const typed = input.trim();
@@ -200,15 +184,12 @@ export function branchNameCheck(input, existing, { current = null } = {}) {
   return { name, error: null, note };
 }
 
-// The command that never waits for input: no SSH passphrase or host prompt, and no terminal
-// prompt for HTTPS on macOS and Linux. Windows leaves HTTPS to Git Credential Manager's own window.
 export function noPrompt(platform, args, { sshConfigured }) {
   const full = sshConfigured ? [...args] : ["-c", "core.sshCommand=ssh -o BatchMode=yes", ...args];
   if (platform === "windows") return { program: "git", args: full };
   return { program: "env", args: ["GIT_TERMINAL_PROMPT=0", "git", ...full] };
 }
 
-// Publishing a branch that has no upstream yet.
 export function publishArgs(remote, branch) {
   return ["push", "-u", remote, branch];
 }
@@ -257,7 +238,6 @@ export function stashArgs({ includeUntracked = false, staged = false, message = 
   return ["stash", "push", ...mode, ...(text ? ["-m", text] : [])];
 }
 
-// One record is three fields: %gd, %gs, %ct, each ended by a NUL (-z).
 export const STASH_FORMAT = "%gd%x00%gs%x00%ct";
 
 export function parseStashList(stdout) {
@@ -271,8 +251,6 @@ export function parseStashList(stdout) {
   return list;
 }
 
-// The agent command lines. The prompt, with the diff after it, goes last as one argument (Herdr's
-// exec has no stdin). Only command lines are here: the mod does not know any agent's internals.
 export const AGENT_COMMANDS = Object.freeze({
   claude: Object.freeze(["claude", "-p", "--no-session-persistence", "--tools="]),
   codex: Object.freeze(["codex", "exec", "--ephemeral", "-s", "read-only", "--skip-git-repo-check"]),
@@ -282,10 +260,8 @@ export const AGENT_COMMANDS = Object.freeze({
   copilot: Object.freeze(["copilot", "-p"]),
 });
 
-// The order "auto" tries them in.
 export const AGENT_ORDER = Object.freeze(["claude", "codex", "gemini", "opencode", "cursor", "copilot"]);
 
-// The agent to use. `known` is Herdr's knownAgents(): [{ key, name, installed }]. Null when none fits.
 export function pickAgent(setting, known) {
   if (setting === "auto") {
     for (const key of AGENT_ORDER) {
@@ -294,14 +270,12 @@ export function pickAgent(setting, known) {
     }
     return null;
   }
-  // Own-property check, so a name such as "constructor" is not an agent.
+
   if (!Object.prototype.hasOwnProperty.call(AGENT_COMMANDS, setting)) return null;
   const entry = known.find((k) => k.key === setting);
   return entry?.installed ? { key: setting, name: entry.name } : null;
 }
 
-// How much diff fits in one argument: Windows caps a command line at 32,767 characters, and a
-// .cmd shim (Cursor's agent) at 8,191; macOS and Linux take far more.
 export function diffLimit(platform, key) {
   if (platform !== "windows") return 60000;
   return key === "cursor" ? 6000 : 24000;
@@ -313,13 +287,12 @@ function utf8Length(code) {
   return code < 0x10000 ? 3 : 4;
 }
 
-// The diff cut to at most `limitBytes` of UTF-8, at a line boundary when there is one.
 export function truncateDiff(diff, limitBytes) {
   let bytes = 0;
   let end = 0;
   for (const ch of diff) {
     const size = utf8Length(ch.codePointAt(0));
-    // Stop at the first character that does not fit; `end` is its UTF-16 offset.
+
     if (bytes + size > limitBytes) break;
     bytes += size;
     end += ch.length;
@@ -331,7 +304,6 @@ export function truncateDiff(diff, limitBytes) {
   return { text, truncated: true };
 }
 
-// The prompt for the agent; the diff follows it in the same argument.
 export function messagePrompt({ repo, branch, subjects, instructions, truncated }) {
   const lines = ["Write a git commit message for the changes in the diff below."];
   if (instructions.length > 0) lines.push("Follow these instructions:", ...instructions);
@@ -347,8 +319,6 @@ export function messagePrompt({ repo, branch, subjects, instructions, truncated 
 
 const QUOTES = new Set(['"', "'", "`"]);
 
-// The agent's reply as a commit message: a fence and one pair of wrapping quotes come off, and
-// trailing spaces on each line.
 export function cleanMessage(text) {
   let t = text.trim();
   const fenced = t.match(/^```[^\n]*\n([\s\S]*?)\n?```$/);
@@ -361,7 +331,6 @@ export function cleanMessage(text) {
     .trim();
 }
 
-// The message made from file names when no agent answers. Only the name after the last "/".
 export function fallbackMessage(paths) {
   const names = paths.map((p) => p.slice(p.lastIndexOf("/") + 1));
   if (names.length === 0) return "Update files";
@@ -370,7 +339,6 @@ export function fallbackMessage(paths) {
   return `Update ${names[0]}, ${names[1]} and ${names.length - 2} more`;
 }
 
-// The toast after a push or a pull. Other operations show no toast.
 export function resultToast(op, count, upstream) {
   if (op === "push") return `Pushed ${count} ${commits(count)} to ${upstream}`;
   if (op === "pull") {

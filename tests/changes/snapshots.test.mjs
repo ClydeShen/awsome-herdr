@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { keepSnapshot, pruneSnapshots, KEPT_SNAPSHOTS } from "../../mods/awsome-changes/git/snapshots.js";
 
-// A fake `git` runner holding the snapshot refs, newest first by name.
 function fakeGit(refs, { stash = "abc123\n", code = 0 } = {}) {
   const calls = [];
   const git = async (args) => {

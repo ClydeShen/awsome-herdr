@@ -1,8 +1,3 @@
-// Comment tokens per file type. Entered by hand from VS Code's built-in
-// language-configuration.json (comments.lineComment / comments.blockComment).
-// Keyed by file extension rather than highlighter name, because some
-// extensions share a highlighter but not a comment style.
-
 const TOKEN_GROUPS = [
   [
     [
@@ -89,8 +84,6 @@ for (const [keys, tokens] of TOKEN_GROUPS) {
   for (const key of keys) TABLE.set(key, tokens);
 }
 
-// Tokens for a file path, or null when the type has no known comment style.
-// Names without a dot (Makefile, Dockerfile) are looked up by their whole lowercased name.
 export function commentTokens(path) {
   const base = path.replace(/^.*[/\\]/, "").toLowerCase();
   const dot = base.lastIndexOf(".");

@@ -1,17 +1,12 @@
-// Discard (docs/REQUIREMENTS.md §4.5, §4.5b B2): files in Unstaged go back to how the index has
-// them; new (untracked) files go to the system's Recycle Bin / Trash. A snapshot is kept first
-// (snapshots.js).
 import { exec, window } from "herdr";
 import { trashPlan } from "../trash.js";
 import { keepSnapshot } from "./snapshots.js";
 
-// The same plan awsome-filetree uses (trash.js), returned as [command, args].
 export function trashCommand(platform, path) {
   const plan = trashPlan(platform, path);
   return [plan.program, plan.args];
 }
 
-// What a discard of these files would do: which go back to the index, which to the bin.
 export function discardPlan(files) {
   const restore = files.filter((f) => !f.fresh && !f.conflict).map((f) => f.path);
   const trash = files.filter((f) => f.fresh).map((f) => f.path);
@@ -19,13 +14,10 @@ export function discardPlan(files) {
 }
 
 export const discardMethods = {
-  // The bin's name on this system (§2.5).
   binName() {
     return window()?.platform === "macos" ? "Trash" : "Recycle Bin";
   },
 
-  // The confirmation's words (§2.6): a question with the count, the names, a red button that
-  // says what happens.
   discardText(files) {
     const { restore, trash } = discardPlan(files);
     const one = files.length === 1 ? files[0].path.split("/").pop() : null;
@@ -41,7 +33,6 @@ export const discardMethods = {
     };
   },
 
-  // The Unstaged files under a path ("" = all of them; a folder; or one file).
   unstagedUnder(path) {
     const all = (this.allFiles ?? []).filter((f) => f.unstaged && !f.conflict);
     if (!path) return all;
@@ -50,7 +41,7 @@ export const discardMethods = {
 
   async discardFiles(files, root, on) {
     const { restore, trash } = discardPlan(files);
-    // A remote machine's system isn't known here; gio is the common one there.
+
     const platform = on ? "linux" : window()?.platform;
     const git = (args) => exec("git", args, { cwd: root, on });
     if (restore.length && this.settings.discard?.snapshot !== false) await keepSnapshot(git);
@@ -65,8 +56,6 @@ export const discardMethods = {
     }
   },
 
-  // Asks first (unless confirm.discard is off), then discards. `path`: a file, a folder, or
-  // null for the whole group.
   askDiscard(path, cx) {
     const files = this.unstagedUnder(path);
     if (!files.length || !this.root) return;

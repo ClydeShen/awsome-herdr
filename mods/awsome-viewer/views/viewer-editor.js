@@ -1,6 +1,6 @@
 import { div } from "gpui-kit";
 import { h_flex, EditorState, Input, InputState } from "gpui-base";
-import { setShared, theme } from "herdr";
+import { setShared, shared, theme } from "herdr";
 import { isMarkdown, languageOf } from "../files/model.js";
 import { PaneButton, codeFont, codeSize } from "./ui.js";
 import {
@@ -20,8 +20,6 @@ import detectIndent from "../files/detect-indent.js";
 import { LINE_BAR, ACTIVE } from "./viewer-shared.js";
 
 export const viewerEditorMethods = {
-  // A command from keys.json's "mod:awsome-viewer" section, for the viewer whose editor has the
-  // keyboard (main.js). Each edit is one replace, so one Ctrl+Z takes it back.
   runCommand(command, cx) {
     if (!this.code || this.gutterOn || this.showsPreview()) return;
     if (command === "save") return this.save(cx);
@@ -30,7 +28,7 @@ export const viewerEditorMethods = {
     if (command === "wrap") return this.toggleWrap();
     const text = this.code.value();
     const sel = this.code.selected_range();
-    // Moving the selection changes no text, so these work in a read-only viewer too.
+
     if (command === "selectLine") return this.moveSelection(selectLine(text, sel));
     if (command === "matchBracket") return this.moveSelection(matchBracket(text, sel));
     if (!this.editable()) return;
@@ -54,33 +52,27 @@ export const viewerEditorMethods = {
     this.code.set_selected_range(edit.select);
   },
 
-  // Only the selection moves (selectLine, matchBracket), so no replace: it would fail in a read-only editor.
   moveSelection(edit) {
     if (edit) this.code.set_selected_range(edit.select);
   },
 
-  // One level of indentation, as the file uses it (see newCode).
   indentUnit() {
     if (this.indent.type === "tab") return "\t";
     if (this.indent.type === "space") return " ".repeat(this.indent.amount);
     return "  ";
   },
 
-  // Alt+Z: wraps only this viewer's file; the setting is left as it is.
   toggleWrap() {
     this.wrapped = !this.wrapped;
     this.code.set_soft_wrap(this.wrapped);
   },
 
-  // The Wrap lines setting: "on" and "off" are for every file, "markdown" for Markdown only.
   wraps(file) {
     if (this.wrapSetting === "on") return true;
     if (this.wrapSetting === "off") return false;
     return isMarkdown(file.path);
   },
 
-  // Ctrl+G: the operation bar under the header, for "line" or "line:column". Open already, it
-  // takes the keyboard again with its text selected.
   openLineBar(cx) {
     if (this.aiBarOpen && !this.aiWaiting) {
       this.aiInput?.release();
@@ -122,7 +114,6 @@ export const viewerEditorMethods = {
     cx.notify();
   },
 
-  // Esc and × close it; the editor gets the keyboard back.
   closeLineBar(cx) {
     if (!this.lineInput) return;
     this.lineInput.release();
@@ -131,8 +122,6 @@ export const viewerEditorMethods = {
     cx.notify();
   },
 
-  // Enter or Go: "line" or "line:column"; out-of-range numbers go to the first or last line, as in
-  // VS Code. The text is split when the answer comes, since it may have changed since the bar opened.
   goToLine(cx) {
     const match = /^\s*(\d+)\s*(?::\s*(\d+)\s*)?$/.exec(this.lineInput.value());
     if (!match) {
@@ -148,7 +137,6 @@ export const viewerEditorMethods = {
     this.closeLineBar(cx);
   },
 
-  // The bar's row: label, input, Go, and a close button (docs/REQUIREMENTS.md section 4.8).
   lineBar(t) {
     return h_flex()
       .id("viewer-line-bar")
@@ -197,8 +185,6 @@ export const viewerEditorMethods = {
       .child(PaneButton({ id: "viewer-line-close", icon: "x", label: "Close (Esc)", onClick: (cx) => this.closeLineBar(cx) }));
   },
 
-  // Indentation follows the file, as VS Code's editor.detectIndentation does. Nothing found keeps
-  // Herdr's 2 spaces (docs/REQUIREMENTS.md section 4.8).
   newCode(file, value) {
     const t = theme();
     const indent = detectIndent(value);
@@ -226,8 +212,7 @@ export const viewerEditorMethods = {
         "string.escape": t.ansi6,
       },
     });
-    // The rendered Markdown and the header's `*` follow what is typed; commands go to the
-    // viewer whose editor has the keyboard.
+
     code.on("change", (_e, cx) => {
       if (this.code !== code) return;
       this.text = code.value();
@@ -237,7 +222,7 @@ export const viewerEditorMethods = {
     code.on("focus", (_e, cx) => {
       if (this.code !== code) return;
       this.editorFocused = true;
-      setShared(ACTIVE, this.viewerId);
+      if (shared(ACTIVE) !== this.viewerId) setShared(ACTIVE, this.viewerId);
       this.startCursorWatch(cx);
       cx.notify();
     });

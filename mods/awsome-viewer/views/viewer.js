@@ -1,5 +1,3 @@
-// A file in the centre pane or the preview column, editable in Herdr's editor where it can be
-// saved (docs/REQUIREMENTS.md section 4.8), following the file as it changes on disk.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Editor } from "gpui-base";
 import { focused, layout, panes, run, setShared, shared, spaces, theme } from "herdr";
@@ -13,9 +11,6 @@ import { TEXT, FileIcon, Icon, Message } from "./ui.js";
 import { LINE_BAR } from "./viewer-shared.js";
 import { gotoOf } from "../files/goto.js";
 
-// The preview column of the layout (docs/REQUIREMENTS.md section 4.4a): one viewer that shows the
-// file any mod wrote to this key, { space, file: { path, root, on } }. It has no tab, so the
-// tab registry, claiming and pruning below never see it.
 export const SLOT = "awsome-viewer.slot";
 export const SLOT_NODE = "preview";
 
@@ -30,14 +25,11 @@ export const viewerMethods = {
     return node ? Boolean(node.hidden) : true;
   },
 
-  // What this tab shows: the registry, then what it was opened with, after a restart.
   viewerEntry() {
     if (this.slot) return slotForSpace(shared(SLOT), this.activeSpaceId());
     return viewerEntries()[this.viewerId] ?? null;
   },
 
-  // The preview column reads and draws a file only while it is shown and the active space has an
-  // open preview entry.
   slotShown() {
     const entry = this.viewerEntry();
     return !this.slotNodeHidden() && Boolean(entry?.open && entry?.file);
@@ -82,12 +74,14 @@ export const viewerMethods = {
       const prev = this.slotSpace;
       this.slotSpace = active;
       let cur = shared(SLOT);
+      let stashed = false;
       if (this.dirty() && prev) {
         this.stashSlotDraft();
         cur = patchSlotForSpace(cur, prev, { silentDraft: true });
+        stashed = true;
       }
       const { next, wantOpen } = switchSlotSpace(cur, active);
-      setShared(SLOT, next);
+      if (stashed || wantOpen || !nodeHidden || Boolean(cur?.file)) setShared(SLOT, next);
       if (wantOpen && nodeHidden) {
         this.slotPending = { want: true, until: Date.now() + 1000 };
         run("layout.show", { id: SLOT_NODE });
@@ -113,31 +107,29 @@ export const viewerMethods = {
     }
   },
 
-  // Runs as the tab opens, which is when the focused tab is its own.
   claimTab() {
     if (this.slot) return;
     const entry = this.viewerEntry();
     const where = this.tabSpaces();
     const holds = (other) => Boolean(other.tab) && !this.wrongTab(other, where);
-    // A tab recorded from another space isn't this one, so it keeps looking for its own.
+
     if (entry && holds(entry)) return;
     const space = entry?.space ?? this.viewerSpace;
     const tab = focused()?.tab;
     if (!tab || !panes().some((p) => p.tab === tab && p.mod === "awsome-viewer")) return;
-    // Focus can sit in another space while this tab opens; that space's tab isn't this one.
+
     if ((where.get(tab) ?? space) !== space) return;
     const rest = Object.entries(viewerEntries())
       .filter(([id]) => id !== this.viewerId)
       .map(([, other]) => other);
-    // A tab reopened behind another one must not take that one's place.
+
     if (rest.some((other) => holds(other) && other.tab === tab)) return;
     if (entry?.others?.includes(tab)) return;
-    // Nor may it take the tab of a viewer here asked for after it, which hasn't claimed one yet.
+
     const unclaimed = (other) => (other.tab ? !holds(other) : this.viewerIsLive(other));
     const newer = (other) => other.space === space && (other.at ?? 0) > (entry?.at ?? 0) && unclaimed(other);
     if (rest.some((other) => newer(other) && other.others && !other.others.includes(tab))) return;
-    // A click skips a viewer while its tab is wrong, so the space may have a new shared tab
-    // by now; then this one becomes a tab you keep, leaving one shared tab per space.
+
     const sharedHere = rest.some((other) => other.space === space && other.preview && this.viewerIsLive(other) && !this.wrongTab(other, where));
     this.setViewer(this.viewerId, {
       tab,
@@ -147,9 +139,6 @@ export const viewerMethods = {
     });
   },
 
-  // Runs first in render (main.js), so every frame of a viewer copy follows Herdr's live data and
-  // the shared state. It only compares what it reads with what it last acted on; the work it finds
-  // is queued with later(), and what waits for a clock arms a one-shot timer with wakeIn().
   follow(cx) {
     if (this.closed || this.startedAt === undefined) return;
     if (this.slot) {
@@ -189,11 +178,6 @@ export const viewerMethods = {
     );
   },
 
-  // Requests from other mods (docs/REQUIREMENTS.md 4.0). The slot takes "preview" and writes the
-  // slot itself; a tab takes "show" and "keep" addressed to its own ID and records the n it took in
-  // its entry. Only a request newer than that n is taken, so a restart doesn't replay one, and a copy
-  // that starts because the request showed it still takes it. "preview" and "show" may carry a line
-  // (1-based) and a range ([startChar, endChar] in that line): the caret goes there (viewer-goto.js).
   takeRequests(_cx) {
     const asks = Object.values(shared(REQUESTS) ?? {});
     const newest = (list, seen) => list.filter((r) => r.n > seen).sort((a, b) => b.n - a.n)[0];
@@ -215,14 +199,10 @@ export const viewerMethods = {
     this.setViewer(this.viewerId, ask.kind === "keep" ? { preview: false, asked: ask.n } : { file: ask.file, asked: ask.n, goto: gotoOf(ask) });
   },
 
-  // Queues fn as a task of its own, after this frame, then redraws. Work never starts in render.
-  // The flag keeps one such task queued at a time; it clears first, so fn reads what changed meanwhile.
   later(cx, fn, flag) {
     runLater(this, cx, fn, flag);
   },
 
-  // Queues fn when key() differs from what it was when fn last ran. The key is taken again after
-  // fn, so what fn writes doesn't queue it again, and a throw in fn can't queue it forever.
   watch(cx, name, key, fn) {
     this.seen ??= {};
     if (key() === this.seen[name]) return;
@@ -239,7 +219,6 @@ export const viewerMethods = {
     );
   },
 
-  // A one-shot timer for something that waits for a clock: armed once per name, dropped on close.
   wakeIn(cx, name, ms, fn) {
     this.wakes ??= {};
     if (this.wakes[name]) return;
@@ -254,8 +233,6 @@ export const viewerMethods = {
     this.wakes = {};
   },
 
-  // Pruning waits out the start (PRUNE_AFTER_MS), so a restart keeps its tabs, and then runs when
-  // the registry changes.
   followPrune(cx) {
     const wait = this.startedAt + PRUNE_AFTER_MS - Date.now();
     if (wait > 0) {
@@ -270,9 +247,6 @@ export const viewerMethods = {
     );
   },
 
-  // A claim is asked again when what it depends on changes: the focused tab, the panes and spaces,
-  // and the registry. A tab still opening blocks claims for OPENING_MS, and that ends with no change
-  // Herdr reports, so its end is a timer.
   followClaim(cx) {
     if (this.slot) return;
     this.watch(
@@ -291,8 +265,6 @@ export const viewerMethods = {
     return JSON.stringify([this.viewerId, focused()?.tab ?? null, [...this.tabSpaces()], panes().map((p) => [p.tab, p.mod]), viewerEntries()]);
   },
 
-  // The file this copy should show, as a key, or null when it shows that file already. The preview
-  // column asks before it lets go of edited text, so the edits' state is in the key too.
   fileKey() {
     const file = this.viewerEntry()?.file ?? this.viewerFile;
     if (!file || (file.path === this.file?.path && file.root === this.file?.root && file.on === this.file?.on)) return null;
@@ -303,8 +275,6 @@ export const viewerMethods = {
     const file = this.viewerEntry()?.file ?? this.viewerFile;
     if (!file) return;
     if (file.path !== this.file?.path || file.root !== this.file?.root || file.on !== this.file?.on) {
-      // The preview column asks before it lets go of edited text (docs/REQUIREMENTS.md 4.8);
-      // until the answer comes it keeps showing the edited file.
       if (this.slot && this.dirty()) {
         this.askToLetGo(
           cx,
@@ -325,7 +295,7 @@ export const viewerMethods = {
       this.problem = null;
       this.code?.release();
       this.code = null;
-      // The operation bar closes silently: it belonged to the file before this one.
+
       if (this.lineInput) this.lineInput.release();
       this.resetAiEdit();
       const cached = !isImage(file.path) && !this.gutterOn ? this.fileCache?.get(fileCacheKey(file)) : null;
@@ -341,7 +311,6 @@ export const viewerMethods = {
           text: cached.text,
           editorFocused: false,
           draftText: undefined,
-          draftAt: undefined,
           lineInput: null,
           lineBad: false,
           lineFocused: false,
@@ -358,7 +327,6 @@ export const viewerMethods = {
           deleted: false,
           editorFocused: false,
           draftText: undefined,
-          draftAt: undefined,
           lineInput: null,
           lineBad: false,
           lineFocused: false,
@@ -415,8 +383,7 @@ export const viewerMethods = {
           .child(this.viewerActions({ floating: false })),
       );
     }
-    // The operation bar shows over the editor only; the image, problem, preview and changed-lines
-    // views have no editor for it to work on.
+
     const editorShown = !(this.file && isImage(this.file.path)) && !this.problem && this.text !== undefined && !this.showsPreview() && !this.gutterOn;
     const aiReviewShown = editorShown && this.aiReviewActive();
     const aiBarShown = editorShown && !aiReviewShown && Boolean(this.aiBarOpen || this.aiWaiting);
@@ -430,9 +397,7 @@ export const viewerMethods = {
     else if (this.gutterOn) root.child(this.linesView(cx));
     else if (aiReviewShown) root.child(this.aiReviewView(cx));
     else root.child(v_flex().flex_1().min_h(0).child(Editor.new(this.code).flex_1().min_h(0)));
-    // There's no row of its own to sit in, so the actions float over the file's corner, under the
-    // operation bar when it shows. On the file's own colour, nearly opaque, so the text under it
-    // fades out without a box.
+
     if (inHeader && !aiReviewShown)
       root.child(
         div()

@@ -1,45 +1,32 @@
-// Groups in the spaces list (docs/REQUIREMENTS.md §4.2.4): one tinted block per group, a header row
-// that folds it, members that line up with the rows outside, and dragging in and out. Mixed into
-// Spaces (spaces.js), so `this` is the Spaces view.
-//
-// The groups are kept in shared("awsome-sidebar.groups") as { list: [{ id, name, color, folded,
-// machine }], of: { "machine|folder": groupId } }. Only this view writes it: awsome-menu asks for a change
-// through awsome-sidebar.requests (requests.js).
-// A worktree follows its main space: only the main space's folder is looked up.
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, openOverlay, shared, setShared } from "herdr";
 import { Icon } from "./ui.js";
 
 export const GROUPS = "awsome-sidebar.groups";
-// Moving the pointer this far with the button down starts a drag (docs §2.6).
+
 const DRAG_PX = 6;
 const HEAD = 28;
 
 const keyOf = (w) => `${w.machine ?? ""}|${w.folder ?? ""}`;
 
 export const groupMethods = {
-  // ── The stored groups ─────────────────────────────────────────────────────
-
   groupData() {
     const g = shared(GROUPS) ?? {};
     return { list: Array.isArray(g.list) ? g.list : [], of: g.of && typeof g.of === "object" ? g.of : {} };
   },
 
-  // The group a space belongs to, on its own machine, else null.
   groupOf(w) {
     const { list, of } = this.groupData();
     const g = list.find((x) => x.id === of[keyOf(w)]);
     return g && (g.machine ?? null) === (w.machine ?? null) ? g : null;
   },
 
-  // Writes a change to one group.
   editGroup(id, change) {
     const d = this.groupData();
     setShared(GROUPS, { ...d, list: d.list.map((g) => (g.id === id ? { ...g, ...change } : g)) });
   },
 
-  // A group with no members left goes away; so does a membership whose group is gone.
   tidyGroups(d) {
     const used = new Set(Object.values(d.of));
     const list = d.list.filter((g) => used.has(g.id));
@@ -48,7 +35,6 @@ export const groupMethods = {
     return { list, of };
   },
 
-  // Sets (or with null, removes) the group of these main spaces.
   setMembers(spaceList, groupId) {
     const d = this.groupData();
     const of = { ...d.of };
@@ -64,10 +50,6 @@ export const groupMethods = {
     setShared(GROUPS, this.tidyGroups({ list: d.list, of: Object.fromEntries(Object.entries(d.of).filter(([, g]) => g !== id)) }));
   },
 
-  // ── Order: members sit together ───────────────────────────────────────────
-
-  // Rows (a main space followed by its worktrees) with each group's families side by side, at the
-  // place of the group's first one. Every family keeps its own order.
   gatherGroups(rows) {
     const fams = [];
     for (const r of rows) {
@@ -92,11 +74,6 @@ export const groupMethods = {
     return out.flat();
   },
 
-  // ── Drawing ───────────────────────────────────────────────────────────────
-
-  // The rows of one machine's block: plain rows, and a tinted block for each group. Between a
-  // block and what is next to it there are 8px (the list's own gap is 4); that gap is a drop
-  // target too, the way out of a group.
   layoutRows(rows, draw, t, collapsed) {
     const fams = [];
     for (const r of rows) {
@@ -134,7 +111,6 @@ export const groupMethods = {
     return out;
   },
 
-  // One group: its header and, unless it is folded, its members.
   block(part, draw, t) {
     const g = part.group;
     const hue = this.hueOf(g.color);
@@ -145,7 +121,7 @@ export const groupMethods = {
       .flex_none()
       .gap(4)
       .rounded(8)
-      // Without a color the block is a plain hover tone.
+
       .bg(hue ? this.tint(hue, t) : t.hover)
       .child(this.groupHead(g, members, t));
     if (!g.folded) for (const r of members) el.children(draw(r));
@@ -194,7 +170,6 @@ export const groupMethods = {
       .when(need, (el) => el.child(div().id(`needs-${g.id}`).size(8).flex_none().rounded_full().bg(t.blocked).tooltip("An agent needs you")));
   },
 
-  // The gap that is the way out of a group: dropping here puts the space after `last`, outside.
   strip(last, t) {
     const at = { fam: last, side: "after", join: null };
     const on = this.drag?.active && this.target && this.target.fam === last && this.target.side === "after" && !this.target.join;
@@ -212,8 +187,6 @@ export const groupMethods = {
       })
       .when(on, (el) => el.child(div().absolute().left(0).right(0).top(3).h(2).bg(t.accent)));
   },
-
-  // ── Naming a group in place ───────────────────────────────────────────────
 
   renameField(g, t) {
     return h_flex()
@@ -236,8 +209,6 @@ export const groupMethods = {
       .child(Input.new(this.renaming.input).flex_1().h_full().text_size(13).text_color(t.foreground));
   },
 
-  // Starts editing a group's name: the text is all selected and the keyboard is in it. The input is
-  // focused a moment later, once it has been drawn (see `tickRename`).
   startRename(id, cx) {
     const g = this.groupData().list.find((x) => x.id === id);
     if (!g) return;
@@ -247,11 +218,10 @@ export const groupMethods = {
     input.on("submit", (_e, cx2) => this.finishRename(true, cx2));
     input.on("blur", (_e, cx2) => this.renaming?.armed && this.finishRename(true, cx2));
     cx.notify();
-    // One shot, armed only now: the field is drawn well within this.
+
     cx.timer.after(250, (cx) => this.tickRename(cx));
   },
 
-  // Once the field is on screen: focus it and select its text. Runs once per rename (armed).
   tickRename(cx) {
     const r = this.renaming;
     if (!r || r.armed) return;
@@ -261,7 +231,6 @@ export const groupMethods = {
     cx.notify();
   },
 
-  // Enter, a click elsewhere: keep the text (empty is fine). Esc: keep the old name.
   finishRename(save, cx) {
     const r = this.renaming;
     if (!r) return;
@@ -277,7 +246,6 @@ export const groupMethods = {
     openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", ...size, props: { scope: "group", group: g.id } });
   },
 
-  // A group folded away opens when its space is shown. Once per change of the shown space.
   unfoldShown() {
     const shown = spaces().find((s) => s.active);
     if (!shown || shown.id === this.unfolded) return;
@@ -286,20 +254,16 @@ export const groupMethods = {
     if (g?.folded) this.editGroup(g.id, { folded: false });
   },
 
-  // ── Dragging ──────────────────────────────────────────────────────────────
-
-  // A press on a space row: a click when it comes up in place, a drag after DRAG_PX of movement.
   pressRow(w, e) {
     this.pressed = w.id;
     const draggable = spaceSortIsManual() && this.headOf?.[w.id] === w.id;
     this.drag = draggable ? { kind: "space", id: w.id, start: e.position, active: false } : null;
   },
 
-  // Movement over a row, a header or a gap: starts the drag, and says where it would land.
   dragOver(e, cx, spot) {
     const d = this.drag;
     if (!d) return;
-    // The button came up where nothing was listening (outside the window): that ends it.
+
     if (!e.pressed_button) {
       this.endDrag(cx);
       return;
@@ -317,16 +281,12 @@ export const groupMethods = {
     }
   },
 
-  // The main spaces being moved: the selection when the pressed row is part of it, else that row;
-  // for a group, all its members.
   draggedHeads(d) {
     if (d.kind === "group") return Object.keys(this.famGroup).filter((h) => this.famGroup[h] === d.group);
     const sel = this.selected.size > 1 && this.selected.has(d.id) ? [...this.selected] : [d.id];
     return [...new Set(sel.map((id) => this.headOf[id] ?? id))].filter((h) => this.order.includes(h));
   },
 
-  // Where a drop at `spot` would land, or null where it can't: another machine, or on itself.
-  // spot: { header } over a group's header; { fam, side, join } over a gap; { row } over a row.
   landing(spot, e, d) {
     const moving = new Set((d.heads ?? []).flatMap((h) => this.famIds[h] ?? [h]));
     let target = spot;
@@ -334,7 +294,7 @@ export const groupMethods = {
       const head = this.headOf[spot.row];
       const side = e.local_position?.y < HEAD / 2 ? "before" : "after";
       target = { fam: head, side, join: this.famGroup[head] ?? null };
-      // Right after a block, "before this row" is the gap that follows the block.
+
       if (side === "before" && !target.join && this.prevOf[head]) target = { fam: this.prevOf[head], side: "after", join: null };
     }
     const anchor = target.header ? this.membersOf(target.header)[0] : target.fam;
@@ -343,7 +303,6 @@ export const groupMethods = {
     const from = spaces().find((s) => s.id === d.heads[0]);
     if (!a || !from || (a.machine ?? null) !== (from.machine ?? null)) return null;
     if (d.kind === "group") {
-      // A group goes between rows, never into another group: onto one it lands after that block.
       if (target.header === d.group || (target.join && target.join === d.group)) return null;
       if (target.header) return { fam: this.membersOf(target.header).at(-1), side: "after", join: null };
       if (target.join) return { fam: this.membersOf(target.join).at(-1), side: "after", join: null };
@@ -354,12 +313,10 @@ export const groupMethods = {
     return target;
   },
 
-  // A group's main spaces in the list's order.
   membersOf(id) {
     return Object.keys(this.famGroup).filter((h) => this.famGroup[h] === id);
   },
 
-  // The insertion line on a space row, if the drop would go before or after it.
   lineOn(w, t) {
     const tg = this.target;
     if (!this.drag?.active || !tg || tg.header) return null;
@@ -384,8 +341,6 @@ export const groupMethods = {
     cx?.notify();
   },
 
-  // Lets go over a target: the moved spaces take their place in Herdr's own order, so the numbers
-  // keys follow the list, and join or leave a group.
   drop(cx) {
     const d = this.drag;
     const target = this.target;

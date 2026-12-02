@@ -1,6 +1,3 @@
-// Drag to move in the Files tree (docs/REQUIREMENTS.md §4.4, "拖拽移动的完整规格"). Mixed into FileTree.prototype
-// (main.js); `this` is the tree. The rows of a virtual list take no handlers, so every drag handler sits on the
-// list container and works out the row under the pointer from the position (rowAt). Rules: drag-rules.js.
 import { exec, notify, settings } from "herdr";
 import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
@@ -18,7 +15,6 @@ const firstLine = (r) =>
     .find(Boolean)
     ?.slice(0, 60);
 
-// Runs the steps of a plan in order; stops at the first one that fails.
 async function runPlan(tree, plans) {
   let r = { code: 0, stdout: "", stderr: "" };
   for (const plan of plans) {
@@ -33,7 +29,6 @@ async function runPlan(tree, plans) {
 }
 
 export const dragMethods = {
-  // Press on a row: remember what a drag would take. Nothing is read from disk until the drop.
   dragDown(e, row) {
     this.dropDragState();
     if (!this.root || this.on || this.edit || this.view === "search" || this.file || !e.local_position) return;
@@ -45,7 +40,6 @@ export const dragMethods = {
     this.drag = { items, start: { x: e.position.x / z, y: e.position.y / z }, active: false, local: null, target: null, ok: false, hover: null, timer: null };
   },
 
-  // Moves while the left button is down. Under START_PX it is still a press; past it, the drag is on.
   dragMove(e, cx, row) {
     const d = this.drag;
     if (!d || !e.local_position) return;
@@ -67,7 +61,7 @@ export const dragMethods = {
     const under = idx >= 0 ? this.lastRows[idx] : null;
     d.target = dropTarget(under);
     d.ok = canDrop(d.items, d.target);
-    // A collapsed folder under the pointer opens after EXPAND_MS; moving to another row restarts the wait.
+
     const hover = hoverFolder(under);
     if (hover !== d.hover) {
       d.timer?.cancel();
@@ -78,7 +72,6 @@ export const dragMethods = {
     cx.notify();
   },
 
-  // The timer's callback: still the same drag, still on that folder, so open it.
   dragExpand(d, rel, cx) {
     if (this.drag !== d || !d.active || d.hover !== rel) return;
     d.timer = null;
@@ -86,7 +79,6 @@ export const dragMethods = {
     cx.notify();
   },
 
-  // The pointer left the list. The drag goes on while the button is held, but nothing is targeted.
   dragLeave(cx) {
     const d = this.drag;
     if (!d?.active) return;
@@ -99,7 +91,6 @@ export const dragMethods = {
     cx.notify();
   },
 
-  // Released over the list: drop when it is a drag that may land, else end it.
   dragUp(cx) {
     const d = this.drag;
     if (!d) return;
@@ -109,40 +100,34 @@ export const dragMethods = {
     cx.notify();
   },
 
-  // Released anywhere in the window: a release outside the list cancels (the list handles its own).
   dragWindowUp(e, cx) {
     const d = this.drag;
     if (!d || e.button !== "left" || inside(this.listBox, e.position)) return;
     this.cancelDrag(cx);
   },
 
-  // Esc, or a release outside the list.
   cancelDrag(cx) {
     if (this.drag?.active) this.quietUntil = Date.now() + CLICK_QUIET_MS;
     this.dropDragState();
     cx.notify();
   },
 
-  // Forgets the drag without a notify: this also runs from reset(), which render calls.
   dropDragState() {
     const d = this.drag;
     this.drag = null;
     d?.timer?.cancel();
   },
 
-  // The list's pointer cursor and the not-allowed cursor are both the container's, so the rows follow it.
   dragBlocked() {
     const d = this.drag;
     return Boolean(d?.active && d.local && !d.ok);
   },
 
-  // The folder row that is the drop target gets the outline (the root is the whole list, see dragOverlays).
   isDragTarget(rel) {
     const d = this.drag;
     return Boolean(d?.active && d.ok && d.local && d.target === rel && rel !== "");
   },
 
-  // The root outline and the chip that follows the pointer (both absolute in the list container).
   dragOverlays(t, R, icon) {
     const d = this.drag;
     if (!d?.active || !d.local) return [];
@@ -174,8 +159,6 @@ export const dragMethods = {
     return out;
   },
 
-  // The drop: each item moves in turn. An item whose name is already in the target is skipped with a
-  // message (never replaced); a failure stops the rest. One undo entry covers the whole drag.
   dragDrop(cx, items, target) {
     cx.spawn(async (cx) => {
       try {
@@ -225,7 +208,6 @@ export const dragMethods = {
     cx.notify();
   },
 
-  // Undo of a move: each item goes back. An item whose old place is taken again is skipped with a message.
   async moveBack(cx, items) {
     const ctx = this.ctx,
       platform = platformOf(this),
@@ -259,7 +241,6 @@ export const dragMethods = {
     this.scrollTo = first;
   },
 
-  // A moved folder keeps its open state: its own key and the keys under it move to the new name.
   remapFolders(from, to) {
     // oxlint-disable-next-line unicorn/no-useless-spread -- the loop adds the new keys to this.folders; a live iterator would visit them
     for (const f of [...this.folders]) {

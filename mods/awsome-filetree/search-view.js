@@ -1,7 +1,3 @@
-// The Search view of the Files panel (docs/REQUIREMENTS.md §4.7). Methods mixed into the file tree the way
-// editcommit.js is. The engine (search-engine.js) runs rg or git grep; search-rows.js builds the rows;
-// this file keeps the state, the input area and the list. Opening a result goes through the tree's own
-// previewSlot / openViewer, which send the viewer requests.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, Scrollbar, v_virtual_list } from "gpui-base";
 import { settings } from "herdr";
@@ -10,13 +6,11 @@ import { hasSh, hasTool } from "./listing.js";
 import { buildRows, summaryText } from "./search-rows.js";
 import { baseOf } from "./util.js";
 
-// The limits the mod.schema.json "limits" group declares (read in readSettings).
 export const SEARCH_DEFAULTS = { searchResults: 500, searchPerFile: 20 };
-const DEBOUNCE = 300; // ms after the last keystroke (VS Code's searchOnTypeDebouncePeriod)
-const DOUBLE = 450; // ms: a second press on the same row this soon is a double-click (as press() in main.js)
-const UI = (name) => `mods/awsome-icons/ui/${name}.svg`; // Phosphor, shared by every awsome-* mod
+const DEBOUNCE = 300;
+const DOUBLE = 450;
+const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 
-// Toggles inside the box: the label, the option key, and the tooltip for the click's result (§4.7 2).
 const TOGGLES = [
   ["fs-case", "Aa", "matchCase", "Stop matching case", "Match case"],
   ["fs-word", "ab", "word", "Stop matching whole words", "Match whole word"],
@@ -24,7 +18,6 @@ const TOGGLES = [
 ];
 
 export const searchMethods = {
-  // The state the view keeps. Called from init, before the first reset: the inputs exist before any reset.
   searchInit(prefs) {
     const saved = prefs.search ?? {};
     this.sOpt = { matchCase: Boolean(saved.matchCase), word: Boolean(saved.word), regex: Boolean(saved.regex), globs: Boolean(saved.globs) };
@@ -39,7 +32,7 @@ export const searchMethods = {
     this.sLastPress = null;
     this.searchSeqContent = 0;
     this.findRunning = false;
-    // One input per box, created here and never in render (Herdr refuses that).
+
     this.sInput = InputState.new({ placeholder: "Search" });
     this.sInput.on("change", (_e, cx) => this.searchTyped(cx));
     this.sInput.on("submit", (_e, cx) => this.searchNow(cx));
@@ -57,7 +50,6 @@ export const searchMethods = {
       [this.sInc, "include"],
       [this.sExc, "exclude"],
     ]) {
-      // Globs are typed too: the same 300 ms pause as the query, so a glob does not start an rg per key.
       box.on("change", (_e, cx) => this.searchTyped(cx));
       box.on("submit", (_e, cx) => this.searchNow(cx));
       box.on("focus", (_e, cx) => {
@@ -71,14 +63,10 @@ export const searchMethods = {
     }
   },
 
-  // Saved with the view in the same prefs (savePrefs in main.js).
   searchPrefs() {
     return { search: this.sOpt };
   },
 
-  // The root moved (follow, up, into): the results are the old root's, so they go; the query stays.
-  // It runs again at once only while Search is shown; with the tree shown (the root follows the focused
-  // pane, so this is frequent) it waits until Search is shown again (searchShown), so no rg runs unseen.
   searchRootChanged(cx) {
     this.searchSeqContent++;
     this.sRes = null;
@@ -95,14 +83,12 @@ export const searchMethods = {
     });
   },
 
-  // Search came into view: a search the root change left waiting runs now.
   searchShown(cx) {
     if (!this.sStale) return;
     this.sStale = false;
     this.searchNow(cx);
   },
 
-  // Typing: one one-shot timer, restarted by each keystroke. The callback is synchronous (C17).
   searchTyped(cx) {
     this.sTimer?.cancel();
     this.sTimer = cx.timer.after(DEBOUNCE, (cx) => {
@@ -111,8 +97,6 @@ export const searchMethods = {
     });
   },
 
-  // Runs the search now. The old results stay on screen until the new ones arrive; a search that is
-  // overtaken by a newer one (seq) or by a root change is dropped when it comes back.
   searchNow(cx) {
     this.sTimer?.cancel();
     this.sTimer = null;
@@ -154,7 +138,6 @@ export const searchMethods = {
     });
   },
 
-  // The flattened rows change only with the results or the collapsed set.
   searchRebuild() {
     this.sRows = buildRows(this.sRes, this.sCollapsed);
   },
@@ -184,8 +167,6 @@ export const searchMethods = {
     this.searchRebuild();
   },
 
-  // A row was clicked (or Enter): a file row toggles its group; a match row opens the file at its line.
-  // Double-click: a file row does nothing (the second press would undo the first), a match row opens a tab.
   searchActivate(row, cx, double = false) {
     if (row.kind === "file") {
       if (!double) this.searchToggleGroup(row.rel);
@@ -199,7 +180,6 @@ export const searchMethods = {
     cx.notify();
   },
 
-  // The list reports the row's key (on_item_click); the mouse-down above it noted the click count.
   searchPress(key, cx) {
     const row = this.sRows.find((r) => r.key === key);
     if (!row || row.kind === "summary") return;
@@ -213,7 +193,6 @@ export const searchMethods = {
     this.searchActivate(row, cx, double);
   },
 
-  // Rows the cursor can stand on: all but the summary.
   searchMove(delta) {
     const nav = this.sRows.filter((r) => r.kind !== "summary");
     if (!nav.length) return;
@@ -223,7 +202,6 @@ export const searchMethods = {
     this.scroll.scroll_to_item(this.sRows.indexOf(nav[next]));
   },
 
-  // Keys in the Search view. True when the key was taken; anything else goes on (to the input when it has focus).
   searchKey(e, cx) {
     const k = e.key;
     if (this.sFocus) {
@@ -260,7 +238,6 @@ export const searchMethods = {
     return true;
   },
 
-  // The header's Search tools, in the same buttons as the tree's (main.js passes btn and ic).
   searchTools(btn, ic) {
     return [
       btn("fs-globs", ic("funnel"), "Include / exclude files", this.sOpt.globs, (cx) => this.searchToggle("globs", cx)),
@@ -269,8 +246,6 @@ export const searchMethods = {
     ];
   },
 
-  // The body under the header: the input area, then the results list. H is main.js's kit (P, ROW, UI,
-  // ic, iconOf, codeFont), passed the way editrow.js gets it.
   searchPane(t, R, H) {
     const { P, ROW } = H;
     const q = this.sInput.value();
@@ -339,7 +314,7 @@ export const searchMethods = {
       .items_center()
       .child(box("fs-box", this.sInput, searchBorder, svg(UI("magnifying-glass")).size(12).flex_none().text_color(t.dim), searchTrail));
     const globs = this.sOpt.globs ? [glob("fs-include", this.sInc, "include"), glob("fs-exclude", this.sExc, "exclude")] : [];
-    // The status line (the tree's empty-state look: 12, dim, main.js render; §4.7 3): what to do, what is going on, what went wrong.
+
     const note = !this.root
       ? { text: "No folder", color: t.dim }
       : !q
@@ -387,9 +362,6 @@ export const searchMethods = {
       );
   },
 
-  // One row: the summary, a file (caret, icon, name, folder, count badge) or a match (the line's text with
-  // the matches on the selection color, from x = 34). The count badge is the group-header badge of
-  // awsome-changes (copied, not imported: mods cannot import across folders).
   searchRow(r, t, R, H) {
     const { P, ROW } = H;
     const cur = r.key === this.sCur;

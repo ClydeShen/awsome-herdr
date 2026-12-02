@@ -1,4 +1,3 @@
-// What a toolbar button does: run a command, or show and hide a panel.
 import { layout, run } from "herdr";
 import { findLayoutNode, isButtonShown } from "./toolbar.js";
 
@@ -11,7 +10,6 @@ export function isActive(action, root = layout()) {
   return Boolean(panel && !panel.hidden && stack?.active === action.target);
 }
 
-// The layout's buttons, skipping malformed ones and repeated IDs.
 export function buttons(config, root = layout(), installed = null) {
   const own = Array.isArray(config.buttons) ? config.buttons : [];
   const ids = new Set();

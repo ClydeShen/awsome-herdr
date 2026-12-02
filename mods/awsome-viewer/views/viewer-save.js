@@ -7,17 +7,12 @@ import { trimTrailing, withFinalNewline } from "../files/edits.js";
 import { DRAFT_MS } from "./viewer-shared.js";
 
 export const viewerSaveMethods = {
-  // Ctrl+S. The file goes back with its own line endings and byte order mark, and only if it
-  // is still what was read: writeTextFile refuses a file that changed since.
-  // `after(cx)` runs once the file is written.
   save(cx, after) {
     if (!this.code || !this.editable() || (!this.dirty() && !this.deleted)) return;
     this.cleanOnSave();
     this.write(cx, this.deleted ? null : this.raw, after);
   },
 
-  // The save-time cleanups (Trim trailing whitespace, Insert final newline). They go into the
-  // editor as one undo step, with the cursor kept, so the file on disk is what the editor shows.
   cleanOnSave() {
     const value = this.code.value();
     let next = value;
@@ -51,8 +46,6 @@ export const viewerSaveMethods = {
     });
   },
 
-  // A refused write: if the file on disk is no longer what was read, ask before replacing it;
-  // anything else (no permission, a full disk) says why.
   async saveRefused(cx, file, expected, after, error) {
     let now;
     try {
@@ -71,7 +64,6 @@ export const viewerSaveMethods = {
     });
   },
 
-  // Unsaved edits are about to go: Save, Don't save (back to the file as read) or Cancel.
   askToLetGo(cx, done, cancel) {
     this.ask("unsaved", baseName(this.file.path), (choice, cx) => {
       if (choice === "yes") this.save(cx, done);
@@ -86,17 +78,11 @@ export const viewerSaveMethods = {
     });
   },
 
-  // Draft file operations run one after another, so a write and a later delete can't land out
-  // of order: a delete that overtook a write would leave a draft of edits already saved.
   draftWork(job) {
     this.draftJob = (this.draftJob ?? Promise.resolve()).then(job, job);
     return this.draftJob;
   },
 
-  // Unsaved edits are copied to a draft as you type, not only when the viewer closes: at quit,
-  // Herdr gives close() too little time to be sure a write finishes.
-  // A change (or a line-ending change) arms one write, DRAFT_MS later, and a write that is already
-  // armed takes the change too, since it reads the text when it runs.
   armDraft(cx) {
     if (this.draftTimer) return;
     this.draftTimer = cx.timer.after(DRAFT_MS, () => {
@@ -124,8 +110,6 @@ export const viewerSaveMethods = {
     this.draftWork(() => deleteDraft(file));
   },
 
-  // Puts a draft back into the editor. `raw` stays the text the draft was made from, so if the
-  // file changed since, saving finds it and asks before overwriting.
   restoreDraft(file, draft, disk) {
     const saved = splitText(draft.raw ?? "");
     Object.assign(this, {
@@ -141,16 +125,13 @@ export const viewerSaveMethods = {
     });
     this.code = this.newCode(file, draft.text);
     this.draftText = draft.text;
-    this.draftAt = Date.now();
-    // A tab the preview column handed its edits to says nothing; anything else tells you.
+
     const entry = this.viewerEntry();
     if (entry?.carry) this.setViewer(this.viewerId, { carry: false });
     else if (entry?.silentDraft) this.setViewer(this.viewerId, { silentDraft: false });
     else notify({ title: `Restored unsaved changes to ${baseName(file.path)}`, level: "info" });
   },
 
-  // Silently save unsaved edits in the preview column when switching spaces, so returning
-  // restores them without prompting.
   stashSlotDraft() {
     if (!this.code || !this.editable() || !this.dirty()) return;
     const file = this.file;
@@ -164,8 +145,6 @@ export const viewerSaveMethods = {
     this.eol = this.baseEol;
   },
 
-  // The preview column's edits go to the new tab through a draft; the column goes back to the
-  // file as it is on disk, so it never asks about edits it no longer holds.
   async handOverEdits() {
     const file = this.file;
     const { raw, eol } = this;

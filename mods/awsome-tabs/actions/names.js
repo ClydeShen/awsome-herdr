@@ -1,23 +1,13 @@
-// Auto names: a tab follows what runs in it. An agent takes its terminal's title as Herdr gives
-// it, a shell its folder, another program its name. The names this mod set are kept in
-// `shared("awsome-tabs.names")`, so a name that differs from them is the person's own and is
-// left alone; renaming a tab to nothing hands it back. Logic only: follow() in render plans,
-// and the renames are issued from a later() task, never in render.
 import { spaces, panes, run, shared, setShared, home, checking } from "herdr";
 
 export const NAMES_KEY = "awsome-tabs.names";
 
-// Herdr applies a rename a moment later. A request is waited for this long, then asked again
-// if the tab still shows the name before it.
 const RETRY_MS = 2000;
-// A closed tab's record is kept this long, so a moment where Herdr lists fewer tabs (startup,
-// restore) doesn't forget which names the person typed.
+
 const FORGET_MS = 10000;
-// Longer names are cut, so the name asked for is the name Herdr keeps.
+
 const MAX_LENGTH = 80;
 
-// How long until a kept record needs another plan: a rename's retry, or a closed tab's
-// forgetting. Null when no record waits on time.
 function nextNameWake(records, now) {
   let wait = null;
   const soon = (ms) => {
@@ -30,7 +20,6 @@ function nextNameWake(records, now) {
   return wait;
 }
 
-// One line, single spaces, no longer than MAX_LENGTH; null when nothing is left.
 export function cleanName(text) {
   if (typeof text !== "string") return null;
   const name = text.replace(/\s+/g, " ").trim();
@@ -38,15 +27,13 @@ export function cleanName(text) {
   return name.length > MAX_LENGTH ? `${name.slice(0, MAX_LENGTH - 1).trimEnd()}…` : name;
 }
 
-// An agent's title without the status glyph some agents put in front of it while they work
-// (✳, ✻, ·, a braille spinner), so the tab isn't renamed on every frame.
 function titleText(title, pane) {
   const text = String(title ?? "")
     .replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}~/]+/u, "")
     .replace(/^\[ [!.] \] /, "")
     .trim();
   if (!text || text === pane?.terminal || text.includes("@") || text.toLowerCase() === pane?.program?.key) return null;
-  // A path is location, not a useful tab topic.
+
   if (/^[~/]|^[A-Za-z]:\\/.test(text)) return null;
   return cleanName(text);
 }
@@ -61,7 +48,6 @@ function homeFolder() {
 
 const cleanPath = (path) => (typeof path === "string" ? path.replace(/\/+$/, "") : null);
 
-// A folder's last part, ~ at home and / at the root; null with no folder.
 export function folderName(cwd, homePath = homeFolder()) {
   if (!cwd) return null;
   const path = cleanPath(cwd);
@@ -70,8 +56,6 @@ export function folderName(cwd, homePath = homeFolder()) {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-// A title that only says where the agent is: the folder, its path, or a short mark and the
-// folder ("π - lantern").
 function onlyFolder(title, cwd, folder) {
   if (!folder) return false;
   if (title === folder || title === cleanPath(cwd)) return true;
@@ -79,9 +63,6 @@ function onlyFolder(title, cwd, folder) {
   return Boolean(marked && marked[2] === folder);
 }
 
-// What a pane would call its tab, and how strongly. An agent's title is its topic, unless it's
-// empty or only its folder, and then the agent goes by its name. A mod's pane has no program,
-// so it names nothing.
 function paneName(pane, homePath) {
   const program = pane.program;
   if (!program) return null;
@@ -94,8 +75,6 @@ function paneName(pane, homePath) {
   return { name: topic ? title : name, rank: 3 };
 }
 
-// The name a tab's panes give it, and every name it could have had from them, so a tab named
-// before this mod knew it can be told from one the person named.
 function tabWants(tabPanes, homePath) {
   let best = null;
   const known = new Set();
@@ -109,13 +88,9 @@ function tabWants(tabPanes, homePath) {
   return { name: best?.name ?? null, known };
 }
 
-// What to ask Herdr for now. records: tab ID → { auto: the name this mod set } or
-// { manual: true }, with { pending, at } while a rename is on its way and { gone } once the tab
-// has closed. They're shared, so every copy of the bar waits for the same request. Returns the
-// renames and the records to keep, without changing what it was given.
 export function planNames(allSpaces, allPanes, records, now, homePath = homeFolder()) {
   const tabs = allSpaces.flatMap((space) => space.tabs ?? []);
-  // Herdr lists no tabs only while it starts or restores, so nothing is decided then.
+
   if (!tabs.length) return { renames: [], records };
   const byTab = new Map();
   for (const pane of allPanes) {
@@ -135,10 +110,7 @@ export function planNames(allSpaces, allPanes, records, now, homePath = homeFold
       else if (now - record.at < RETRY_MS) {
         next[tab.id] = record;
         continue;
-      }
-      // The rename didn't land: ask again if the tab still shows the name before it, else the
-      // person renamed it meanwhile.
-      else if (current === before) record = before === null ? undefined : { auto: before };
+      } else if (current === before) record = before === null ? undefined : { auto: before };
       else record = current === null ? undefined : { manual: true };
     }
     if (!tab.named) record = undefined;
@@ -171,9 +143,7 @@ function withoutKeys(record, keys) {
 }
 
 export const nameMethods = {
-  // Called from follow() in render: plans, and queues the renames and the save with later().
   nameTabs(cx) {
-    // Until the installed settings are read, auto_name may be off.
     if (checking() || !this.settingsReady || !this.settings.tabs.auto_name) return;
     const now = Date.now();
     const saved = shared(NAMES_KEY) ?? {};
@@ -190,7 +160,6 @@ export const nameMethods = {
     }
   },
 
-  // Runs in its own task: plans again on the data as it is then, issues the renames, and saves.
   applyNames() {
     const saved = shared(NAMES_KEY) ?? {};
     const { renames, records } = planNames(spaces(), panes(), saved, Date.now());

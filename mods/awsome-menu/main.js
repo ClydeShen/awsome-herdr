@@ -1,18 +1,3 @@
-// Awsome Menu: the space menu (right-click a space in the sidebar) and the tab bar's + menu.
-// The menus (docs/REQUIREMENTS.md §4.2.3, §4.2.6):
-//   props { scope: "space", space }    Terminals, Agents, worktree, then the space's own actions
-//   props { scope: "plus", space }     Terminals, Agents, worktree, for the shown space
-//   props { scope: "spaces", spaces }  several selected spaces: Appearance, Group, Copy path, Close
-//   props { scope: "group", group }    a group's header: Rename, Appearance, Collapse, Ungroup
-//   props { scope: "statusline", item, title, choices }   a status-bar item's choices (awsome-statusline)
-//   props { scope: "agent", terminal }   a running agent's menu, right-click in awsome-sidebar (§4.2.7)
-// and what their items open (not menus, so Esc or a click outside is the way back):
-//   props { scope: "looks", spaces | groups }   the Appearance picker (picker.js)
-//   props { scope: "close", spaces }   the confirmation for closing several spaces (confirm.js)
-//   props { scope: "killagent", terminal }   the confirmation for closing a working agent (confirm.js)
-// Opened by awsome-sidebar and awsome-tabs as a frameless popup; the last size it measured is
-// kept in shared("awsome-menu.size") so the next popup opens at the right size.
-
 import { View, div } from "gpui-kit";
 import { spaces, panes, agents, terminals, knownAgents, run, openOverlay, closeOverlay, props, window, exec, notify, shared, setShared, checking } from "herdr";
 import { menuView, menuFrame, menuNav, keyFor, tidy } from "./menu.js";
@@ -27,47 +12,33 @@ const SHELL = "icons/shell.svg";
 const MONO = "JetBrains Mono";
 const BACKSLASH = String.fromCharCode(92);
 const DEFAULT_SETTINGS = { terminals: { hide: [], extra: [] } };
-// The scopes that are menus; the others are what a menu item opens (scripts/ui-check.py C10).
+
 const MENUS = ["space", "plus", "spaces", "group", "statusline", "agent"];
-// A space's look (color and icon), kept by folder and machine so it outlives the space
-// (awsome-sidebar draws it). The colors are the names Herdr's space.colors uses.
+
 const LOOKS = "awsome-sidebar.looks";
 const lookKey = (s) => `${s.machine ?? ""}|${s.folder ?? ""}`;
-// The groups of the sidebar's spaces (awsome-sidebar/views/groups.js draws and edits them):
-// { list: [{ id, name, color, folded, machine }], of: { "machine|folder": group id } }.
+
 const GROUPS = "awsome-sidebar.groups";
 const groupData = () => {
   const g = shared(GROUPS) ?? {};
   return { list: Array.isArray(g.list) ? g.list : [], of: g.of && typeof g.of === "object" ? g.of : {} };
 };
-// What this menu asks another mod to do (docs/REQUIREMENTS.md §4.0). It writes only its own entry in
-// the owner's `<owner>.requests` table; the owner does the work and writes its own keys. n is later
-// than this entry's last one even when two requests come in the same millisecond.
+
 function request(owner, body) {
   const table = shared(`${owner}.requests`) ?? {};
   const n = Math.max(Date.now(), (table[NAME]?.n ?? 0) + 1);
   setShared(`${owner}.requests`, { ...table, [NAME]: { ...body, n } });
 }
-// The ids of the spaces, as a request names them.
+
 const ids = (list) => list.map((s) => s.id);
 
-// The discovered shells and agents are cached per machine for this long; a menu open within it
-// shows the cache and starts no process (REQUIREMENTS 4.0, budget item 3).
 const CACHE_TTL = 10 * 60 * 1000;
-// Per copy of this mod: when each machine's discovery last ran, and the folders known to be Git
-// repositories. Only a positive answer is kept for a folder: one that is not a repository yet may
-// become one, and then it must be asked again.
-// Caches shared by every copy of this mod: each open of the menu is a new copy, and asking the
-// machine again on every open is what made it slow. Plain data, no host calls, like the official
-// Files mod's module-level `scans` cache (herdr-app defaults/mods/files/main.js).
+
 const checked = new Map();
 const repos = new Set();
 const slimAgents = (list) => list.map(({ key, name, icon, tint, run: argv, installed }) => ({ key, name, icon, tint, run: argv, installed }));
 const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-// The popup's layout report, read by scripts/ui-open-check.py. The stamp `at` alone does not count as
-// a change, so the report is written only when the scope or the size changed.
-// scripts/ui-open-check.py waits for a fresh report after each open. Each open is a new copy, so the
-// first report of a copy is always written; after that only a change of scope or size is.
+
 function reportRendered(view, value) {
   const { at: _now, ...now } = value;
   const { at: _was, ...was } = shared(`${NAME}.rendered`) ?? {};
@@ -76,16 +47,11 @@ function reportRendered(view, value) {
   setShared(`${NAME}.rendered`, value);
 }
 
-// Where a space is now: its first terminal's live folder, else where it was made (as Herdr's menu does).
 function place(s) {
   const tabs = new Set((s?.tabs ?? []).map((t) => t.id));
   return panes().find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s?.folder || "";
 }
 
-// The shells on this machine, in a fixed order. Windows: where.exe and wsl -l -q (UTF-16);
-// macOS and Linux: /etc/shells. The default one starts with a plain tab.new, as Herdr's + does.
-// On another machine (`on`), its own shells are read with POSIX commands; when that fails, the one
-// entry left is its default terminal, which that machine chooses.
 async function discoverTerminals(on, cwd) {
   const platform = window()?.platform;
   const out = [];
@@ -132,8 +98,6 @@ async function discoverTerminals(on, cwd) {
   return out;
 }
 
-// One agent as the agent menu needs it, from one read of agents(), terminals() and panes(). A
-// sub-agent without a pane is in terminals() only. Null when no such agent is running.
 function readAgent(address) {
   const agent = agents().find((a) => a.address === address) ?? null;
   const terms = terminals();
@@ -155,7 +119,6 @@ function readAgent(address) {
   };
 }
 
-// The confirmation for closing a working or blocked agent: what closing does to it.
 const killText = (status) => ({ names: [], note: status === "blocked" ? "It needs you. Closing stops it." : "It is working. Closing stops it." });
 
 export default class AwsomeMenu extends View {
@@ -163,8 +126,7 @@ export default class AwsomeMenu extends View {
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.nav = { at: -1, open: null, subAt: -1 };
-    // Cached per machine, so a remote space never shows this machine's terminals or agents. The
-    // menu shows the cache at once; the discovery runs again only when the cache is older than CACHE_TTL.
+
     const s = this.space();
     const machineKey = s?.machine ?? "local";
     const entry = (shared(`${NAME}.cache`) ?? {})[machineKey] ?? null;
@@ -177,8 +139,7 @@ export default class AwsomeMenu extends View {
     this.agents = entry?.agents ?? null;
     this.git = repos.has(repoKey) ? true : null;
     this.settings = DEFAULT_SETTINGS;
-    // herdr-app check runs init too: start no discovery while checking. The agent menu reads what it
-    // needs when it renders, so it starts none either.
+
     if (checking() || this.scope() === "agent") return;
     cx.spawn(async (cx) => {
       this.settings = (await loadSettings(NAME, DEFAULT_SETTINGS)).settings;
@@ -217,7 +178,6 @@ export default class AwsomeMenu extends View {
     return spaces().find((s) => s.id === id) ?? spaces().find((s) => s.active) ?? null;
   }
 
-  // Closes the popup. (Not close(): that name is Herdr's cleanup hook.)
   dismiss() {
     closeOverlay(props().overlay);
   }
@@ -227,21 +187,17 @@ export default class AwsomeMenu extends View {
     return [...MENUS, "looks", "close", "killagent"].includes(s) ? s : "plus";
   }
 
-  // The spaces a "spaces", "looks" or "close" popup is about, in Herdr's order.
   chosen() {
     const ids = new Set(props()?.spaces ?? (props()?.space ? [props().space] : []));
     return spaces().filter((s) => ids.has(s.id));
   }
 
-  // Opens the Appearance picker for these spaces where the pointer is. A space in a group has the
-  // group's color, so it is offered the icons only.
   openLooks(list) {
     const of = groupData().of;
     const parts = { colors: list.some((s) => !of[lookKey(s)]), icons: true };
     openOverlay({ mod: NAME, kind: "popup", frame: "none", at: "pointer", ...pickerFrame(parts), props: { scope: "looks", spaces: list.map((s) => s.id) } });
   }
 
-  // The same for a group: its color only.
   openGroupLooks(id) {
     openOverlay({
       mod: NAME,
@@ -253,10 +209,6 @@ export default class AwsomeMenu extends View {
     });
   }
 
-  // ── Groups ────────────────────────────────────────────────────────────────
-
-  // The Group submenu: the groups on these spaces' machine (the current one ticked), a new one,
-  // and the way out. Spaces on different machines can't share a group.
   groupEntry(list) {
     const d = groupData();
     const machine = list[0]?.machine ?? null;
@@ -285,7 +237,6 @@ export default class AwsomeMenu extends View {
     };
   }
 
-  // A group header's menu.
   groupEntries() {
     const g = groupData().list.find((x) => x.id === props()?.group);
     if (!g) return [];
@@ -303,15 +254,12 @@ export default class AwsomeMenu extends View {
     ]);
   }
 
-  // Sends a pick to the sidebar, for every chosen space (or every chosen group). Picking the icon the
-  // spaces already share takes it away; that is decided by the sidebar, which keeps the looks.
   pick(kind, value) {
     const gs = props()?.groups;
     if (gs?.length) request("awsome-sidebar", { kind: "groupColor", groups: gs, value });
     else request("awsome-sidebar", { kind: "look", spaces: ids(this.chosen()), part: kind, value });
   }
 
-  // The color and icon all chosen spaces share (null where they differ or have none).
   current(list) {
     const gs = props()?.groups;
     if (gs?.length) return { color: groupData().list.find((g) => g.id === gs[0])?.color ?? null, icon: null };
@@ -321,7 +269,6 @@ export default class AwsomeMenu extends View {
     return { color: same("color"), icon: same("icon") };
   }
 
-  // Several spaces' menu: what applies to all of them at once.
   manyEntries() {
     const list = this.chosen();
     const paths = list.map(place).filter(Boolean);
@@ -357,13 +304,11 @@ export default class AwsomeMenu extends View {
     ]);
   }
 
-  // What the close confirmation says: the names, and how many agents are still at work.
   closeText(list) {
     const busy = list.flatMap((s) => s.tabs ?? []).filter((t) => t.status === "working" || t.status === "blocked").length;
     return { names: list.map((s) => s.name), note: busy ? `${busy} ${busy === 1 ? "agent is" : "agents are"} still working.` : null };
   }
 
-  // A running agent's menu (§4.2.7): the items come from agent-entries.js, the facts from one read.
   agentEntries() {
     const terminal = props()?.terminal;
     const r = readAgent(terminal);
@@ -376,7 +321,6 @@ export default class AwsomeMenu extends View {
     });
   }
 
-  // What an agent menu item does. Close asks first when the agent is working or blocked.
   agentAct(e, terminal, r, cx) {
     const { pane, pinned, cwd } = r.facts;
     if (e.act === "focus") run("agent.focus", { terminal });
@@ -400,8 +344,6 @@ export default class AwsomeMenu extends View {
     }
   }
 
-  // A status-bar item's choices (awsome-statusline opens this). A choice's check mark says what is
-  // on now; picking one writes it back to the bar's click.
   statusEntries() {
     const p = props();
     return tidy([
@@ -543,7 +485,7 @@ export default class AwsomeMenu extends View {
               : this.entries();
     const size = menuFrame(entries);
     const known = shared(`${NAME}.size`) ?? {};
-    // The write waits until this render is over, so it does not set off another render.
+
     if (known[scope]?.width !== size.width || known[scope]?.height !== size.height) {
       cx.spawn(async (_cx) => {
         await null;
@@ -663,7 +605,6 @@ Object.assign(AwsomeMenu.prototype, {
       );
   },
 
-  // The confirmation for closing a working or blocked agent (§4.2.7). Enter closes it, Esc keeps it.
   renderKillAgent() {
     const terminal = props()?.terminal;
     const r = readAgent(terminal);
@@ -698,7 +639,6 @@ Object.assign(AwsomeMenu.prototype, {
   },
 });
 
-// The space's folder in the system file manager.
 async function revealFolder(abs) {
   const platform = window()?.platform;
   const opt = { cwd: abs, timeout: 10000 };

@@ -307,12 +307,11 @@ def c5_shared():
 
 
 def c6_english():
-    """Interface text is English: no Chinese or Japanese in strings."""
+    """Mod JS files are English-only: no Chinese or Japanese characters in strings or comments."""
     for path, src in mod_js():
-        for i, line in enumerate(strip_comments(src).split("\n"), 1):
-            for lit in re.findall(r"""(["'`])((?:\\.|(?!\1).)*)\1""", line):
-                if CJK.search(lit[1]):
-                    fail("C6", "L4", f"{path}:{i} has non-English text in a string: {lit[1][:40]!r}", "write interface text in English")
+        for i, line in enumerate(src.split("\n"), 1):
+            if CJK.search(line):
+                fail("C6", "L4", f"{path}:{i} has non-English CJK text", "write all mod code, strings, and comments in English")
 
 
 PROPER = {"File", "Explorer", "Finder", "Recycle", "Bin", "Git", "GitHub", "Herdr", "PowerShell", "Windows", "WSL", "Command", "Prompt",
@@ -1048,7 +1047,176 @@ def c27_no_project_tool_exec():
             fail("C27", "U2", f"{path}:{line} invokes a project formatter/linter via exec()", "mods consume external project state only; never run formatters/linters")
 
 
-CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers, c21_checking_guard, c22_git_no_optional_locks, c23_english_docs, c24_no_local_paths, c25_oxlint_hygiene, c26_layout_and_manifests, c27_no_project_tool_exec]
+DIRECTIVE_COMMENT_RE = re.compile(r"^/(?:/|\*)\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?\b.*--\s+\S+")
+REGEX_PREFIX_KW = {"return", "case", "throw", "in", "of", "typeof", "void", "delete", "new", "yield", "await", "else", "do"}
+REGEX_PREFIX_PUNCT = set("([{,;:?!=&|^~+-*%<>")
+
+
+def iter_js_comments(src):
+    """Yield (line_no, raw_comment) for every // or /* */ comment in JS source."""
+    n = len(src)
+    i = 0
+    last_tok_kind = "start"
+    tmpl_stack = []
+    while i < n:
+        ch = src[i]
+        if tmpl_stack and tmpl_stack[-1] == "tmpl":
+            if ch == "\\":
+                i += 2
+            elif ch == "`":
+                tmpl_stack.pop()
+                last_tok_kind = "other"
+                i += 1
+            elif src.startswith("${", i):
+                tmpl_stack.append("${")
+                last_tok_kind = "punct"
+                i += 2
+            else:
+                i += 1
+            continue
+        if ch.isspace():
+            i += 1
+            continue
+        if src.startswith("//", i):
+            j = src.find("\n", i)
+            end = n if j < 0 else j
+            yield src[:i].count("\n") + 1, src[i:end]
+            i = end
+            continue
+        if src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            end = n if j < 0 else j + 2
+            yield src[:i].count("\n") + 1, src[i:end]
+            i = end
+            continue
+        if ch in ('"', "'"):
+            i += 1
+            while i < n:
+                if src[i] == "\\":
+                    i += 2
+                elif src[i] == ch or src[i] == "\n":
+                    i += 1
+                    break
+                else:
+                    i += 1
+            last_tok_kind = "other"
+            continue
+        if ch == "`":
+            tmpl_stack.append("tmpl")
+            i += 1
+            continue
+        if ch == "{" and tmpl_stack:
+            tmpl_stack.append("{")
+            last_tok_kind = "punct"
+            i += 1
+            continue
+        if ch == "}" and tmpl_stack:
+            top = tmpl_stack.pop()
+            if top != "${":
+                last_tok_kind = "punct"
+            i += 1
+            continue
+        if ch == "/" and last_tok_kind in ("start", "punct", "kw"):
+            j = i + 1
+            in_class = False
+            while j < n:
+                rc = src[j]
+                if rc == "\\":
+                    j += 2
+                elif rc == "[":
+                    in_class = True
+                    j += 1
+                elif rc == "]":
+                    in_class = False
+                    j += 1
+                elif rc == "/" and not in_class:
+                    j += 1
+                    while j < n and src[j].isalpha():
+                        j += 1
+                    break
+                elif rc == "\n":
+                    break
+                else:
+                    j += 1
+            i = j
+            last_tok_kind = "other"
+            continue
+        if ch.isalpha() or ch in ("_", "$"):
+            j = i + 1
+            while j < n and (src[j].isalnum() or src[j] in ("_", "$")):
+                j += 1
+            last_tok_kind = "kw" if src[i:j] in REGEX_PREFIX_KW else "other"
+            i = j
+            continue
+        if ch.isdigit():
+            j = i + 1
+            while j < n and (src[j].isalnum() or src[j] in (".", "_")):
+                j += 1
+            last_tok_kind = "other"
+            i = j
+            continue
+        if src.startswith("=>", i):
+            last_tok_kind = "punct"
+            i += 2
+            continue
+        if src.startswith("++", i) or src.startswith("--", i):
+            last_tok_kind = "other"
+            i += 2
+            continue
+        last_tok_kind = "punct" if ch in REGEX_PREFIX_PUNCT else "other"
+        i += 1
+
+
+def test_mjs():
+    out = []
+    for r, _, files in os.walk(P("tests")):
+        for f in sorted(files):
+            if f.endswith(".mjs"):
+                full = os.path.join(r, f)
+                out.append((os.path.relpath(full, ROOT).replace(chr(92), "/"), open(full, encoding="utf-8").read()))
+    return out
+
+
+def c28_no_comments():
+    """Keep mods/**/*.js and tests/**/*.mjs free of non-directive comments (convert rules to checks or docs)."""
+    for path, src in list(mod_js()) + test_mjs():
+        for line, comment in iter_js_comments(src):
+            if not DIRECTIVE_COMMENT_RE.match(comment.strip()):
+                fail("C28", "U23", f"{path}:{line} contains a non-directive comment ({comment.strip()[:50]!r})",
+                     "remove the comment; make the code self-documenting or promote the rule to docs/checks")
+                break
+
+
+def c29_no_overlay_close_in_teardown():
+    """View.close() is Herdr's teardown hook and must not call closeOverlay(); use dismiss()."""
+    for path, src in mod_js():
+        code = mask(src)
+        for start, end in method_spans(code, "close"):
+            body = code[start:end]
+            m = re.search(r"\bcloseOverlay\s*\(", body)
+            if m:
+                line = code[: start + m.start()].count("\n") + 1
+                fail("C29", "R1.14", f"{path}:{line} calls closeOverlay() inside close() teardown hook",
+                     "move closeOverlay() to dismiss(); close() is for watcher/timer cleanup only")
+
+
+WIDGET_NEW_RE = re.compile(r"\b(?:InputState|TextareaState|ScrollHandle|VirtualListScrollHandle|EditorState)\.new\s*\(")
+
+
+def c30_no_render_widget_creation():
+    """Never allocate stateful GPUI widget handles/states inside render()."""
+    for path, src in mod_js():
+        code = mask(src)
+        for start, end in method_spans(code, "render"):
+            body = code[start:end]
+            m = WIDGET_NEW_RE.search(body)
+            if m:
+                line = code[: start + m.start()].count("\n") + 1
+                fail("C30", "R1.15", f"{path}:{line} creates stateful widget ({m[0].rstrip('(')}) inside render()",
+                     "create InputState/ScrollHandle/EditorState once in init() or an action handler, never in render()")
+
+
+CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers, c21_checking_guard, c22_git_no_optional_locks, c23_english_docs, c24_no_local_paths, c25_oxlint_hygiene, c26_layout_and_manifests, c27_no_project_tool_exec, c28_no_comments, c29_no_overlay_close_in_teardown, c30_no_render_widget_creation]
 
 
 def main():

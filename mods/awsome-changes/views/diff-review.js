@@ -1,4 +1,3 @@
-// Inline diff review interactions, draft comment box, and pending-comment notes (docs/REQUIREMENTS.md 4.10).
 import { div } from "gpui-kit";
 import { h_flex, v_flex, TextareaState, VirtualListScrollHandle } from "gpui-base";
 import { agents, theme } from "herdr";

@@ -1,10 +1,8 @@
-// The Files tree's drawing: the buttons, the selection bar, the rows, the Git summary, the footer and the confirmation and menu views.
-// Mixed into FileTree.prototype (see main.js); `this` is the tree.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, settings, closeOverlay, props, setShared } from "herdr";
-import { menuView, menuKey } from "./menu.js"; // shared awsome-* menu (identical copies in each mod)
-import { confirmView, confirmKey } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
+import { menuView, menuKey } from "./menu.js";
+import { confirmView, confirmKey } from "./confirm.js";
 import { gitColor, GIT_WORD } from "./git-status.js";
 import { editRow } from "./editrow.js";
 import { join, formatSize, stamp, fullStamp, rowDisplay, isRecentFile } from "./util.js";
@@ -12,7 +10,6 @@ import { menuEntries, askSend, sendAsk, sendToAgent, trashAsk } from "./menu-ent
 import { NAME, UI, ROW, MSG, PANEL as P, grouped, CHAR, summaryFit, iconOf, codeFont } from "./look.js";
 
 export const drawMethods = {
-  // ── drawing ──────────────────────────────────────────────────────────────────────────
   button(id, label, tip, on, onClick, t, _R) {
     return div()
       .id(id)
@@ -37,8 +34,6 @@ export const drawMethods = {
       .child(label);
   },
 
-  // The keyboard cursor: a 1px accent ring inside the row, only while this list has the keyboard
-  // (docs/REQUIREMENTS.md section 2.3).
   ringed(rel) {
     return rel === this.cursor && !this.file && !this.typing && this.handle.is_focused();
   },
@@ -46,8 +41,6 @@ export const drawMethods = {
     return div().absolute().inset_0().rounded(R).border_1().border_color(t.accent);
   },
 
-  // Two or more rows selected: how many, and what can be done to all of them. docs/REQUIREMENTS.md
-  // section 4.4a: 32 high (the title row's grid), 24px ghost buttons, 8px sides, 4px between.
   selectionBar(t) {
     const pill = (id, label, caret, fn) =>
       h_flex()
@@ -141,9 +134,7 @@ export const drawMethods = {
           ? stamp(e.mtime)
           : "";
     const selected = this.sel.has(rel);
-    // The tooltip says only what the row doesn't (docs/REQUIREMENTS.md §2.5, RULES.md L20): the
-    // status in words (the row shows it by color), a folder's contents and totals (a folder row
-    // shows neither), the time when the row isn't showing it, and the path only if the name is cut off.
+
     const held = counts
       ? [
           [counts[0], "new"],
@@ -172,70 +163,67 @@ export const drawMethods = {
     ]
       .filter(Boolean)
       .join(" · ");
-    return (
-      h_flex()
-        .id(`ft-${rel}`)
-        .h(P.tree)
-        .flex_none()
-        .relative()
-        .pl(P.rowPx + depth * P.indent)
-        .pr(P.rowPx)
-        .gap(P.treeGap)
-        .items_center()
-        .rounded(P.radius)
-        .when(!this.drag?.active, (el) => el.cursor_pointer())
-        .when(Boolean(tip), (el) => el.tooltip(tip))
-        .when(selected, (el) => el.bg(t.selected))
-        .when(!selected, (el) => el.hover((s) => s.bg(t.hover)))
-        .when(this.ringed(rel), (el) => el.child(this.ring(t, Math.min(R, 4))))
-        // The drop target folder: a 1px accent outline on the selection's rectangle (drag-move.js).
-        .when(this.isDragTarget(rel), (el) => el.child(div().absolute().inset_0().rounded(P.radius).border_1().border_color(t.accent)))
-        .children(
-          Array.from({ length: depth }, (_, d) =>
-            div()
-              .absolute()
-              .left(P.rowPx + d * P.indent + P.chevron / 2)
-              .top(0)
-              .bottom(0)
-              .w(1)
-              .bg(t.border),
-          ),
-        )
-        .child(
-          e.dir
-            ? svg(UI(`caret-${open ? "down" : "right"}`))
-                .size(12)
-                .flex_none()
-                .text_color(t.dim)
-            : div().w(12).flex_none(),
-        )
-        .child(
-          image(iconOf(this.fileIcons, rel, e.dir, open, settings().dark !== false))
-            .size(16)
-            .flex_none(),
-        )
-        .when(recent, (el) => el.child(div().size(5).flex_none().rounded_full().bg(t.accent)))
-        .child(
+    return h_flex()
+      .id(`ft-${rel}`)
+      .h(P.tree)
+      .flex_none()
+      .relative()
+      .pl(P.rowPx + depth * P.indent)
+      .pr(P.rowPx)
+      .gap(P.treeGap)
+      .items_center()
+      .rounded(P.radius)
+      .when(!this.drag?.active, (el) => el.cursor_pointer())
+      .when(Boolean(tip), (el) => el.tooltip(tip))
+      .when(selected, (el) => el.bg(t.selected))
+      .when(!selected, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(this.ringed(rel), (el) => el.child(this.ring(t, Math.min(R, 4))))
+
+      .when(this.isDragTarget(rel), (el) => el.child(div().absolute().inset_0().rounded(P.radius).border_1().border_color(t.accent)))
+      .children(
+        Array.from({ length: depth }, (_, d) =>
           div()
-            .flex_1()
-            .min_w(0)
-            .truncate()
-            .font_family(codeFont())
-            .text_color(nameColor)
-            .when(status === "D" && !e.dir, (el) => el.line_through())
-            .child(e.name + (e.link ? " ↪" : "")),
-        )
-        .when(Boolean(meta), (el) => el.child(div().flex_none().text_size(11).text_color(t.muted).child(meta)))
-        .when(Boolean(shownLoc?.[0]), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`+${shownLoc[0]}`)))
-        .when(Boolean(shownLoc?.[1]), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi1).child(`−${shownLoc[1]}`)))
-        .when(this.statusLetter && !e.dir && Boolean(status), (el) =>
-          el.child(div().flex_none().w(10).text_size(P.secondary).font_semibold().text_color(gc).child(status)),
-        )
-        .when(!counts && !status && ignored, (el) => el.child(div().flex_none().w(10).text_size(11).text_color(t.dim).child("⊘")))
-    );
+            .absolute()
+            .left(P.rowPx + d * P.indent + P.chevron / 2)
+            .top(0)
+            .bottom(0)
+            .w(1)
+            .bg(t.border),
+        ),
+      )
+      .child(
+        e.dir
+          ? svg(UI(`caret-${open ? "down" : "right"}`))
+              .size(12)
+              .flex_none()
+              .text_color(t.dim)
+          : div().w(12).flex_none(),
+      )
+      .child(
+        image(iconOf(this.fileIcons, rel, e.dir, open, settings().dark !== false))
+          .size(16)
+          .flex_none(),
+      )
+      .when(recent, (el) => el.child(div().size(5).flex_none().rounded_full().bg(t.accent)))
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .font_family(codeFont())
+          .text_color(nameColor)
+          .when(status === "D" && !e.dir, (el) => el.line_through())
+          .child(e.name + (e.link ? " ↪" : "")),
+      )
+      .when(Boolean(meta), (el) => el.child(div().flex_none().text_size(11).text_color(t.muted).child(meta)))
+      .when(Boolean(shownLoc?.[0]), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`+${shownLoc[0]}`)))
+      .when(Boolean(shownLoc?.[1]), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi1).child(`−${shownLoc[1]}`)))
+      .when(this.statusLetter && !e.dir && Boolean(status), (el) =>
+        el.child(div().flex_none().w(10).text_size(P.secondary).font_semibold().text_color(gc).child(status)),
+      )
+      .when(!counts && !status && ignored, (el) => el.child(div().flex_none().w(10).text_size(11).text_color(t.dim).child("⊘")));
   },
 
-  // Branch, totals, a bar of modified / new / deleted, and its legend (§2.9, §4.3a).
   summary(t) {
     const g = this.git;
     if (!g.top)
@@ -268,8 +256,7 @@ export const drawMethods = {
     const countsText = parts.map(([n, , word]) => `${grouped(n)} ${word}`).join(" · ");
     const full = [countsText, totalTexts.join(" ")].filter(Boolean).join(" · ");
     const room = Math.max(40, this.width - 2 * P.px - 2 * (parts.length - 1));
-    // §2.9: no branch here (the sidebar row and the status bar show it); the counts, the totals, the bar.
-    // Clicking the summary opens Git's Changes view (§2.9 "摘要可以点"): the same switch as the Git button.
+
     return v_flex()
       .id("ft-summary")
       .flex_none()
@@ -388,7 +375,6 @@ export const drawMethods = {
       .child(menuView({ id: "ft-menu", entries, at: this.at, run }));
   },
 
-  // The confirmation for Move to Trash. Confirm hands the work back to the tree (handOff).
   renderTrash() {
     const close = () => closeOverlay(props().overlay);
     const { root, rels } = this.trash;

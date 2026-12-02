@@ -1,5 +1,3 @@
-// The Files tree's keyboard: the cursor, folder navigation (up, into, follow) and the key commands from keys.json.
-// Mixed into FileTree.prototype (see main.js); `this` is the tree.
 import { window } from "herdr";
 import { undoLast } from "./editundo.js";
 import { dirOf, join } from "./util.js";
@@ -7,7 +5,6 @@ import { copy, sendToAgent, askSend, openExternal } from "./menu-entries.js";
 import { VIEWS } from "./look.js";
 
 export const keyMethods = {
-  // ── keyboard ─────────────────────────────────────────────────────────────────────────
   move(rows, delta) {
     if (!rows.length) return;
     const at = rows.findIndex((r) => r.rel === this.cursor);
@@ -16,20 +13,19 @@ export const keyMethods = {
     this.scroll.scroll_to_item(next);
   },
 
-  // The root moves up one folder, or into one of its folders. Both stop following the focused pane.
   goUp() {
     if (!this.root) return;
-    const norm = this.root.split(String.fromCharCode(92)).join("/").replace(/[/]+$/, ""); // both separators, no trailing one
+    const norm = this.root.split(String.fromCharCode(92)).join("/").replace(/[/]+$/, "");
     const at = norm.lastIndexOf("/");
-    if (at < 0) return; // already at a drive or filesystem root
+    if (at < 0) return;
     let up = norm.slice(0, at);
     if (!up) up = "/";
-    else if (/^[A-Za-z]:$/.test(up)) up += "/"; // "C:" alone means the drive's current folder
+    else if (/^[A-Za-z]:$/.test(up)) up += "/";
     this.follow = false;
     this.pinned = up;
     this.pinnedOn = this.on;
     this.cursor = norm.slice(at + 1);
-    this.scrollTo = this.cursor; // select the folder we just left, like Explorer
+    this.scrollTo = this.cursor;
   },
   enterFolder(rel, cx) {
     if (!this.root || !rel) return;
@@ -40,22 +36,19 @@ export const keyMethods = {
     this.cursor = "";
   },
 
-  // Back to following the focused pane: the way back from goUp / enterFolder / Open as root.
   followPane() {
     this.follow = true;
     this.pinned = null;
   },
 
-  // Key commands bound in keys.json's "mod:awsome-filetree" section (defaults in mod.schema.json).
   command(name, cx) {
     const c = String(name ?? "").replace(/^awsome-filetree[.:]/, "");
     if (this.edit && ["rename", "trash", "undo"].includes(c)) return;
-    // The keys that act on the tree's cursor row do nothing while the Search view shows.
+
     if (this.view === "search" && ["rename", "trash", "undo", "into", "menu"].includes(c)) return;
     if (c === "up") this.goUp();
     else if (c === "follow") this.followPane();
     else if (c === "menu") {
-      // Shift+F10, as in Windows and VS Code: the menu of the row under the keyboard cursor.
       const cur = this.rows().find((r) => r.rel === this.cursor);
       if (this.sel.size > 1) this.openManyMenu();
       else if (cur) this.openMenu(cur.rel, Boolean(cur.e?.dir));
@@ -64,9 +57,7 @@ export const keyMethods = {
       if (cur?.e?.dir) this.enterFolder(cur.rel, cx);
     } else if (c === "rename") {
       if (this.cursor) this.startEdit("rename", this.cursor, cx);
-    }
-    // Ignored while typing in the filter box (Delete there edits the text).
-    else if (c === "trash") {
+    } else if (c === "trash") {
       if (!this.typing) this.trashRequest(this.sel.size > 1 ? this.paths() : [this.cursor].filter(Boolean), cx);
     } else if (c === "undo") undoLast(this, cx);
     else return;
@@ -74,7 +65,6 @@ export const keyMethods = {
   },
 
   key(e, cx) {
-    // While a drag is on, Esc cancels it and the other keys wait (docs/REQUIREMENTS.md §4.4).
     if (this.drag?.active) {
       if (e.key === "escape") this.cancelDrag(cx);
       cx.stop_propagation();
@@ -87,7 +77,7 @@ export const keyMethods = {
       }
       return;
     }
-    // The Search view has its own keys; one it does not take goes on (to its input when that has focus).
+
     if (this.view === "search" && !this.file) {
       if (this.searchKey(e, cx)) {
         cx.stop_propagation();
@@ -116,10 +106,10 @@ export const keyMethods = {
       cx.notify();
       return;
     }
-    // Up a folder and into a folder come as commands from keys.json (see command()), so they can be rebound.
+
     const shift = e.modifiers?.shift,
       add = window()?.platform === "macos" ? e.modifiers?.platform : e.modifiers?.control;
-    // Moving the cursor: plain selects that row; with Shift the range from the anchor follows it.
+
     const nav = (delta) => {
       const from = this.anchor || this.cursor;
       this.move(rows, delta);

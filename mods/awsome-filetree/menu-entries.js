@@ -1,18 +1,12 @@
-// The Files tree's context menu entries and the helpers they share with the keys and the drawing: copy, send to agent, open and reveal, and the confirmation texts.
-// Plain functions, not mixins: each takes what it needs as arguments.
 import { window, shared, setShared, notify, exec, run, focused, panes, agents, openOverlay } from "herdr";
-import { keyFor, tidy } from "./menu.js"; // shared awsome-* menu (identical copies in each mod)
-import { CONFIRM, confirmHeight } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
+import { keyFor, tidy } from "./menu.js";
+import { CONFIRM, confirmHeight } from "./confirm.js";
 import { MESSAGES, psQuote } from "./fileops.js";
 import { baseOf, join, relTo } from "./util.js";
 import { NAME, UI } from "./look.js";
 
-// Why Move to Trash can't run here, or null (docs/REQUIREMENTS.md §4.3c 5): another machine.
 export const trashBlock = (local) => (local ? null : MESSAGES.remoteDisabled);
 
-// The file tree's context menu (docs/REQUIREMENTS.md §4.3c 1, §2.6): a folder's new items first, then
-// open, organise, copy, and Rename and Move to Trash last. `self` is null when only sizing it.
-// New, rename and trash run in the tree itself, which is asked through shared state (`ask`).
 export function menuEntries(m, _self) {
   const platform = window()?.platform,
     mac = platform === "macos";
@@ -21,10 +15,9 @@ export function menuEntries(m, _self) {
   const ask = (kind, extra) => setShared(`${NAME}.op`, { kind, root: m.root, n: Date.now(), ...extra });
   const trash = trashBlock(m.local),
     trashName = platform === "windows" ? "Recycle Bin" : "Trash";
-  // A dangerous action carries the ellipsis (docs/REQUIREMENTS.md §2.6).
+
   const dots = "…";
-  // Several rows selected (docs/REQUIREMENTS.md section 4.3b): only what holds for all of them.
-  // `copyOnly` is the selection bar's "Copy path" menu.
+
   if (m.paths) {
     const abs = m.paths.map((p) => join(m.root, p));
     return tidy([
@@ -45,7 +38,7 @@ export function menuEntries(m, _self) {
       },
     ]);
   }
-  // Blank space in the tree (right-click below the last row): new items in the root, nothing else.
+
   if (m.blank) {
     return tidy([
       { id: "newFile", label: "New file…", icon: UI("file-plus"), run: () => ask("newFile", { rel: "" }) },
@@ -56,7 +49,7 @@ export function menuEntries(m, _self) {
     m.dir && { id: "newFile", label: "New file…", icon: UI("file-plus"), run: () => ask("newFile", { rel: m.rel }) },
     m.dir && { id: "newFolder", label: "New folder…", icon: UI("folder-plus"), run: () => ask("newFolder", { rel: m.rel }) },
     m.dir && "-",
-    // Space and Enter as in VS Code's explorer: Space previews, Enter opens a tab (§4.4a).
+
     !m.dir && {
       id: "preview",
       label: "Preview",
@@ -126,7 +119,6 @@ export function menuEntries(m, _self) {
   ]);
 }
 
-// ── opening files ──────────────────────────────────────────────────────────────────────
 export async function openExternal(abs) {
   const platform = window()?.platform;
   const r =
@@ -149,9 +141,6 @@ export function copy(cx, text) {
   notify({ title: "Copied", body: text, level: "info", timeout: 2000 });
 }
 
-// Types "@path " into the agent of the shown tab, through the clipboard, then puts the
-// clipboard back. The agent's pane takes the keyboard so the question can follow.
-// `abs` is one path or a list; the paths go in one message, separated by spaces.
 export function sendToAgent(cx, abs) {
   const list = [].concat(abs);
   const f = focused(),
@@ -179,7 +168,6 @@ export function sendToAgent(cx, abs) {
   });
 }
 
-// The Move to Trash confirmation (docs/REQUIREMENTS.md §2.6, §4.3c 5), in confirm.js's terms.
 export const trashAsk = (rels) => {
   const names = rels.map(baseOf);
   return {
@@ -192,7 +180,6 @@ export const trashAsk = (rels) => {
   };
 };
 
-// More than this many paths in one message asks first (docs/REQUIREMENTS.md section 4.4a).
 const SEND_LIMIT = 100;
 export const sendAsk = (abs) => ({ title: `Send ${abs.length} paths to the agent?`, names: abs.map(baseOf), action: "Send paths", danger: false });
 export function askSend(cx, abs) {

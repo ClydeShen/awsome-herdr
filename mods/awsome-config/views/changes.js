@@ -3,7 +3,6 @@ import { appHome, pickFiles, readTextFile, window, writeTextFile } from "herdr";
 import { changedValues, equal, fieldsOf, editManifest, editFileList, getPath, rebind } from "../model.js";
 
 export const changesMethods = {
-  // Writes the copy of this mod's changed values, when it differs.
   async keep(mod) {
     const next = { version: mod.manifest.version ?? null, values: changedValues(mod.fields, mod.manifest.settings) };
     if (mod.kept && equal(mod.kept, next)) return;
@@ -31,7 +30,7 @@ export const changesMethods = {
       let text = mod.raw;
       for (const [key, value] of manifestEdits) text = editManifest(text, mod.fields.find((f) => f.key === key) ?? { key }, value);
       await writeTextFile(mod.path, text, mod.raw);
-      // The copy follows at once, so a reset never reads as a loss.
+
       mod.raw = text;
       mod.manifest = JSON.parse(text);
       mod.fields = fieldsOf(mod.schema, mod.manifest.settings, window()?.platform);
@@ -41,8 +40,6 @@ export const changesMethods = {
     return null;
   },
 
-  // Changes one setting in a mod's mod.json, the way Herdr's Settings changes its own file:
-  // only if nobody changed it meanwhile, else read again and redo.
   change(name, edits, cx, fileEdit = null) {
     cx.spawn(async (cx) => {
       let failed = null;
@@ -89,8 +86,6 @@ export const changesMethods = {
     });
   },
 
-  // A key setting changes keys.json too: its action moves to the new key. What the key did
-  // before is kept in displaced-keys.json beside the copies, and comes back when the action moves off it.
   async bindKey(name, field, key) {
     const path = `${appHome()}/keys.json`;
     const keptPath = `${this.keptFolder()}/displaced-keys.json`;
@@ -110,15 +105,12 @@ export const changesMethods = {
     }
   },
 
-  // Back to what the mod ships with: its described default, or nothing.
   reset(mod, field, cx) {
     delete this.notes[`${mod.name}:${field.key}`];
     delete this.fileDrafts[`${mod.name}:${field.key}`];
     this.change(mod.name, [[field.key, field.default]], cx);
   },
 
-  // Puts back the lost values still ticked; the rest stay as they are now, and the copy
-  // forgets them once the write updates it.
   restore(mod, cx) {
     const picked = Object.entries(mod.lost).filter(([key]) => !this.unticked.has(`${mod.name}:${key}`));
     for (const key of Object.keys(mod.lost)) this.unticked.delete(`${mod.name}:${key}`);
@@ -126,7 +118,6 @@ export const changesMethods = {
     else this.forget(mod, cx);
   },
 
-  // The values aren't wanted back: the copy starts again from the file.
   forget(mod, cx) {
     cx.spawn(async (cx) => {
       mod.kept = null;

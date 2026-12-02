@@ -9,14 +9,10 @@ import { hideSlot, zoomIn, zoomOut, zoomState, zoomStillFits } from "../actions/
 import { PaneButton, TextButton } from "./ui.js";
 
 export const viewerChromeMethods = {
-  // What the header says about the file besides its name.
   headState() {
     return [this.deleted ? "Deleted" : null, this.viewerEntry()?.preview ? "Preview" : null].filter(Boolean);
   },
 
-  // What the pane's header row says, the same row a diff uses: file, folder, and whether
-  // this is the shared tab. `*` marks unsaved edits (Notepad's mark: the sidebar's `●` already
-  // means an agent wants you).
   viewerHead() {
     const file = this.file;
     if (!file) return null;
@@ -26,14 +22,12 @@ export const viewerChromeMethods = {
     return {
       title: `${this.dirty() ? "*" : ""}${name}`,
       detail: [folder, ...this.headState()].filter(Boolean).join(" · "),
-      // color: a full-colour picture, which Awsome Changes' pane header draws untinted.
+
       ...(picture ? { icon: picture, color: true } : { icon: "mods/awsome-viewer/icons/file.svg" }),
     };
   },
 
-  // The pane this copy's header goes to, and the header, or null when there's none to publish.
   headTarget() {
-    // Never onto a tab in another space: that one has its own viewer.
     const entry = this.viewerEntry();
     const tab = entry && !this.wrongTab(entry) ? entry.tab : null;
     const pane = tab && panes().find((p) => p.mod === "awsome-viewer" && p.tab === tab)?.pane;
@@ -48,15 +42,11 @@ export const viewerChromeMethods = {
     if (JSON.stringify(heads[target.pane]) !== JSON.stringify(target.head)) setShared("pane-heads", { ...heads, [target.pane]: target.head });
   },
 
-  // Awsome Changes' pane header shows a published title. With any other header, the file
-  // draws its own row, so there's always exactly one.
   headerShowsTitle() {
     const find = (node) => node?.content?.pane?.header?.content?.mod ?? (node?.children ?? []).map(find).find(Boolean);
     return find(layout()) === "awsome-changes";
   },
 
-  // The menu of editors found on this computer, or null: none found, or the file is on another
-  // machine. anchor: which edge of the button the menu lines up with.
   openInButton(anchor) {
     const file = this.file;
     const editors = !file || file.on ? [] : foundEditors();
@@ -81,8 +71,6 @@ export const viewerChromeMethods = {
       );
   },
 
-  // floating: the actions stand alone over the file, so the editor menu goes with them; in a
-  // header row it sits beside the file name instead, and Close stays the last button.
   viewerActions({ floating }) {
     const file = this.file;
     const preview = this.viewerEntry()?.preview;
@@ -94,7 +82,7 @@ export const viewerChromeMethods = {
       cx.notify();
     };
     const canAiEdit = this.editable() && !previewing && !this.gutterOn && !this.aiReviewActive();
-    // Only changes that replaced something have old lines to show.
+
     const openable = this.gutterOn && !previewing ? (this.hunks ?? []).filter((hunk) => hunk.old.length).map(hunkKey) : [];
     const allOpen = openable.length > 0 && openable.every((key) => this.openHunks.has(key));
     return h_flex()
@@ -165,13 +153,10 @@ export const viewerChromeMethods = {
       .when(Boolean(openIn), (el) => el.child(openIn));
   },
 
-  // Whether this viewer has the keyboard: its editor, its line bar, its AI bar, or the column itself.
   hasKeyboard() {
     return Boolean(this.editorFocused || this.lineFocused || this.aiFocused || this.slotFocus?.is_focused());
   },
 
-  // The preview column draws its own focus border (a layout block's `focus` only follows panes)
-  // and ends a zoom that no longer fits; nothing else tells it when focus leaves the column.
   followSlotFrame(cx) {
     if (this.zoomEnds()) this.later(cx, () => zoomStillFits(this.slotShown()), "zoomPending");
     if (this.hasKeyboard() !== this.hadKeyboard)
@@ -184,7 +169,6 @@ export const viewerChromeMethods = {
       );
   },
 
-  // Whether the column's zoom no longer fits what it zoomed (zoomStillFits, actions/zoom.js).
   zoomEnds() {
     const state = zoomState();
     if (!state) return false;
@@ -192,16 +176,12 @@ export const viewerChromeMethods = {
     return !this.slotShown() || at?.tab !== state.tab || at?.pane !== state.pane;
   },
 
-  // pane.go moved onto the column (mod.json "focusable"): the editor takes the keyboard, or the
-  // column itself when there's no editor.
   takeFocus(cx) {
     if (this.code && this.editorShown()) this.code.focus();
     else this.slotFocus?.focus();
     cx.notify();
   },
 
-  // The preview column's frame, as a pane's in the layout's main block: 1px border, radius 10,
-  // accent while it has the keyboard. Pressing where no editor is gives the column the keyboard.
   slotFrame(root, t) {
     return root
       .rounded(10)

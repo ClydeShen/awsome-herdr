@@ -1,6 +1,3 @@
-// Dragging tabs and toolbar actions. GPUI gives pointer events, not a drag payload:
-// the source keeps its slot, a copy follows the pointer, and a line shows where it
-// would land. Nothing moves until release.
 import { spaces, run, shared, setShared, closeOverlay, props } from "herdr";
 import { duration } from "../settings.js";
 import { hideToolbarAction, tabMoveIndex } from "../actions/toolbar.js";
@@ -8,15 +5,16 @@ import { sameTarget, dragAgeMs } from "./drag-rules.js";
 
 export const DRAG_KEY = "awsome-tabs.action-drag";
 export const DRAG_TIMEOUT_MS = 15000;
-const DRAG_DELAY_MS = 0; // No hold needed: moving the pointer starts a drag, as on a desktop.
-const DRAG_DISTANCE = 6; // A click can slip this far and still be a click (shared rule for every awsome-* drag).
+const DRAG_DELAY_MS = 0;
+const DRAG_DISTANCE = 6;
 
 const afterMiddle = (event) => (event.local_position?.x ?? 0) > (event.bounds?.width ?? Infinity) / 2;
 
 export const dragMethods = {
   beginTabDrag(tab, event, cx) {
     cx.stop_propagation();
-    if (this.actionDrag()) setShared(DRAG_KEY, null);
+    this.pendingActionDrag = null;
+    if (shared(DRAG_KEY)) setShared(DRAG_KEY, null);
     if (event.click_count === 2) {
       this.tabDrag = null;
       run("tab.rename", { id: tab.id });
@@ -35,9 +33,8 @@ export const dragMethods = {
     };
   },
 
-  // A press has to last before it can drag, so a click that slips stays a click.
   dragReady(drag, point) {
-    const delay = duration(this.settings.tabs.drag_delay, DRAG_DELAY_MS);
+    const delay = duration(this.settings.tabs.drag_delay, DRAG_DELAY_MS, { allowZero: true });
     const distance = Math.hypot(point.x - drag.start.x, point.y - drag.start.y);
     return Date.now() - drag.pressedAt >= delay && distance >= DRAG_DISTANCE;
   },
@@ -76,11 +73,9 @@ export const dragMethods = {
     cx.notify();
   },
 
-  // Toolbar and popup instances exchange drag state through shared storage;
-  // tab drags remain local because they never cross between those views.
-  // The shared record holds only what another copy needs and what changes rarely. The pointer
-  // stays in each copy (this.actionPoint), so a move redraws this copy alone.
   actionDrag() {
+    const local = this.pendingActionDrag;
+    if (local && local.scope === this.toolbarScope() && this.actionAge(local) < DRAG_TIMEOUT_MS) return local;
     const drag = shared(DRAG_KEY);
     return drag?.scope === this.toolbarScope() && this.actionAge(drag) < DRAG_TIMEOUT_MS ? drag : null;
   },
@@ -89,7 +84,6 @@ export const dragMethods = {
     return dragAgeMs(drag.at, this.actionSeen, Date.now());
   },
 
-  // The pointer as this copy last saw it for the drag `drag`; null if this copy has not seen it.
   actionPointOf(drag) {
     return this.actionPoint?.token === drag.pressedAt ? this.actionPoint.point : null;
   },
@@ -101,7 +95,7 @@ export const dragMethods = {
     const pressedAt = Date.now();
     this.actionPoint = { token: pressedAt, point };
     this.actionSeen = pressedAt;
-    setShared(DRAG_KEY, {
+    const drag = {
       scope: this.toolbarScope(),
       id: entry.id,
       label: entry.label ?? entry.id,
@@ -112,11 +106,15 @@ export const dragMethods = {
       pressedAt,
       at: pressedAt,
       target: null,
-    });
+    };
+    if (fromMenu) {
+      this.pendingActionDrag = null;
+      setShared(DRAG_KEY, drag);
+    } else {
+      this.pendingActionDrag = drag;
+    }
   },
 
-  // Called on every pointer move over an action drag. Writes the shared record only when `active`
-  // or the target changes, and redraws only this copy.
   moveActionDrag(event, cx, target = undefined) {
     const drag = this.actionDrag();
     if (!drag) return;
@@ -125,6 +123,16 @@ export const dragMethods = {
     const active = drag.active || this.dragReady(drag, point);
     const next = target === undefined ? drag.target : target;
     if (active) this.actionSeen = Date.now();
+    if (this.pendingActionDrag) {
+      if (active) {
+        this.pendingActionDrag = null;
+        setShared(DRAG_KEY, { ...drag, active: true, target: next, at: Date.now() });
+        cx.notify();
+      } else if (!sameTarget(next, drag.target)) {
+        this.pendingActionDrag = { ...drag, target: next };
+      }
+      return;
+    }
     if (active !== drag.active || !sameTarget(next, drag.target)) {
       setShared(DRAG_KEY, { ...drag, active, target: next, at: Date.now() });
     }
@@ -141,8 +149,6 @@ export const dragMethods = {
   },
 
   finishActionDrag(cx) {
-    // A terminal tab dropped on an action is not a toolbar-action gesture.
-    // Cancel it rather than leaving a ghost or activating the drop target.
     if (this.tabDrag) {
       this.tabDrag = null;
       this.ignoreClickUntil = Date.now() + 300;
@@ -150,10 +156,10 @@ export const dragMethods = {
       return true;
     }
     const drag = this.actionDrag();
-    if (!drag) return false;
-    setShared(DRAG_KEY, null);
-    if (!drag.active) return false;
-    // The click generated after a reorder must not also activate its button.
+    this.pendingActionDrag = null;
+    if (shared(DRAG_KEY)) setShared(DRAG_KEY, null);
+    if (!drag || !drag.active) return false;
+
     this.ignoreClickUntil = Date.now() + 300;
     const entry = this.entries().find((item) => item.id === drag.id);
     if (entry && this.config().mode !== "overflow") {
@@ -167,7 +173,7 @@ export const dragMethods = {
   leaveMenu(_cx) {
     const drag = this.actionDrag();
     if (!drag?.fromMenu) return;
-    // Closing the popup on drag-out exposes the real toolbar as a drop surface.
+
     setShared(DRAG_KEY, { ...drag, active: true, at: Date.now(), target: null });
     closeOverlay(props().overlay);
   },

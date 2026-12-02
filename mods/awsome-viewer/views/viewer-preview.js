@@ -7,15 +7,11 @@ import { BUSY, pickCopyImage, pickFetchImage, pickRm } from "../files/shell.js";
 import { TEXT, IconButton, Markdown, Message, codeFont, codeSize } from "./ui.js";
 import { CHAR_WIDTH, rowHeight } from "./viewer-shared.js";
 
-// Copies go in a hidden folder: saving any other file in a mod's folder makes Herdr reload
-// the mod, which threw the tree away on every picture opened. The copy itself, and how it's
-// named, is in files/shell.js.
 const CACHE = "mods/awsome-viewer/.cache";
 const extension = (path) => path.split(".").pop().toLowerCase();
 const absolute = (copy) => (copy ? `${appHome()}/${copy}` : "");
 const COPIED_MS = 1500;
 
-// A short, stable name for a web address, so the same badge is one file in the cache.
 const webName = (url) => {
   let hash = 2166136261;
   for (let i = 0; i < url.length; i++) hash = Math.imul(hash ^ url.charCodeAt(i), 16777619);
@@ -23,7 +19,6 @@ const webName = (url) => {
 };
 
 export const viewerPreviewMethods = {
-  // Removes copies this tab made, given as paths under Herdr's folder.
   async dropCopies(copies) {
     if (!copies.length) return true;
     let removed = true;
@@ -35,8 +30,6 @@ export const viewerPreviewMethods = {
     return removed;
   },
 
-  // Herdr only loads images from under its own folder, so the file is shown through a copy
-  // in this mod's cache, named for what's in it. The copy it replaces goes once it's in.
   readImage(cx) {
     if (this.closed) return;
     const file = this.file;
@@ -90,7 +83,6 @@ export const viewerPreviewMethods = {
     });
   },
 
-  // Another machine's file isn't on this one to load.
   imageView() {
     if (this.file.on) return Message("Images on another machine can't be shown here.");
     if (this.problem) return Message(this.problem);
@@ -98,8 +90,6 @@ export const viewerPreviewMethods = {
     return h_flex().id("viewer-image").flex_1().min_h(0).min_w(0).p(16).child(image(this.imageShown).flex_1().min_w(0).h_full());
   },
 
-  // Preview or Code, chosen per tab and kept in the registry, else the setting (source first,
-  // as VS Code opens Markdown: docs/REQUIREMENTS.md section 4.8).
   markdownView() {
     return this.viewerEntry()?.markdown ?? this.markdownDefault ?? "code";
   },
@@ -108,7 +98,6 @@ export const viewerPreviewMethods = {
     return Boolean(this.file && isMarkdown(this.file.path)) && this.markdownView() === "preview";
   },
 
-  // Split once per version of the file, like the code view's lines.
   previewBlocks() {
     const key = `${this.file.path}\0${this.text}`;
     if (this.blocksOf !== key) {
@@ -118,17 +107,10 @@ export const viewerPreviewMethods = {
     return this.blocks;
   },
 
-  // Every picture a Markdown file shows, on its own line or in a row.
   markdownSources() {
     return this.previewBlocks().flatMap((block) => (block.type === "image" ? [block] : block.type === "images" ? block.rows.flatMap((row) => row.items) : []));
   },
 
-  // A Markdown file's pictures, copied into the cache the way the image viewer does. One from
-  // this computer gets a name of its own for as long as the tab is open, and is checked whenever
-  // the file is. The last copy stays on screen until the new one is in: a name shown before its
-  // file is there would stay blank, as Herdr doesn't see the hidden folder change. One from the
-  // web is downloaded once per tab, and kept for a day under a name of its address, so every
-  // tab shares it.
   readMarkdownImages(cx) {
     if (this.closed) return;
     const file = this.file;
@@ -179,8 +161,6 @@ export const viewerPreviewMethods = {
     }
   },
 
-  // A web link opens in the browser, a link to a file here opens it like a click in the tree,
-  // and `#anchor` scrolls to the heading it names. Other schemes do nothing.
   followLink(url, cx) {
     if (/^https?:\/\//i.test(url)) return cx.open_url(url);
     if (url.startsWith("#")) {
@@ -202,8 +182,6 @@ export const viewerPreviewMethods = {
     this.openFile({ path, root, on: file.on ?? null }, cx);
   },
 
-  // One picture. In a row (`small`), one that's loading or missing shows its name in small
-  // dim text instead of a message, so a row of badges stays a row.
   previewImage(item, id, small = false) {
     const t = theme();
     const name = item.alt || baseName(item.path ?? item.url);
@@ -228,7 +206,6 @@ export const viewerPreviewMethods = {
       .child(picture);
   },
 
-  // Lines of pictures, a row each: badges side by side, and a bullet where they were a list.
   previewImages(block, i) {
     const t = theme();
     return v_flex()
@@ -251,8 +228,6 @@ export const viewerPreviewMethods = {
       );
   },
 
-  // A fenced block, drawn here rather than by TextView: the code font at the terminals' size,
-  // the lexer's colours, the language at the top left and a copy button at the top right.
   previewCode(block, i, cx) {
     const t = theme();
     const SYNTAX = syntaxColors(t);
@@ -348,7 +323,6 @@ export const viewerPreviewMethods = {
   },
 
   previewView(cx) {
-    // `#anchor` links scroll to their heading's block, a direct child of this list.
     return v_flex()
       .id("viewer-preview")
       .flex_1()
@@ -367,7 +341,7 @@ export const viewerPreviewMethods = {
 
           const id = `viewer-md-${this.viewerId}-${i}`;
           const markdown = (key, text) => Markdown(key, text).on_link_click((url, cx) => this.followLink(url, cx));
-          // shortcut: style leading ATX headings; use native heading styles when TextView exposes them.
+
           const heading = /^( {0,3}(#{1,6})(?:[ \t]+[^\n]*|(?=\n|$)))(?:\n|$)/.exec(block.text);
           const section = i > 0 && Boolean(heading);
           if (!heading || heading[2].length > 2) return markdown(id, block.text).when(section, (el) => el.mt(12));

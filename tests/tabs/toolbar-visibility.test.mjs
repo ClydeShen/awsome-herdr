@@ -26,11 +26,9 @@ test("isButtonShown respects layout visibility and installed awsome-* mods", () 
   const nativeBtn = { id: "native", when: { node: "native" } };
   const hiddenBtn = { id: "hidden", when: { node: "hidden-node" } };
 
-  // Before installedMods finishes probing (null), layout-present buttons remain visible.
   assert.equal(isButtonShown(filesBtn, LAYOUT, null), true);
   assert.equal(isButtonShown(changesBtn, LAYOUT, null), true);
 
-  // Once probed, uninstalled awsome-* mods are hidden while installed and built-in mods stay shown.
   const installed = new Set(["awsome-filetree"]);
   assert.equal(isButtonShown(filesBtn, LAYOUT, installed), true);
   assert.equal(isButtonShown(changesBtn, LAYOUT, installed), false);

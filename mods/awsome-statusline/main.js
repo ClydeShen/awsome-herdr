@@ -1,12 +1,3 @@
-// Awsome Statusline: the window's bottom bar (docs/REQUIREMENTS.md §4.9). It draws Herdr's own
-// items (machine, branch, agent count, command hint) and the items other mods register in
-// shared("awsome-statusline.items") as { "<mod>": [ item ] }. A click on an item is written to
-// shared("awsome-statusline.click") for its owner; an item with choices opens awsome-menu's
-// statusline scope instead, and the chosen row is written there. Right-click anywhere on the bar
-// opens the same menu, titled "Status bar", with every item on the bar as a choice: a check on
-// the shown ones, and picking one toggles it. The hidden keys live in shared("awsome-statusline.hidden")
-// (visibility.js); only this mod writes that key. docs/REQUIREMENTS.md §4.9.
-
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, agents, theme, run, window, shared, setShared, openOverlay, settings, readTextFile, appHome, checking } from "herdr";
@@ -18,18 +9,15 @@ import { hiddenOf, toggleHidden, visibilityChoices } from "./visibility.js";
 const ITEMS = "awsome-statusline.items";
 const CLICK = "awsome-statusline.click";
 const HIDDEN = "awsome-statusline.hidden";
-// The reserved item key of the status bar's own menu; its requests toggle HIDDEN, not CLICK.
+
 const SHOW_ITEM = "awsome-statusline.show";
-// Awsome Changes' request table (§4.0): a click on the branch asks it for its checkout picker (§4.11).
+
 const CHANGES_REQUESTS = "awsome-changes.requests";
-// awsome-menu's status choices come here as requests (docs/REQUIREMENTS.md §4.0); see follow().
+
 const REQUESTS = "awsome-statusline.requests";
 const LAST_WIDTH = "width";
 const ICON = (name) => `mods/awsome-statusline/icons/${name}.svg`;
 
-// Sizes in px, estimated for the shrink decision: about 6.6 per character at 11.8, the 13px icon
-// with its 6px gap, a chip's 6px padding on each side. Gaps: 16 between Herdr's items, 4 between
-// chips, 10 between the two (so text is 16 from text everywhere, with a chip's own padding).
 const CHAR_PX = 6.6,
   ICON_PX = 13,
   DOT_PX = 6,
@@ -38,17 +26,12 @@ const CHAR_PX = 6.6,
   BAR_PAD = 14;
 const gapBetween = (a, b) => (a.native && b.native ? 16 : a.native || b.native ? 10 : 4);
 
-// e.dot is the width of a drawn dot in place of an icon (the agents item); it is drawn, not an icon.
 function widthOf(e, mode) {
   const text = mode === "icon" ? 0 : (e.text ?? "").length * CHAR_PX;
   const icon = e.dot ? DOT_PX : e.icon ? ICON_PX : 0;
   return icon + (icon && text ? GAP_PX : 0) + text + (e.native ? 0 : CHIP_PAD * 2);
 }
 
-// What each item shows at this width, as a map key -> "full" | "icon" | "hidden" (missing: "full").
-// Steps, in order (§4.9 "Shrinking"): the right side's chips by ascending keep (icon only, or hidden
-// when they have no icon), then the left's the same way; then the chips still showing are hidden by
-// ascending keep. Before the first chip with keep 90 or more is hidden, the machine's name goes.
 function shrink(left, right, avail) {
   const modes = new Map();
   const modeOf = (e) => modes.get(e.key) ?? "full";
@@ -76,13 +59,11 @@ function shrink(left, right, avail) {
   return modeOf;
 }
 
-// Herdr's own label: the icon (13) and the text, 6 apart. Icon-only drops the text.
 const iconLabel = (icon, text, mode) => {
   const row = h_flex().gap(6).items_center().child(svg(icon).size(13));
   return mode === "icon" ? row : row.child(text);
 };
 
-// A contributed item: a chip with the hover look of Herdr's Esc chip (§4.9).
 function chip(c, mode, t, click) {
   return h_flex()
     .id(`statusline-${c.key}`)
@@ -105,8 +86,6 @@ function chip(c, mode, t, click) {
     .when(mode === "full" && Boolean(c.text), (el) => el.child(c.text));
 }
 
-// A choice-less item writes its click for its owner. An item with choices opens the menu beside the
-// pointer, with the item's name as its title; the chosen row comes back through the click key.
 function click(c) {
   if (!c.choices) {
     setShared(CLICK, { item: c.key, at: Date.now() });
@@ -115,7 +94,6 @@ function click(c) {
   openChoices(c.key, c.tip ?? c.text ?? "", c.choices);
 }
 
-// awsome-menu's statusline scope, beside the pointer; the chosen row comes back as a request.
 function openChoices(item, title, choices) {
   const entries = [{ title }, ...choices.map((ch) => (ch === "-" ? "-" : { id: ch.id, label: ch.label }))];
   openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", at: "pointer", ...menuFrame(entries), props: { scope: "statusline", item, title, choices } });
@@ -125,21 +103,18 @@ export default class AwsomeStatusline extends View {
   init(_props, cx) {
     this.startedAt = Date.now();
     this.handled = {};
-    // The branch is clickable only when Awsome Changes is there to switch it (§4.0 rule 1).
+
     this.hasChanges = false;
     if (!checking())
       cx.spawn(async (cx) => {
         this.hasChanges = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
         cx.notify();
       });
-    // Before the first size report, the last one: the bar starts at the width it had, instead of
-    // drawing every item and then shrinking. Only the very first run has none (all items, once).
+
     const last = Number(localStorage.getItem(LAST_WIDTH));
     this.width = last > 0 ? last : null;
   }
 
-  // The branch as a button: a click asks Awsome Changes for its checkout picker (VS Code's status bar
-  // branch). Negative margins keep the text where the plain label sits.
   branchChip(branch, t) {
     return h_flex()
       .id("statusline-branch")
@@ -157,8 +132,6 @@ export default class AwsomeStatusline extends View {
       .child(branch);
   }
 
-  // Runs first in render. A requester (awsome-menu) writes its own entry in REQUESTS; a new entry is
-  // handled once, and its click is written after the frame. Only this bar's own click key is written.
   follow(cx) {
     const fresh = newRequests(shared(REQUESTS), this.handled, this.startedAt).filter((req) => req.kind === "click");
     if (!fresh.length) return;
@@ -176,8 +149,6 @@ export default class AwsomeStatusline extends View {
     });
   }
 
-  // The palette key as actually bound, not a hardcoded one; without a binding the hint stays
-  // useful ("commands") instead of lying.
   hint() {
     const key = keyFor("app.palette", window()?.platform === "macos", { section: "global" });
     return key ? `${key}  commands` : "commands";
@@ -262,7 +233,6 @@ export default class AwsomeStatusline extends View {
     const left = [...natives, ...chips.filter((c) => c.side !== "right")].sort(byOrder);
     const right = [...chips.filter((c) => c.side === "right").sort(byOrder), palette];
 
-    // Every item on the bar, hidden or not, in bar order: the menu lists all of them.
     const everything = [...left, ...right];
     const hidden = hiddenOf(shared(HIDDEN));
     const showMenu = () => openChoices(SHOW_ITEM, "Status bar", visibilityChoices(everything, hidden));
@@ -289,7 +259,6 @@ export default class AwsomeStatusline extends View {
       .text_color(t.muted)
       .on_mouse_down("right", () => showMenu())
       .on_size_change((s, cx) => {
-        // on_size_change reports window px (AGENTS.md "Event positions and on_size_change sizes are window px"); this.width is kept in design px.
         const width = s.width / (settings().zoom || 1);
         if (width !== this.width) {
           this.width = width;

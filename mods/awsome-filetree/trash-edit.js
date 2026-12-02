@@ -1,8 +1,6 @@
-// Move to Trash, the inline name editor, and the requests the menu and the keys make for them (docs/REQUIREMENTS.md §4.3c).
-// Mixed into FileTree.prototype (see main.js); `this` is the tree.
 import { InputState } from "gpui-base";
 import { readTextFile, writeTextFile, appHome, shared, notify, exec, window, openOverlay } from "herdr";
-import { CONFIRM, confirmHeight } from "./confirm.js"; // shared awsome-* confirmation (identical copies in each mod)
+import { CONFIRM, confirmHeight } from "./confirm.js";
 import { commitEdit } from "./editcommit.js";
 import { trashPlan, MESSAGES, validateName } from "./fileops.js";
 import { platformOf } from "./platform.js";
@@ -11,15 +9,12 @@ import { trashAsk, trashBlock } from "./menu-entries.js";
 import { NAME } from "./look.js";
 
 export const trashEditMethods = {
-  // ── Move to Trash, and the requests from the menu and the keys (docs/REQUIREMENTS.md §4.3c) ──
-  // The menu (a popup) and the keys ask this tree for work through shared state; render hands it here.
   handOff(op, cx) {
     if (op.kind === "trash") this.trashRequest(op.paths, cx);
     else if (op.kind === "trashNow") this.trashRun(op.paths, cx, op.forget);
     else this.startEdit(op.kind, op.rel, cx);
   },
 
-  // Errors here would otherwise vanish (a rejected promise nobody awaits), so they are shown.
   async startEdit(kind, rel, cx) {
     try {
       await this.startEditNow(kind, rel, cx);
@@ -30,7 +25,7 @@ export const trashEditMethods = {
 
   async startEditNow(kind, rel, cx) {
     if (!this.root || this.hits) return;
-    // A menu request is picked up inside render, where InputState.new() is refused: wait for it to return.
+
     await null;
     if (this.edit) {
       if (this.edit.busy) return;
@@ -50,7 +45,7 @@ export const trashEditMethods = {
     });
     input.on("blur", (_e, cx2) => this.onEditBlur(input, cx2));
     cx.notify();
-    // Focus and selection are an event's work, not render's. The short wait lets the row be drawn first.
+
     cx.timer.after(60, (cx2) => {
       const e = this.edit;
       if (!e || e.input !== input) return;
@@ -97,7 +92,6 @@ export const trashEditMethods = {
     cx.notify();
   },
 
-  // Move to Trash for these rows (paths relative to the root). Asks first while confirm.delete is on.
   trashRequest(rels, cx) {
     if (!rels.length || !this.root) return;
     const why = trashBlock(!this.on);
@@ -118,13 +112,11 @@ export const trashEditMethods = {
     });
   },
 
-  // Runs the trash command for each row in turn. The first failure stops the rest, and nothing falls
-  // back to rm (fileops.js). Then the tree follows: the cursor moves to the next row, a closed preview.
   async trashRun(rels, cx, forget = false) {
     const ctx = this.ctx,
       platform = window()?.platform,
       done = [];
-    // The rows leave the tree now and the Trash catches up behind them; what does not go is put back.
+
     const gone = (rel) => rels.some((d) => rel === d || rel.startsWith(d + "/"));
     const rows = this.rows(),
       at = rows.findIndex((x) => gone(x.rel));
@@ -160,7 +152,7 @@ export const trashEditMethods = {
       }
       done.push(rel);
     }
-    // Put back what did not go (the first failure stops the rest), and let the disk have the last word.
+
     for (const t of taken) {
       this.release(t.h);
       if (!done.includes(t.rel) && t.entry && this.current(ctx)) this.putEntry(t.folder, t.entry);
@@ -188,8 +180,6 @@ export const trashEditMethods = {
     cx.notify();
   },
 
-  // "Don't ask again": confirm.delete becomes false in this mod's mod.json, written the way awsome-config
-  // writes it. The snapshot `raw` makes the write refuse a file that changed since it was read.
   async forgetTrash() {
     this.confirmDelete = false;
     const path = `${appHome()}/mods/${NAME}/mod.json`;

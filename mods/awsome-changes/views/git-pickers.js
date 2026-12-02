@@ -1,6 +1,3 @@
-// The picker and input dialogs of the Git operations (docs/REQUIREMENTS.md §4.11 section 6), drawn
-// after Herdr's own `picker` and `prompt`, and the branch, stash and undo operations they lead to.
-// A dialog is a copy of this mod; its choice goes back to the sidebar copy (git-menus.js gitAction).
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { theme, setShared, openOverlay, closeOverlay, props, notify } from "herdr";
@@ -8,11 +5,9 @@ import { branchNameCheck, stashArgs, parseStashList, STASH_FORMAT, classifyGitEr
 import { readLog } from "../git/reads.js";
 import { codeFont } from "./ui.js";
 
-// Herdr's picker and prompt: 18 padding, 15 title, 36 inputs with radius 9, 32 rows with radius 7.
 const DIALOG = { width: 440, pad: 18, gap: 12, title: 22, input: 36, row: 32, group: 24, list: 320, label: 18, hint: 18, button: 32 };
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 
-// Relative time for a picker row, from seconds.
 function ago(seconds, now = Date.now() / 1000) {
   const s = Math.max(0, now - seconds);
   if (s < 60) return "just now";
@@ -22,8 +17,6 @@ function ago(seconds, now = Date.now() / 1000) {
   return `${Math.floor(s / 86400)} days ago`;
 }
 
-// The rows a picker shows for its query. Commands lead while the query is empty and go last after
-// typing; a checkout query that names no branch offers to create it first (VS Code).
 export function pickerRows(pick, query) {
   const q = query.trim().toLowerCase();
   const items = pick.items.filter((i) => !q || i.label.toLowerCase().includes(q));
@@ -42,8 +35,6 @@ function pickerHeight(rows) {
 }
 
 export const gitPickerMethods = {
-  // ── Opening the dialogs (sidebar copy) ─────────────────────────────────────
-
   openPicker(pick) {
     openOverlay({
       mod: "awsome-changes",
@@ -55,7 +46,6 @@ export const gitPickerMethods = {
     });
   },
 
-  // Local and remote branches, newest first within each group.
   async readBranches(root, on) {
     const out = await this.git(
       ["for-each-ref", "--sort=-committerdate", "--format=%(refname)%00%(objectname:short)%00%(committerdate:unix)%00%(HEAD)", "refs/heads", "refs/remotes"],
@@ -224,8 +214,6 @@ export const gitPickerMethods = {
     cx.notify();
   },
 
-  // ── Choices coming back (sidebar copy) ─────────────────────────────────────
-
   picked(value, extra, cx) {
     const label = extra?.label ?? value;
     const handlers = {
@@ -258,7 +246,6 @@ export const gitPickerMethods = {
     });
   },
 
-  // A row of the checkout picker: a command, a typed new name, a remote branch or a local one.
   pickedBranch(value, cx) {
     if (value === "create") return this.openBranchInput(null, "", cx);
     if (value === "create-from") return this.openRefPicker(cx);
@@ -284,9 +271,6 @@ export const gitPickerMethods = {
     return undefined;
   },
 
-  // ── The operations ─────────────────────────────────────────────────────────
-
-  // A local Git write; throws the classified failure (ops.js), as remoteRun does for the network.
   async localRun(op, args, root, on, options = {}) {
     const result = await this.git(args, root, on, options);
     if (result.code === 0) return result;
@@ -300,7 +284,6 @@ export const gitPickerMethods = {
     return ["switch", target.name];
   },
 
-  // Local changes in the way: VS Code's three choices instead of an error.
   switchTo(target, cx) {
     this.gitOperation(
       "checkout",
@@ -381,7 +364,6 @@ export const gitPickerMethods = {
     );
   },
 
-  // The stash in History's details block (§4.6a): a stash is a commit, so its files and diffs show there.
   viewStash(ref, cx) {
     const { root, on } = this;
     cx.spawn(async (cx) => {
@@ -397,8 +379,6 @@ export const gitPickerMethods = {
       cx.notify();
     });
   },
-
-  // ── Undo Last Commit (section 4) ───────────────────────────────────────────
 
   askUndo(cx) {
     const { root, on } = this;
@@ -419,7 +399,6 @@ export const gitPickerMethods = {
         const [short, parents, ...body] = last.stdout.split("\0");
         if (parents.trim()) await this.localRun("Undo", ["reset", "--soft", "HEAD~"], root, on);
         else {
-          // The first commit: no parent to go back to, so its files become untracked (VS Code).
           await this.localRun("Undo", ["update-ref", "-d", "HEAD"], root, on);
           await this.localRun("Undo", ["rm", "-r", "--cached", "--quiet", "."], root, on);
         }
@@ -430,7 +409,6 @@ export const gitPickerMethods = {
     );
   },
 
-  // Fills the commit box; text typed there before can come back with Ctrl+Z (sections 4 and 7).
   putMessage(text) {
     if (!this.input) return;
     this.replaced = this.message.trim() ? this.message : null;
@@ -459,8 +437,6 @@ export const gitPickerMethods = {
     cx.notify();
     return true;
   },
-
-  // ── The dialog copies ──────────────────────────────────────────────────────
 
   initPickCopy(p) {
     this.pick = p;

@@ -14,20 +14,16 @@ const SCOPE_STATUS = {
 };
 
 export const changesListMethods = {
-  // ── Changes (§4.5, §4.5a) ─────────────────────────────────────────────────
-
-  // The commit box on top, then the groups.
   renderChanges() {
     this.navRows = [];
     this.commentCounts = this.root ? commentCountsByFile(this.allComments(), this.root, this.on) : new Map();
-    // The list ends with panel.end of space, so its end reads as the end (§4.5b B4).
+
     const list = v_flex().id("changes-list").flex_1().min_h(0).overflow_y_scrollbar().pb(P.end);
     if (this.error) return v_flex().flex_1().min_h(0).child(Message(this.error, true));
     const conflicts = this.files.filter((f) => f.conflict);
     const unstaged = this.files.filter((f) => f.unstaged && !f.conflict);
     const staged = this.files.filter((f) => f.staged);
-    // VS Code's Source Control groups, named as the user chose (§4.5b B2). The upstream's
-    // "Committed, not on origin" group is gone: History's button says what isn't pushed.
+
     this.addGroup(list, "conflict", "Conflicts", conflicts);
     this.addGroup(list, "staged", "Staged", staged);
     this.addGroup(list, "unstaged", "Unstaged", unstaged);
@@ -45,7 +41,6 @@ export const changesListMethods = {
     return v_flex().id("changes").flex_1().min_h(0).child(this.renderCommitBox()).child(list);
   },
 
-  // A group: its title (with the whole group's actions while hovered), then its rows.
   addGroup(list, scope, label, files) {
     if (!files.length) return;
     const t = theme();
@@ -105,8 +100,7 @@ export const changesListMethods = {
     };
     this.navRows.push({ key: `folder:${key}`, open: !closed, toggle });
     const hovered = this.hoverKey === `folder:${key}`;
-    // The whole folder's actions while hovered (§4.5b B2): Unstaged discards or stages it,
-    // Staged unstages it.
+
     const actions = !hovered
       ? null
       : scope === "unstaged"
@@ -125,7 +119,7 @@ export const changesListMethods = {
       name: row.name,
       color: gitColor(t, row.status),
       actions,
-      // What's inside (the folder shows only its worst status's color); the path only if cut off.
+
       tip: tipFor([
         cutOff(row.name, "", this.rowRoom(row.depth, false)) ? row.path : "",
         ...GIT_ORDER.filter((s) => row.counts?.[s]).map((s) => `${grouped(row.counts[s])} ${GIT_WORD[s]}`),
@@ -139,8 +133,6 @@ export const changesListMethods = {
     });
   },
 
-  // A changed file (§4.5b B2): name in its status color, +N −N, and on hover, in the same slot,
-  // VS Code's inline actions: Preview, Discard (Unstaged only), Stage or Unstage.
   fileRow(file, scope, depth) {
     const t = theme();
     const parts = file.path.split("/");
@@ -151,7 +143,7 @@ export const changesListMethods = {
     const key = `file:${scope}:${file.path}`;
     this.navRows.push({ key, file, scope });
     const hovered = this.hoverKey === key;
-    // In Conflicts, staging marks the file resolved (VS Code).
+
     const stage = scope === "staged" ? "unstage" : "stage";
     const actions = hovered
       ? [
@@ -187,8 +179,7 @@ export const changesListMethods = {
       comments: this.commentCounts?.get(file.path) ?? 0,
       actions,
       selected: open?.path === file.path && open?.scope === scope,
-      // The status in words, the other half of a partly staged file, binary; the path only if
-      // the row cuts it off. Never the name or +N −N again: the row shows them.
+
       tip: tipFor([
         cutOff(name, this.view === "flat" ? parts.join("/") : "", this.rowRoom(depth, this.view === "flat")) ? file.path : "",
         capital(file.conflict ? file.conflictKind : GIT_WORD[status]),
@@ -206,8 +197,6 @@ export const changesListMethods = {
     });
   },
 
-  // The pixels a row has for its name and folder: the panel less the insets, indent, chevron
-  // slot, icon, gaps and the 64px +N −N slot (§2.9).
   rowRoom(depth, flat) {
     const width = this.panelWidth ?? 360;
     const chevron = flat ? 0 : P.chevron + P.treeGap;

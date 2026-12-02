@@ -45,7 +45,6 @@ export const commitBoxMethods = {
       );
   },
 
-  // In-progress merge / rebase / cherry-pick / revert banner (§4.12).
   renderInProgressBanner(t) {
     const count = this.conflictPaths?.length ?? 0;
     const unit = count === 1 ? "conflict" : "conflicts";
@@ -129,7 +128,6 @@ export const commitBoxMethods = {
       );
   },
 
-  // The error in place (§4.11 section 9): one-click recovery when known, and a ×.
   renderNote(t) {
     const recovery = this.noteRecovery();
     return h_flex()
@@ -156,7 +154,6 @@ export const commitBoxMethods = {
     return null;
   },
 
-  // Generating, a fallback's reason, or an instruction file that wasn't found (§4.11 section 7).
   renderGenerateHint(t) {
     const hint = this.generateHint();
     return h_flex()
@@ -184,8 +181,6 @@ export const commitBoxMethods = {
     return this.commitMode === "amend" ? "Amend" : "Commit";
   },
 
-  // The main button changes with the state (§4.11 section 1, VS Code's action button): Commit, then
-  // Publish branch, then Sync changes; an operation in progress shows its own label, turning.
   renderCommitButton() {
     const amend = this.commitMode === "amend";
     const running = this.runningLabel();
@@ -245,7 +240,7 @@ export const commitBoxMethods = {
     if (this.hasHead) {
       options.push(MenuOption({ id: "mode-amend", icon: "amend", label: "Amend", selected: amend, onClick: choose("amend") }));
     }
-    // Then the commit runs a push or a sync (VS Code's second group).
+
     if (!amend) {
       const then = (after) => (cx) => {
         this.commitMenuOpen = false;

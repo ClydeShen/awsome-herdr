@@ -5,13 +5,11 @@ import { sameRenderedProbe } from "./sidebar-shared.js";
 
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 
-// The file manager's name on this system (§2.5), as Files' menu writes it.
 export function revealLabel() {
   const platform = window()?.platform;
   return platform === "macos" ? "Reveal in Finder" : platform === "windows" ? "Reveal in File Explorer" : "Open in file manager";
 }
 
-// Shows a file in the system's file manager (the same commands as Files' menu).
 export async function revealExternal(abs) {
   const platform = window()?.platform;
   if (platform === "macos") await exec("open", ["-R", "--", abs]);
@@ -19,8 +17,6 @@ export async function revealExternal(abs) {
   else await exec("xdg-open", [abs.replace(/[/][^/]*$/, "") || "/"]);
 }
 
-// A changed file's right-click menu (§4.5b B2, VS Code's Source Control order; danger last, §2.6).
-// m: { path, scope, conflict, fresh, local }; act(action) runs one in the panel copy.
 function rowMenuEntries(m, act) {
   const stage = m.scope === "staged" ? "unstage" : m.scope === "unstaged" || m.scope === "conflict" ? "stage" : null;
   const discard = m.scope === "unstaged" && !m.conflict;
@@ -75,7 +71,6 @@ export const rowActionMethods = {
     cx.notify();
   },
 
-  // The popup copy: the shared menu (menu.js); a choice is handed to the panel copy.
   renderRowMenu() {
     const close = () => closeOverlay(props().overlay);
     const act = (action) => setShared("awsome-changes.row-action", { ...this.menu, action, at: Date.now() });
@@ -100,7 +95,7 @@ export const rowActionMethods = {
           entries,
           at: this.at,
           run: runEntry,
-          // scripts/ui-open-check.py reads the size it was really laid out at (L7).
+
           onSize: (size) => {
             const report = {
               scope: "row",
@@ -117,12 +112,11 @@ export const rowActionMethods = {
   },
 
   rowAction({ action, path, paths, scope, dontAsk, value, extra }, cx) {
-    // The Git operations: the More actions menu, their dialogs and the status bar (§4.11).
     if (action.startsWith("git:")) {
       this.gitAction(action, { dontAsk, value, extra, paths }, cx);
       return;
     }
-    // The confirmation dialog's yes: discard exactly the files it listed.
+
     if (action === "discard-confirmed") {
       this.discard(paths ?? [], cx);
       return;
@@ -146,14 +140,11 @@ export const rowActionMethods = {
     if (action === "ignore") this.ignoreFile(path, cx);
   },
 
-  // Add to .gitignore (VS Code's, for a new file): one line, the file's path from the repository root.
   ignoreFile(path, cx) {
     const root = this.root;
     const on = this.on;
     const line = `/${path}`;
-    // Herdr's fs writes only inside its own folder, so the system appends the line: PowerShell
-    // on Windows (no byte-order mark), sh elsewhere and on remote machines. A file that doesn't
-    // end in a newline gets one first, so the new line never joins the last one.
+
     const windows = !on && window()?.platform === "windows";
     const quote = (s) => `'${s.replace(/['\u2018-\u201B]/g, (c) => c + c)}'`;
     const [command, args] = windows
@@ -177,12 +168,10 @@ export const rowActionMethods = {
     });
   },
 
-  // The confirmation (§2.6, the shared confirm.js), as a dialog copy of this mod (git-menus.js openAsk).
   openDiscardDialog(files) {
     this.openAsk({ reply: "discard-confirmed", text: this.discardText(files), paths: files.map((f) => f.path) });
   },
 
-  // The toast after a discard (§2.6: a short note for work done in the background).
   notifyDone(files) {
     const name = files.length === 1 ? files[0].path.split("/").pop() : `${files.length} files`;
     const onlyNew = files.every((f) => f.fresh);

@@ -1,4 +1,3 @@
-// Conflict resolution & in-progress Git operation actions (docs/REQUIREMENTS.md §4.12).
 import { notify, readTextFile, setShared, writeTextFile } from "herdr";
 import { abortConfirmText, inProgressCommands, parseInProgressState, resolveBlock, stageConflictConfirmText, wholeFileResolveCommands } from "./conflict.js";
 import { classifyGitError } from "./ops.js";

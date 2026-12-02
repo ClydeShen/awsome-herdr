@@ -1,4 +1,3 @@
-// AI-assisted code edit bar and in-place hunk review view for Awsome Viewer (docs/REQUIREMENTS.md §4.8b).
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Scrollbar, ScrollHandle, v_virtual_list } from "gpui-base";
 import { agents, hc, notify, settings, spaces, theme, writeTextFile } from "herdr";

@@ -1,7 +1,3 @@
-// Pure toolbar arrangement helpers. Persistent preferences use stable action IDs,
-// not indices, so adding/removing configured actions does not corrupt the order.
-// Normalize persisted/shared input without mutating it. All mutators below
-// return fresh arrays so callers can safely publish them through setShared.
 export function toolbarPreferences(value) {
   const ids = (items) => (Array.isArray(items) ? [...new Set(items.filter((id) => typeof id === "string"))] : []);
   return { hidden: ids(value?.hidden), order: ids(value?.order) };
@@ -10,7 +6,7 @@ export function toolbarPreferences(value) {
 function arrangedActions(entries, preferences) {
   const { order } = toolbarPreferences(preferences);
   const rank = new Map(order.map((id, index) => [id, index]));
-  // Stable sorting leaves newly configured, unranked entries in input order.
+
   return entries.slice().sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
 }
 
@@ -19,8 +15,7 @@ export function toolbarPartition(entries, preferences, limit) {
   const visible = arrangedActions(entries, saved)
     .filter((entry) => !saved.hidden.includes(entry.id))
     .slice(0, Math.max(0, limit));
-  // Overflow is the complement, not just the explicitly hidden IDs. This
-  // keeps actions recoverable when hidden by configuration or a narrow window.
+
   const visibleIDs = new Set(visible.map((entry) => entry.id));
   const overflow = entries
     .filter((entry) => !visibleIDs.has(entry.id))
@@ -38,7 +33,6 @@ export function hideToolbarAction(preferences, id) {
   return { ...saved, hidden: [...new Set([...saved.hidden, id])] };
 }
 
-/** Move an action to an insertion boundary, or the front when using Pin. */
 export function placeToolbarAction(entries, preferences, id, target = null, after = false) {
   const saved = toolbarPreferences(preferences);
   if (target === id) return { ...saved, hidden: saved.hidden.filter((item) => item !== id) };
@@ -50,13 +44,12 @@ export function placeToolbarAction(entries, preferences, id, target = null, afte
   return { hidden: saved.hidden.filter((item) => item !== id), order };
 }
 
-/** Translate a before/after boundary into Herdr's one-based tab.move index. */
 export function tabMoveIndex(tabs, sourceID, targetID, after) {
   const from = tabs.findIndex((tab) => tab.id === sourceID);
   const target = tabs.findIndex((tab) => tab.id === targetID);
   if (from < 0 || target < 0) return null;
   const boundary = target + (after ? 1 : 0);
-  // Removing a source to the left shifts the insertion boundary one slot back.
+
   const destination = boundary - (from < boundary ? 1 : 0);
   return destination === from ? null : destination + 1;
 }
@@ -77,8 +70,6 @@ export function requiredMod(button, root) {
   return node?.mod ?? node?.content?.mod ?? null;
 }
 
-// `when: { node }` shows a button only if that layout node exists, isn't hidden,
-// and (when backed by an awsome-* mod and install state is known) that mod is installed.
 export function isButtonShown(button, root, installed = null) {
   if (!button?.when) return true;
   if (button.when.node) {

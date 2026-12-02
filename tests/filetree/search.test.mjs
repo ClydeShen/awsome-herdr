@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { baseOf, searchIndex, matchIds, hitPaths } from "../../mods/awsome-filetree/util.js";
 
-// The filter as it was before the index was precomputed: the reference every result must equal.
 function naive(all, q, showHidden, limit) {
   const matches = all.filter((rel) => rel.toLowerCase().includes(q) && (showHidden || !rel.split("/").some((s) => s.startsWith("."))));
   const named = matches.filter((rel) => baseOf(rel).toLowerCase().includes(q));

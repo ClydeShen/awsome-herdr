@@ -1,10 +1,3 @@
-// The content search's parsers, pure: rg --json and git grep -z output, the byte-to-character
-// offsets, and the matcher that finds ranges for git's lines. No herdr import, so the node tests can
-// load it; search-engine.js runs the commands and calls these.
-
-// rg's submatch offsets are UTF-8 bytes into the line; the editor and the highlight use UTF-16 code
-// units. One pass over the text, for any number of offsets (in any order). An offset inside a character
-// moves to the next one.
 export function byteToCharOffsets(text, byteOffsets) {
   const want = byteOffsets;
   const order = want.map((_, i) => i).sort((x, y) => want[x] - want[y]);
@@ -22,14 +15,12 @@ export function byteToCharOffsets(text, byteOffsets) {
   return out;
 }
 
-// rg's paths come with "./" (searching "."), and with backslashes on Windows.
 export function normalizeRel(path) {
   let s = path.split(String.fromCharCode(92)).join("/");
   while (s.startsWith("./")) s = s.slice(2);
   return s;
 }
 
-// The first line of a command's stderr: what a failed search shows.
 export function firstLine(stderr) {
   return (
     String(stderr ?? "")
@@ -39,8 +30,6 @@ export function firstLine(stderr) {
   );
 }
 
-// The sh wrapper ends its output with "__RG_EXIT__ <code>" (rg's own status, which the pipe hides).
-// Missing: head cut the output before rg finished, so the result is truncated.
 export const EXIT_MARK = "__RG_EXIT__ ";
 export function takeExit(stdout) {
   const at = stdout.lastIndexOf(EXIT_MARK);
@@ -49,9 +38,6 @@ export function takeExit(stdout) {
   return { body: stdout.slice(0, at), code: Number.isNaN(code) ? null : code };
 }
 
-// The matcher for git's lines (and the ranges of both engines' regex rules). A bad regex throws a
-// SyntaxError whose message the caller shows. With `word`, a match must not touch a letter, digit or _
-// on either side (Unicode, as rg -w does), so the regex uses the u flag.
 export function matcherFor({ query, matchCase = false, word = false, regex = false }) {
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   let source = regex ? query : escaped;
@@ -59,7 +45,6 @@ export function matcherFor({ query, matchCase = false, word = false, regex = fal
   return new RegExp(source, `g${matchCase ? "" : "i"}${word ? "u" : ""}`);
 }
 
-// [start, end] of each match in text, in UTF-16 units. An empty match is skipped (it highlights nothing).
 export function rangesIn(text, re) {
   const out = [];
   re.lastIndex = 0;
@@ -71,8 +56,6 @@ export function rangesIn(text, re) {
   return out;
 }
 
-// rg --json: "match" events, one per matching line. Returns the files in first-seen order, the match
-// count, and truncated when a match past `total` exists. `perFile` also caps the lines of one file.
 export function parseRgJson(stdout, limits = {}) {
   const total = limits.total ?? 500;
   const perFile = limits.perFile ?? Infinity;
@@ -115,8 +98,6 @@ export function parseRgJson(stdout, limits = {}) {
   return { files, count, truncated };
 }
 
-// git grep -n --column -z: "path\0line\0column\0text" per line, lines split by "\n". The text may hold
-// ":" and "\0" is never in it, so only the first three NULs split. Ranges come from the matcher here.
 export function parseGitGrep(stdout, opts = {}) {
   const total = opts.total ?? 500;
   const perFile = opts.perFile ?? Infinity;

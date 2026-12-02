@@ -93,7 +93,6 @@ test("parseConflictBlocks and resolveBlock handle LF, CRLF, diff3, and unclosed 
   assert.deepEqual(parsed.blocks[0].yours, ["ours 1"]);
   assert.deepEqual(parsed.blocks[0].base, ["base 1"]);
 
-  // Second well-formed block when unclosed marker is not present
   const two = ["a", "<<<<<<< HEAD", "one", "=======", "two", ">>>>>>> b", "mid", "<<<<<<< HEAD", "three", "=======", "four", ">>>>>>> b", "z"].join("\r\n");
 
   const parsedTwo = parseConflictBlocks(two);

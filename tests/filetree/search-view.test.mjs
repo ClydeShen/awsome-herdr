@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { KEEP, grouped, trimPrefix, segmentsOf, summaryText, buildRows } from "../../mods/awsome-filetree/search-rows.js";
 
-// The text of each highlight-or-not piece, joined back: must equal the input text.
 const joined = (segs) => segs.map((s) => s.text).join("");
 const hits = (segs) => segs.filter((s) => s.hit).map((s) => s.text);
 
@@ -16,7 +15,7 @@ test("trimPrefix: keeps KEEP characters before the first match, with a leading e
   const text = "a".repeat(100) + "needle" + "b".repeat(10);
   const out = trimPrefix(text, [[100, 106]]);
   assert.equal(out.text, "…" + "a".repeat(KEEP) + "needle" + "b".repeat(10));
-  // The match is still the same characters after the shift.
+
   const [s, e] = out.ranges[0];
   assert.equal(out.text.slice(s, e), "needle");
   assert.equal(out.text.slice(s - 1, s), "a");
@@ -40,7 +39,6 @@ test("trimPrefix: Chinese text, the ranges follow the cut", () => {
 });
 
 test("trimPrefix: a cut never splits an emoji (surrogate pair)", () => {
-  // 30 emoji then the match: the naive cut lands between the two halves of an emoji.
   const text = "😀".repeat(30) + "hit";
   const out = trimPrefix(text, [[60, 63]]);
   const [s, e] = out.ranges[0];
@@ -166,7 +164,7 @@ test("buildRows: a match row carries its highlight segments, trimmed", () => {
   const row = rows[2];
   assert.equal(joined(row.segments), "…" + "p".repeat(KEEP) + "hit");
   assert.deepEqual(hits(row.segments), ["hit"]);
-  // The line request keeps the range of the full text, not the trimmed one.
+
   assert.deepEqual(row.range, [60, 63]);
 });
 

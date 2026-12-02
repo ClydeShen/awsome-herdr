@@ -219,11 +219,10 @@ test("a review is long only above the byte limit", () => {
 });
 
 test("the limit counts UTF-8 bytes, not characters", () => {
-  // "é" is 2 bytes in UTF-8: 4096 of them are 8192 bytes, 4097 are over the limit.
   assert.equal("é".repeat(4096).length, 4096);
   assert.equal(isLongReview("é".repeat(4096)), false);
   assert.equal(isLongReview("é".repeat(4097)), true);
-  // A CJK character is 3 bytes, an emoji (outside the BMP) 4.
+
   assert.equal(isLongReview("中".repeat(2730) + "ab"), false);
   assert.equal(isLongReview("中".repeat(2731)), true);
   assert.equal(isLongReview(String.fromCodePoint(0x1f600).repeat(2048)), false);

@@ -1,4 +1,3 @@
-// Toolbar action buttons, and the ⋮ menu that lists the hidden ones with a pin.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, setShared, closeOverlay, props } from "herdr";
@@ -57,8 +56,7 @@ export const menuMethods = {
       })
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        // A click can arrive without the release handler above having run, and a
-        // drag left open would then stick to the pointer.
+
         this.finishActionDrag(cx);
         if (Date.now() < this.ignoreClickUntil) return;
         if (menu) closeOverlay(props().overlay);
@@ -86,8 +84,7 @@ export const menuMethods = {
             sensitivity: "base",
           }) || a.id.localeCompare(b.id),
       );
-    // A scroll container has no intrinsic content height in a native popup.
-    // Give the popup a real size, then scroll only its flexing inner list.
+
     const list = v_flex().id("actions-menu-list").flex_1().min_h(0).gap(2).overflow_y_scrollbar();
     if (!entries.length)
       list.child(

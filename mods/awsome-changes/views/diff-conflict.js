@@ -1,4 +1,3 @@
-// Conflict toolbar, per-hunk header buttons, and live bottom Result preview pane (docs/REQUIREMENTS.md §4.12).
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { theme } from "herdr";

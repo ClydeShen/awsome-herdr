@@ -1,5 +1,3 @@
-// Bounded instance-level LRU cache for parsed diff content in awsome-changes.
-// Nothing here imports Herdr or gpui-*, so node can test every function directly.
 import { createLru } from "../lru.js";
 
 export { createLru };

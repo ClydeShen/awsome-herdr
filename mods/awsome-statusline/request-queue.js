@@ -1,4 +1,3 @@
-// Shared byte-identical request-table deduplication helper (scripts/ui-check.py SHARED).
 export const REQUEST_GRACE_MS = 5000;
 
 export function newRequests(table, handled, startedAt) {
