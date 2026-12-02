@@ -210,24 +210,9 @@
           },
           "title": "Shortcuts"
         },
-        "refresh": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "file": {
-              "title": "File refresh",
-              "description": "How often a file on another machine, or one that can't be watched, is read again. A file on this machine follows its folder's changes, and is also read again every 10 seconds as a safety net.",
-              "type": ["string", "integer"],
-              "format": "duration",
-              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
-              "default": "2s"
-            }
-          },
-          "title": "Refresh"
-        },
         "editors": {
           "title": "More editors",
-          "description": "macOS app IDs, such as dev.zed.Zed.",
+          "description": "Extra macOS bundle IDs (e.g. dev.zed.Zed).",
           "type": "array",
           "items": {
             "type": "string"
@@ -236,7 +221,7 @@
         },
         "gutter": {
           "title": "Changed lines",
-          "description": "Off uses Herdr's editor, with selection and folding.",
+          "description": "Show inline diff gutter (disables native selection).",
           "type": "boolean",
           "default": false
         },

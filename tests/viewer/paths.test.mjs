@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { samePath, folderOf } from "../../mods/awsome-viewer/files/paths.js";
+import { samePath, folderOf, fileCacheKey } from "../../mods/awsome-viewer/files/paths.js";
 
 const bs = String.fromCharCode(92);
 
@@ -26,4 +26,9 @@ test("folderOf keeps a root folder usable: '/x' gives '/', 'D:/x.txt' gives 'D:/
   assert.equal(folderOf("/x"), "/");
   assert.equal(folderOf("D:/x.txt"), "D:/");
   assert.equal(folderOf("x.txt"), "");
+});
+
+test("fileCacheKey separates local and remote files", () => {
+  assert.equal(fileCacheKey({ path: "/a/b.js", on: null }), "\0/a/b.js");
+  assert.notEqual(fileCacheKey({ path: "/a/b.js", on: null }), fileCacheKey({ path: "/a/b.js", on: "ssh-box" }));
 });

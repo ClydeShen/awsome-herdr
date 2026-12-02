@@ -1,8 +1,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, readTextFile, theme, shared, setShared, run, layout } from "herdr";
-import { diffRows, splitDiffRows, conflictRows } from "../git/model.js";
-import { diffCacheKey, diffFingerprint } from "../git/diff-cache.js";
+import { diffRows, splitDiffRows, conflictRows, diffCacheKey, diffFingerprint } from "../git/model.js";
 import { CONFLICT_HEADER_HEIGHT, resultPreviewRows } from "../git/conflict.js";
 import { commentedLines, inDraft, layoutRows, sideLine } from "../review-layout.js";
 import { commentsForFile } from "../review-store.js";
@@ -14,6 +13,8 @@ import { fileIcon } from "../file-icons.js";
 import { paneHeaderMod } from "../layout.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
+const DIFF_MAX_LINES = 1500;
+const DIFF_MAX_LINE_LENGTH = 4000;
 const NO_PATCH = "No text diff: GitHub leaves out binary and very large files.";
 const HEAD_KEYS = ["title", "detail", "icon", "add", "del", "root", "on", "space"];
 
@@ -401,9 +402,8 @@ export const diffMethods = {
   },
 
   showLines(lines) {
-    const { diff_lines: maxLines, line_length: maxLength } = this.settings.limits;
-    this.truncated = lines.length > maxLines || lines.some((line) => line.length > maxLength);
-    const visible = lines.slice(0, maxLines).map((line) => (line.length > maxLength ? `${line.slice(0, maxLength)}…` : line));
+    this.truncated = lines.length > DIFF_MAX_LINES || lines.some((line) => line.length > DIFF_MAX_LINE_LENGTH);
+    const visible = lines.slice(0, DIFF_MAX_LINES).map((line) => (line.length > DIFF_MAX_LINE_LENGTH ? `${line.slice(0, DIFF_MAX_LINE_LENGTH)}…` : line));
     this.rows = diffRows(visible);
     this.pairedRows = splitDiffRows(this.rows);
     this.maxInlineCols = maxVisualLength(this.rows.map((row) => row.text ?? ""));
@@ -510,7 +510,7 @@ export const diffMethods = {
       root.child(this.renderDiffRows(split));
     }
     if (this.truncated) {
-      const limit = this.settings.limits.diff_lines.toLocaleString();
+      const limit = DIFF_MAX_LINES.toLocaleString();
       root.child(Message(`Showing the first ${limit} lines.`));
     }
     return root;

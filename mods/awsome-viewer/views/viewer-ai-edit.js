@@ -3,7 +3,7 @@ import { h_flex, v_flex, Input, InputState, Scrollbar, ScrollHandle, v_virtual_l
 import { agents, hc, notify, settings, spaces, theme, writeTextFile } from "herdr";
 import { agentLabel } from "../agent-send.js";
 import { baseName, joinText } from "../files/model.js";
-import { fileCacheKey } from "../files/cache.js";
+import { fileCacheKey } from "../files/paths.js";
 import { languageOf as lexerLanguage, syntaxColors, tokenizeLine } from "../syntax.js";
 import {
   HUNK_HEADER_HEIGHT,

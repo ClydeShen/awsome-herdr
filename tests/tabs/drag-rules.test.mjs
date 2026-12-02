@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sameTarget, dragAgeMs } from "../../mods/awsome-tabs/views/drag-rules.js";
+import { sameTarget, dragAgeMs } from "../../mods/awsome-tabs/actions/toolbar.js";
 
 test("no target equals no target, and a target never equals none", () => {
   assert.equal(sameTarget(null, null), true);

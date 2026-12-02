@@ -2,7 +2,7 @@ import { notify, readTextFile, writeTextFile } from "herdr";
 import { baseName, isMarkdown, joinText, splitText } from "../files/model.js";
 import { buildResolvedText, computeHunks } from "../files/ai-edit.js";
 import { deleteDraft, writeDraft } from "../files/drafts.js";
-import { fileCacheKey } from "../files/cache.js";
+import { fileCacheKey } from "../files/paths.js";
 import { trimTrailing, withFinalNewline } from "../files/edits.js";
 import { DRAFT_MS } from "./viewer-shared.js";
 

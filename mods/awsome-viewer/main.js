@@ -1,10 +1,10 @@
+import { readdir } from "fs/promises";
 import { View } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
-import { appHome, checking, exec, nextCommand, props, setShared, shared, watchFolder, window } from "herdr";
+import { appHome, checking, nextCommand, props, setShared, shared, watchFolder, window } from "herdr";
 import { zoomOut } from "./actions/zoom.js";
-import { loadSettings, duration } from "./settings.js";
+import { loadSettings } from "./settings.js";
 import { followFileIcons, stopFileIcons } from "./files/file-icons.js";
-import { pickCleanupListing } from "./files/shell.js";
 import { openMethods, viewerEntries } from "./actions/open.js";
 import { outsideMethods } from "./actions/outside.js";
 import { menuMethods } from "./actions/menus.js";
@@ -20,11 +20,10 @@ import { viewerGotoMethods } from "./views/viewer-goto.js";
 import { viewerAiEditMethods } from "./views/viewer-ai-edit.js";
 import { askMethods, ANSWER } from "./views/ask.js";
 import { pruneDrafts, writeDraft } from "./files/drafts.js";
-import { createLru } from "./files/cache.js";
+import { createLru } from "./lru.js";
 import { folderOf, samePath } from "./files/paths.js";
 
 const DEFAULT_SETTINGS = {
-  refresh: { file: "2s" },
   editors: [],
   gutter: false,
   markdown: "code",
@@ -32,6 +31,7 @@ const DEFAULT_SETTINGS = {
   trimTrailingWhitespace: false,
   insertFinalNewline: false,
 };
+const FILE_POLL_MS = 2000;
 const SWEEP_COPY = /^v[a-z0-9]+(?:-m\d+)?-(?:\d+|[0-9a-f]{16})-\d+\.(?:png|jpe?g|gif|webp|bmp|svg)(?:\.part)?$/i;
 
 let cleanupRunning = false;
@@ -104,7 +104,6 @@ class AwsomeViewer extends View {
 
     if (this.slot) zoomOut();
 
-    this.filePollMs = 2000;
     this.watchFiles(cx);
     this.scheduleFilePoll(cx);
 
@@ -145,7 +144,6 @@ class AwsomeViewer extends View {
         this.text = undefined;
         this.readFile(cx);
       }
-      this.filePollMs = Math.max(500, duration(settings.refresh.file, 2000));
 
       if (shared("awsome-viewer.editors") == null) {
         setShared("awsome-viewer.editors", []);
@@ -212,7 +210,7 @@ class AwsomeViewer extends View {
 
   scheduleFilePoll(cx) {
     this.filePollTimer?.cancel();
-    const delay = this.file?.on || this.fileWatchFailed ? this.filePollMs : 10000;
+    const delay = this.file?.on || this.fileWatchFailed ? FILE_POLL_MS : 10000;
     this.filePollTimer = cx.timer.after(delay, (cx) => {
       this.filePollTimer = null;
       if (this.closed) return;
@@ -276,18 +274,12 @@ class AwsomeViewer extends View {
     cleanupDirty = false;
     cx.spawn(async (cx) => {
       try {
-        const { program, args } = pickCleanupListing(`${appHome()}/mods/awsome-viewer/.cache`, 0, window()?.platform);
-        const result = await exec(program, args, {}).catch(() => null);
-        if (result?.code !== 0) return;
+        const entries = await readdir(`${appHome()}/mods/awsome-viewer/.cache`, { withFileTypes: true }).catch(() => []);
         const viewers = shared("awsome-viewer.viewers") ?? {};
         const active = [...new Set([...cacheOwners, ...Object.keys(viewers)])];
-        const fields = result.stdout.split("\0");
-        const stale = [];
-        for (let i = 0; i + 1 < fields.length; i += 2) {
-          const name = fields[i + 1];
-          if (fields[i] !== "f" || !SWEEP_COPY.test(name)) continue;
-          if (!active.some((id) => name.startsWith(`${id}-`))) stale.push(`mods/awsome-viewer/.cache/${name}`);
-        }
+        const stale = entries
+          .filter((entry) => entry.isFile() && SWEEP_COPY.test(entry.name) && !active.some((id) => entry.name.startsWith(`${id}-`)))
+          .map((entry) => `mods/awsome-viewer/.cache/${entry.name}`);
         if (stale.length) await this.dropCopies(stale);
       } finally {
         cleanupRunning = false;

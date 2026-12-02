@@ -7,8 +7,6 @@ const powershell = (script, args = []) => ({
   args: ["-NoProfile", "-NoLogo", "-Command", `& { ${script} } ${args.map(psQuote).join(" ")}`],
 });
 
-const CLEANUP_LISTING_PS = `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $p=$args[0]; $skip=[int]$args[1]; if (-not (Test-Path -LiteralPath $p -PathType Container)) { if (Test-Path -LiteralPath $p) { [Console]::Error.WriteLine('The cache folder is not a folder.'); exit 1 }; exit 0 }; Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Sort-Object Name | Select-Object -Skip $skip -First 501 | ForEach-Object { $k=if ($_.PSIsContainer) {'d'} else {'f'}; [Console]::Out.Write($k+[char]0+$_.Name+[char]0) }`;
-
 const COPY_IMAGE_PS = `$src,$dir,$start,$ext,$old=$args; try {
 if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { exit 1 }
 $sum=(Get-FileHash -LiteralPath $src -Algorithm SHA256 -ErrorAction Stop).Hash.Substring(0,16).ToLower()
@@ -29,8 +27,6 @@ if ($args[5] -ne 'retain') {
 }
 [Console]::Out.Write($name); exit 0
 } catch { exit 1 }`;
-
-const RM_PS = `$failed=$false;foreach($p in $args){try{if(Test-Path -LiteralPath $p -ErrorAction Stop){Remove-Item -LiteralPath $p -Force -ErrorAction Stop}}catch{$failed=$true;[Console]::Error.WriteLine($_)}};if($failed){exit 1};exit 0`;
 
 const OPEN_IN_EDITOR_PS = `$a=$args[1] -replace '(\\\\+)$','$1$1'; Start-Process -FilePath $args[0] -ArgumentList ([char]34 + $a + [char]34)`;
 
@@ -82,13 +78,11 @@ try {
 const psData = (s) => `'${encodeURIComponent(s).replaceAll("'", "%27")}'`;
 
 export const windows = {
-  cleanupListing: (path, offset) => powershell(CLEANUP_LISTING_PS, [path, offset]),
   copyImage: (src, cacheDir, start, ext, old, retain = false) => powershell(COPY_IMAGE_PS, [src, cacheDir, start, ext, old, ...(retain ? ["retain"] : [])]),
   fetchImage: (url, base) => ({
     program: "powershell.exe",
     args: ["-NoProfile", "-NoLogo", "-Command", `& { ${FETCH_IMAGE_PS} } ${psData(url)} ${psData(base)}`],
   }),
-  removeCopies: (paths) => powershell(RM_PS, paths),
   openInEditor: (editor, path) => powershell(OPEN_IN_EDITOR_PS, [editor.exe, path]),
   detectEditors: (editors) => ({ kind: "single", ...detectEditorsPs(editors) }),
 };

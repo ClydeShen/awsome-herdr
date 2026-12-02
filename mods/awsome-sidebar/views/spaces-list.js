@@ -118,7 +118,7 @@ export const listMethods = {
   },
 
   body(t, collapsed, snap = this.snapshot()) {
-    const rows = [...(this.above?.() ?? []), ...this.grouped(t, collapsed, snap)];
+    const rows = this.grouped(t, collapsed, snap);
     this.revealShown(rows, snap.sp);
     return v_flex()
       .id("spaces-list")

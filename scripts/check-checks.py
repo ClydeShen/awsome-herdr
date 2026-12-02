@@ -120,7 +120,7 @@ CASES = [
     dict(id="C5", tool="ui", expect="[C5]", what="one copy of a shared file changed",
          edits={"mods/awsome-menu/menu.js": append("\nexport const _probeC5 = 1;\n")}),
     dict(id="C8", tool="ui", expect="[C8]", what="a multi-line menu entry with icon UI(\"x\") and label \"Open in tab\"",
-         edits={"mods/awsome-menu/main.js": insert_before('{ id: "looks", label: "Appearance',
+         edits={"mods/awsome-menu/spaces-menu.js": insert_before('{ id: "looks", label: "Appearance',
                 '{\n        id: "probe",\n        label: "Open in tab",\n        icon: UI("x"),\n        run: () => this.probe(),\n      },\n      ')}),
     dict(id="C14", tool="ui", expect="[C14]", what="a 15-word UI string in a .tooltip() call",
          edits={FILTREE: append('\nexport const probeTip = (el) => el.tooltip("Open the selected file in a new tab so it stays visible while you work");\n')}),

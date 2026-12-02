@@ -20,6 +20,7 @@ import { sharedScanCache, sharedTopCache } from "./repo-cache.js";
 const READ_ONLY = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 const BULK_PATHS = 200;
 const SLOW_REFRESH_MS = 800;
+const COMMITS_PER_PAGE = 50;
 
 function activeLocation() {
   return resolveActiveLocation({
@@ -429,7 +430,7 @@ export const gitMethods = {
     const context = this.context;
     const token = ++this.commitsToken;
     const isStale = () => token !== this.commitsToken || !this.isCurrent(context);
-    const pageSize = this.settings.limits.commits_per_page;
+    const pageSize = COMMITS_PER_PAGE;
     const count = more ? pageSize : Math.max(pageSize, this.commits.length);
     const skip = more ? this.commits.length : 0;
     const git = (args) => this.git(args);

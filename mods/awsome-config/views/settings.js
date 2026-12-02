@@ -68,8 +68,8 @@ export const settingsMethods = {
       delete this.notes[id];
     }
     return div()
-      .w(field.type === "text" || field.type === "list" ? 240 : 120)
-      .h(28)
+      .w(field.type === "text" || field.type === "list" ? S.controlWide : S.controlCompact)
+      .h(S.controlHeight)
       .px(8)
       .flex()
       .items_center()
@@ -113,19 +113,22 @@ export const settingsMethods = {
     const problem = this.notes[id] ?? problemWith(field, value);
     const changed = isChanged(field, value);
     const recording = this.rec?.id === id ? (this.keyProblem(this.rec) ?? { text: "Enter to save \u00b7 Esc to cancel", hint: true }) : null;
+    const hasSubtext = Boolean(field.description || problem || recording);
     const labelBlock = v_flex()
       .flex_1()
       .min_w(0)
+      .overflow_hidden()
+      .when(hasSubtext, (el) => el.pt(2))
       .gap(S.titleDescGap)
       .child(
         h_flex()
           .gap(8)
           .items_center()
-          .child(div().id(`bc-title-${id}`).text_size(S.titleText).font_medium().text_color(t.foreground).child(field.title))
+          .child(div().id(`bc-title-${id}`).min_w(0).truncate().text_size(S.titleText).font_medium().text_color(t.foreground).child(field.title))
           .when(changed, (el) => el.child(div().size(S.changedDot).rounded_full().bg(t.accent))),
       )
       .when(Boolean(field.description), (el) =>
-        el.child(div().text_size(S.descText).line_height(`${S.descLine}px`).text_color(t.muted).child(field.description)),
+        el.child(div().w_full().text_size(S.descText).line_height(`${S.descLine}px`).text_color(t.muted).child(field.description)),
       )
       .when(Boolean(problem), (el) => el.child(div().text_size(S.descText).text_color(t.blocked).child(problem)))
       .when(Boolean(recording), (el) =>
@@ -138,7 +141,11 @@ export const settingsMethods = {
       );
     const resetSlot = div()
       .w(S.resetSlot)
+      .h(S.controlHeight)
       .flex_none()
+      .flex()
+      .items_center()
+      .justify_center()
       .when(changed, (el) =>
         el.child(
           this.iconButton(t, `bc-reset-${id}`, "arrow-counter-clockwise", `Reset to ${showValue(field.default) || "the default"}`, (cx) =>
@@ -153,22 +160,32 @@ export const settingsMethods = {
         .py(S.rowPadY)
         .gap(10)
         .when(!last, (el) => el.border_b(1).border_color(t.border))
-        .child(h_flex().w_full().gap(S.rowGap).items_center().child(labelBlock).child(resetSlot))
+        .child(
+          h_flex()
+            .w_full()
+            .gap(S.rowGap)
+            .when(hasSubtext, (el) => el.items_start())
+            .when(!hasSubtext, (el) => el.items_center())
+            .child(labelBlock)
+            .child(resetSlot),
+        )
         .child(field.editor === "multiline" ? this.multilineBox(t, mod, field, value) : this.fileListEditor(t, mod, field, value));
     }
     return h_flex()
       .w_full()
-      .min_h(S.rowPadY * 2 + 28)
+      .min_h(S.rowPadY * 2 + S.controlHeight)
       .px(S.rowPadX)
       .py(S.rowPadY)
       .gap(S.rowGap)
-      .items_center()
+      .when(hasSubtext, (el) => el.items_start())
+      .when(!hasSubtext, (el) => el.items_center())
       .when(!last, (el) => el.border_b(1).border_color(t.border))
       .child(labelBlock)
       .child(
         h_flex()
+          .h(S.controlHeight)
           .flex_none()
-          .gap(8)
+          .gap(S.controlGap)
           .items_center()
           .child(this.control(t, mod, field, value))
           .child(resetSlot),

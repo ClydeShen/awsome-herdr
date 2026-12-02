@@ -8,6 +8,7 @@ import { NAME } from "./look.js";
 import { withRequest } from "./request-queue.js";
 import { findLayoutNode } from "./layout.js";
 
+const PREVIEW_DELAY_MS = 250;
 const askViewer = (kind, args) => setShared("awsome-viewer.requests", withRequest(shared("awsome-viewer.requests"), NAME, { kind, ...args }));
 
 const LANG = {
@@ -228,12 +229,12 @@ export const previewMethods = {
       askViewer("preview", { space, file, ...aim });
       this.showSlot();
     };
-    if (explicit || !this.previewDelay || this.slotShown()) {
+    if (explicit || this.slotShown()) {
       put();
       return;
     }
     this.waiting = rel;
-    cx.timer.after(this.previewDelay, (cx) => {
+    cx.timer.after(PREVIEW_DELAY_MS, (cx) => {
       if (this.waiting !== rel) return;
       this.waiting = null;
       put();

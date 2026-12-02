@@ -1,7 +1,6 @@
 import { exec, notify, setShared } from "herdr";
 import { validateName, createPlan, renamePlan } from "./fileops.js";
 import { baseOf, join } from "./util.js";
-import { platformOf } from "./platform.js";
 
 const firstLine = (r) =>
   (r.stderr || r.stdout || "")
@@ -36,7 +35,7 @@ async function commitEditNow(tree, cx) {
   const edit = tree.edit;
   if (!edit || edit.busy) return;
   try {
-    const platform = platformOf(tree);
+    const platform = tree.platform();
     const isRename = edit.kind === "rename";
     const typed = edit.input.value();
     const isDir = edit.kind === "newFolder" || (!isRename && typed.endsWith("/"));

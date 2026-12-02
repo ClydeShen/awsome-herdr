@@ -22,7 +22,6 @@ export const searchMethods = {
   searchInit(prefs) {
     const saved = prefs.search ?? {};
     this.sOpt = { matchCase: Boolean(saved.matchCase), word: Boolean(saved.word), regex: Boolean(saved.regex), globs: Boolean(saved.globs) };
-    this.limits = { ...SEARCH_DEFAULTS };
     this.sRes = null;
     this.sRows = [];
     this.sCollapsed = new Set();
@@ -122,8 +121,8 @@ export const searchMethods = {
       on: this.on ?? null,
       hasSh: hasSh(),
       hasRg: hasTool("rg", this.on ?? null),
-      total: this.limits.searchResults,
-      perFile: this.limits.searchPerFile,
+      total: SEARCH_DEFAULTS.searchResults,
+      perFile: SEARCH_DEFAULTS.searchPerFile,
     };
     cx.notify();
     cx.spawn(async (cx) => {

@@ -65,36 +65,50 @@ export const gitPickerMethods = {
       .filter((b) => !(b.remote && b.label.endsWith("/HEAD")));
   },
 
-  openCheckoutPicker(cx) {
+  openBranchPicker({ kind, title, placeholder, empty, filter, prepend, saveLocal }, cx) {
     const { root, on } = this;
     cx.spawn(async () => {
-      const branches = await this.readBranches(root, on);
-      this.localBranches = branches.filter((b) => !b.remote).map((b) => b.label);
+      const all = await this.readBranches(root, on);
+      if (saveLocal) this.localBranches = all.filter((b) => !b.remote).map((b) => b.label);
+      const branches = filter ? all.filter(filter) : all;
+      const items = prepend ? [...prepend, ...branches] : branches;
       this.openPicker({
-        kind: "checkout",
-        title: "Checkout to",
-        placeholder: "Select a branch to checkout",
-        items: [
-          { id: "create", label: "Create new branch…", command: true },
-          { id: "create-from", label: "Create new branch from…", command: true },
-          ...branches,
-        ],
+        kind,
+        title,
+        placeholder,
+        items,
+        ...(empty ? { empty } : {}),
       });
     });
   },
 
+  openCheckoutPicker(cx) {
+    this.openBranchPicker(
+      {
+        kind: "checkout",
+        title: "Checkout to",
+        placeholder: "Select a branch to checkout",
+        saveLocal: true,
+        prepend: [
+          { id: "create", label: "Create new branch…", command: true },
+          { id: "create-from", label: "Create new branch from…", command: true },
+        ],
+      },
+      cx,
+    );
+  },
+
   openRefPicker(cx) {
-    const { root, on } = this;
-    cx.spawn(async () => {
-      const branches = await this.readBranches(root, on);
-      this.localBranches = branches.filter((b) => !b.remote).map((b) => b.label);
-      this.openPicker({
+    this.openBranchPicker(
+      {
         kind: "from",
         title: "Create branch from",
         placeholder: "Select a ref to branch from",
-        items: [{ id: "HEAD", label: "HEAD", detail: "The current commit" }, ...branches],
-      });
-    });
+        saveLocal: true,
+        prepend: [{ id: "HEAD", label: "HEAD", detail: "The current commit" }],
+      },
+      cx,
+    );
   },
 
   openRemotePicker() {
@@ -102,45 +116,42 @@ export const gitPickerMethods = {
   },
 
   openMergePicker(cx) {
-    const { root, on } = this;
-    cx.spawn(async () => {
-      const branches = (await this.readBranches(root, on)).filter((b) => !b.current);
-      this.openPicker({
+    this.openBranchPicker(
+      {
         kind: "merge",
         title: "Merge branch",
         placeholder: "Select a branch to merge",
-        items: branches,
+        filter: (b) => !b.current,
         empty: "No other branches to merge.",
-      });
-    });
+      },
+      cx,
+    );
   },
 
   openRebasePicker(cx) {
-    const { root, on } = this;
-    cx.spawn(async () => {
-      const branches = (await this.readBranches(root, on)).filter((b) => !b.current);
-      this.openPicker({
+    this.openBranchPicker(
+      {
         kind: "rebase",
         title: "Rebase branch",
         placeholder: "Select a branch to rebase onto",
-        items: branches,
+        filter: (b) => !b.current,
         empty: "No other branches to rebase onto.",
-      });
-    });
+      },
+      cx,
+    );
   },
 
   openDeleteBranchPicker(cx) {
-    const { root, on } = this;
-    cx.spawn(async () => {
-      const branches = (await this.readBranches(root, on)).filter((b) => !b.remote && !b.current);
-      this.openPicker({
+    this.openBranchPicker(
+      {
         kind: "delete-branch",
         title: "Delete branch",
         placeholder: "Select a local branch to delete",
-        items: branches,
+        filter: (b) => !b.remote && !b.current,
         empty: "No other local branches to delete.",
-      });
-    });
+      },
+      cx,
+    );
   },
 
   openStashPicker(kind, cx) {

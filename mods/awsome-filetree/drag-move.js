@@ -3,7 +3,6 @@ import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { movePlan } from "./fileops.js";
 import { baseOf, dirOf, join } from "./util.js";
-import { platformOf } from "./platform.js";
 import { START_PX, EXPAND_MS, CHIP_OFFSET, rowAt, dropTarget, hoverFolder, topItems, canDrop, destOf, chipLabel } from "./drag-rules.js";
 
 const zoom = () => settings().zoom ?? 1;
@@ -173,7 +172,7 @@ export const dragMethods = {
 
   async moveNow(cx, items, target) {
     const ctx = this.ctx,
-      platform = platformOf(this),
+      platform = this.platform(),
       moved = [];
     const targetName = target ? baseOf(target) : baseOf(this.root);
     if (target && !this.entries.has(target)) await this.loadFolder(target, ctx);
@@ -211,7 +210,7 @@ export const dragMethods = {
 
   async moveBack(cx, items) {
     const ctx = this.ctx,
-      platform = platformOf(this),
+      platform = this.platform(),
       back = [];
     const rel = (abs) => abs.slice(this.root.length).replace(/^[\\/]+/, "");
     for (const it of items) {

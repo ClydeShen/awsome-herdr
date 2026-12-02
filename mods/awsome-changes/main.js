@@ -3,8 +3,8 @@ import { TextareaState } from "gpui-base";
 import { props, shared, setShared, nextCommand, layout, run, notify, closeOverlay, checking, window } from "herdr";
 import { later as runLater } from "./later.js";
 import { newRequests } from "./request-queue.js";
-import { loadSettings, duration } from "./settings.js";
-import { createLru } from "./git/diff-cache.js";
+import { loadSettings } from "./settings.js";
+import { createLru } from "./lru.js";
 import { followFileIcons, stopFileIcons } from "./file-icons.js";
 import { panelCommands } from "./panel.js";
 import { gitMethods } from "./git/repository.js";
@@ -19,7 +19,6 @@ import { diffMethods } from "./views/diff.js";
 import { diffConflictMethods } from "./views/diff-conflict.js";
 import { diffReviewMethods } from "./views/diff-review.js";
 import { reviewPopoverMethods } from "./views/review-popover.js";
-import { paneHeaderMethods } from "./views/pane-header.js";
 import { discardMethods } from "./git/discard.js";
 import { conflictOpsMethods } from "./git/conflict-ops.js";
 import { branchOpsMethods } from "./git/branch-ops.js";
@@ -31,9 +30,7 @@ import { commitGenerateMethods } from "./views/commit-generate.js";
 const STATUS_POLL_MS = 10000;
 
 const DEFAULT_SETTINGS = {
-  refresh: { status: "10s" },
-  limits: { files: 200, diff_lines: 1500, line_length: 4000, commits_per_page: 50 },
-  panel: { toggle: false },
+  limits: { files: 200 },
   confirm: { discard: true },
   discard: { snapshot: true },
 
@@ -56,14 +53,6 @@ function savedCollapsed() {
 class AwsomeChanges extends View {
   init(given, cx) {
     const p = props() ?? given ?? {};
-
-    if (p.pane) {
-      this.mode = "pane-header";
-      this.hovered = false;
-      this.initReviewPopover(cx);
-      if (!checking()) this.hydrateComments();
-      return;
-    }
 
     if (p.ask) {
       this.mode = "ask";
@@ -129,7 +118,7 @@ class AwsomeChanges extends View {
     }
     if (p.overlay) {
       this.mode = "panel-key";
-      if (!checking()) this.runPanelKey(p.overlay, cx);
+      if (!checking()) this.runPanelKey(p.overlay);
       return;
     }
     this.mode = p.mode ?? "sidebar";
@@ -203,17 +192,14 @@ class AwsomeChanges extends View {
     this.stopWatching();
   }
 
-  runPanelKey(overlay, cx) {
-    cx.spawn(async () => {
-      try {
-        const { settings } = await loadSettings("awsome-changes", DEFAULT_SETTINGS);
-        const commands = panelCommands(layout(), "awsome-changes", settings.panel.toggle);
-        if (commands) for (const [name, args] of commands) run(name, args);
-        else notify({ title: "Awsome Changes isn't in this layout" });
-      } finally {
-        closeOverlay(overlay);
-      }
-    });
+  runPanelKey(overlay) {
+    try {
+      const commands = panelCommands(layout(), "awsome-changes", false);
+      if (commands) for (const [name, args] of commands) run(name, args);
+      else notify({ title: "Awsome Changes isn't in this layout" });
+    } finally {
+      closeOverlay(overlay);
+    }
   }
 
   initCommitBox(cx) {
@@ -265,7 +251,7 @@ class AwsomeChanges extends View {
       }
       this.settings = settings;
 
-      this.pollBase = Math.max(1000, duration(settings.refresh.status, STATUS_POLL_MS));
+      this.pollBase = STATUS_POLL_MS;
       this.pollEvery = this.pollBase;
       this.schedulePoll(cx);
       cx.notify();
@@ -407,7 +393,6 @@ Object.assign(
   diffConflictMethods,
   diffReviewMethods,
   reviewPopoverMethods,
-  paneHeaderMethods,
   discardMethods,
   conflictOpsMethods,
   branchOpsMethods,

@@ -51,28 +51,9 @@
       "description": "Your changes. A setting left out uses its default.",
       "additionalProperties": false,
       "properties": {
-        "git": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "retry_after": {
-              "title": "Retry failed Git reads",
-              "type": ["string", "integer"],
-              "format": "duration",
-              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
-              "default": "60s"
-            }
-          },
-          "title": "Git"
-        },
-        "combined": {
-          "title": "Spaces and agents as tabs",
-          "type": "boolean",
-          "default": true
-        },
         "pull_request_status": {
           "title": "Pull request status",
-          "description": "Needs the GitHub CLI.",
+          "description": "Requires GitHub CLI (gh).",
           "type": "boolean",
           "default": true
         },

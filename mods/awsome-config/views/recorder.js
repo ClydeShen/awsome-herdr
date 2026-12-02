@@ -1,7 +1,7 @@
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { keys as boundKeys, run, commands, shared, window } from "herdr";
-import { CAPTURE, RESERVED, isPlainObject, keyCaps, bareKey, actionName } from "./shared.js";
+import { S, CAPTURE, RESERVED, isPlainObject, keyCaps, bareKey, actionName } from "./shared.js";
 
 export const recorderMethods = {
   passOn(key) {
@@ -64,8 +64,9 @@ export const recorderMethods = {
     const caps = keyCaps(shown, window()?.platform === "macos");
     const box = h_flex()
       .id(`bc-key-${id}`)
-      .h(28)
-      .min_w(160)
+      .h(S.controlHeight)
+      .w(S.controlWide - S.iconButton - S.controlGap)
+      .overflow_hidden()
       .px(6)
       .gap(4)
       .items_center()
@@ -90,6 +91,6 @@ export const recorderMethods = {
     const button = rec
       ? this.iconButton(t, `bc-keybtn-${id}`, "x", "Cancel (Esc)", (cx) => this.stopRecording(cx))
       : this.iconButton(t, `bc-keybtn-${id}`, "pencil-simple", "Change shortcut", (cx) => this.startRecording(mod, field, cx));
-    return h_flex().gap(8).items_center().child(box).child(button);
+    return h_flex().gap(S.controlGap).items_center().child(box).child(button);
   },
 };

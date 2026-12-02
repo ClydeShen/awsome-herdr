@@ -4,6 +4,8 @@ import { dirOf, join } from "./util.js";
 import { copy, sendToAgent, askSend, openExternal } from "./menu-entries.js";
 import { VIEWS } from "./look.js";
 
+const MANY_BLOCKED_KEYS = new Set(["enter", "space", "p", "right", "l", "left", "h"]);
+
 export const keyMethods = {
   move(rows, delta) {
     if (!rows.length) return;
@@ -64,96 +66,103 @@ export const keyMethods = {
     cx.notify();
   },
 
-  key(e, cx) {
-    if (this.drag?.active) {
-      if (e.key === "escape") this.cancelDrag(cx);
-      cx.stop_propagation();
-      return;
-    }
-    if (this.edit) {
-      if (e.key === "escape") {
-        this.cancelEdit(cx);
-        cx.stop_propagation();
-      }
-      return;
-    }
-
-    if (this.view === "search" && !this.file) {
-      if (this.searchKey(e, cx)) {
-        cx.stop_propagation();
-        cx.notify();
-      }
-      return;
-    }
-    const k = e.key,
-      rows = this.rows(),
-      cur = rows.find((r) => r.rel === this.cursor);
-    if (this.typing) {
-      if (k === "escape") {
-        if (this.query) this.clearSearch(cx);
-        else this.handle.focus();
-      } else if (k === "down" || k === "up") this.move(rows, k === "down" ? 1 : -1);
-      else return;
-      cx.stop_propagation();
-      cx.notify();
-      return;
-    }
-    if (this.file) {
-      if (k === "escape" || k === "left" || k === "h") this.closePreview();
-      else if (k === "o" && !this.on) openExternal(join(this.root, this.file)).catch(() => {});
-      else return;
-      cx.stop_propagation();
-      cx.notify();
-      return;
-    }
-
-    const shift = e.modifiers.shift,
-      add = window()?.platform === "macos" ? e.modifiers.platform : e.modifiers.control;
-
-    const nav = (delta) => {
-      const from = this.anchor || this.cursor;
-      this.move(rows, delta);
-      if (shift) {
-        this.anchor = from;
-        this.extendSelection(this.cursor, rows);
-      } else this.anchor = this.cursor;
-    };
-    const many = this.sel.size > 1;
-    if (k === "up" || k === "k") nav(-1);
-    else if (k === "down" || k === "j") nav(1);
-    else if (k === "pageup") nav(-10);
-    else if (k === "pagedown") nav(10);
-    else if (k === "home") nav(-rows.length);
-    else if (k === "end") nav(rows.length);
-    else if (k === "space" && add && cur) this.toggleSelect(cur.rel);
-    else if (k === "/") {
-      this.input.focus();
-    } else if (k === ".") {
-      this.showHidden = !this.showHidden;
-      this.savePrefs();
-    } else if (k === "escape") {
-      this.cancelWait();
+  keyTyping(k, rows, cx) {
+    if (k === "escape") {
       if (this.query) this.clearSearch(cx);
-      else if (this.sel.size) this.clearSelection();
-      else this.hideSlot();
-    } else if (many && k === "y")
-      copy(
-        cx,
-        shift
-          ? this.paths()
-              .map((p) => join(this.root, p))
-              .join("\n")
-          : this.paths().join("\n"),
-      );
-    else if (many && k === "a")
+      else this.handle.focus();
+      return true;
+    }
+    if (k === "down" || k === "up") {
+      this.move(rows, k === "down" ? 1 : -1);
+      return true;
+    }
+    return false;
+  },
+
+  keyPreview(k) {
+    if (k === "escape" || k === "left" || k === "h") {
+      this.closePreview();
+      return true;
+    }
+    if (k === "o" && !this.on) {
+      openExternal(join(this.root, this.file)).catch(() => {});
+      return true;
+    }
+    return false;
+  },
+
+  keyMultiSelect(k, shift, cx) {
+    if (k === "y") {
+      copy(cx, (shift ? this.paths().map((p) => join(this.root, p)) : this.paths()).join("\n"));
+      return true;
+    }
+    if (k === "a") {
       askSend(
         cx,
         this.paths().map((p) => join(this.root, p)),
       );
-    else if (many && (k === "enter" || k === "space" || k === "p" || k === "right" || k === "l" || k === "left" || k === "h")) return;
-    else if (/^[1-9]$/.test(k) && VIEWS[Number(k) - 1]) this.setView(VIEWS[Number(k) - 1][0], cx);
-    else if (!cur) return;
-    else if ((k === "right" || k === "l") && cur.e.dir && !cur.open) this.toggle(cur.rel, cx);
+      return true;
+    }
+    return MANY_BLOCKED_KEYS.has(k) ? false : null;
+  },
+
+  keyTreeAction(e, rows, cur, cx) {
+    const k = e.key;
+    const shift = e.modifiers.shift;
+    const add = window()?.platform === "macos" ? e.modifiers.platform : e.modifiers.control;
+    const navDelta =
+      k === "up" || k === "k"
+        ? -1
+        : k === "down" || k === "j"
+          ? 1
+          : k === "pageup"
+            ? -10
+            : k === "pagedown"
+              ? 10
+              : k === "home"
+                ? -rows.length
+                : k === "end"
+                  ? rows.length
+                  : null;
+    if (navDelta !== null) {
+      const from = this.anchor || this.cursor;
+      this.move(rows, navDelta);
+      if (shift) {
+        this.anchor = from;
+        this.extendSelection(this.cursor, rows);
+      } else this.anchor = this.cursor;
+      return true;
+    }
+    if (k === "space" && add && cur) {
+      this.toggleSelect(cur.rel);
+      return true;
+    }
+    if (k === "/") {
+      this.input.focus();
+      return true;
+    }
+    if (k === ".") {
+      this.showHidden = !this.showHidden;
+      this.savePrefs();
+      return true;
+    }
+    if (k === "escape") {
+      this.cancelWait();
+      if (this.query) this.clearSearch(cx);
+      else if (this.sel.size) this.clearSelection();
+      else this.hideSlot();
+      return true;
+    }
+    if (this.sel.size > 1) {
+      const multi = this.keyMultiSelect(k, shift, cx);
+      if (multi !== null) return multi;
+    }
+    if (/^[1-9]$/.test(k) && VIEWS[Number(k) - 1]) {
+      this.setView(VIEWS[Number(k) - 1][0], cx);
+      return true;
+    }
+    if (!cur) return false;
+    if ((k === "right" || k === "l") && cur.e.dir && !cur.open) this.toggle(cur.rel, cx);
     else if (k === "left" || k === "h") {
       if (cur.e.dir && cur.open && !this.hits) this.toggle(cur.rel, cx);
       else if (dirOf(cur.rel) || cur.depth) {
@@ -170,7 +179,34 @@ export const keyMethods = {
     } else if (k === "p" && !cur.e.dir) this.previewSlot(cur.rel, cx, true);
     else if (k === "y") copy(cx, shift ? join(this.root, cur.rel) : cur.rel);
     else if (k === "a") sendToAgent(cx, join(this.root, cur.rel));
-    else return;
+    else return false;
+    return true;
+  },
+
+  key(e, cx) {
+    if (this.drag?.active) {
+      if (e.key === "escape") this.cancelDrag(cx);
+      cx.stop_propagation();
+      return;
+    }
+    if (this.edit) {
+      if (e.key === "escape") {
+        this.cancelEdit(cx);
+        cx.stop_propagation();
+      }
+      return;
+    }
+    if (this.view === "search" && !this.file) {
+      if (this.searchKey(e, cx)) {
+        cx.stop_propagation();
+        cx.notify();
+      }
+      return;
+    }
+    const rows = this.rows();
+    const cur = rows.find((r) => r.rel === this.cursor);
+    const handled = this.typing ? this.keyTyping(e.key, rows, cx) : this.file ? this.keyPreview(e.key) : this.keyTreeAction(e, rows, cur, cx);
+    if (!handled) return;
     cx.stop_propagation();
     cx.notify();
   },

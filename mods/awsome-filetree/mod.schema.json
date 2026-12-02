@@ -138,7 +138,7 @@
           "properties": {
             "preview": {
               "title": "Single-click",
-              "description": "What a single click on a file does. Preview: show it in the preview column. Select only: just select it; double-click or Enter opens it in a tab.",
+              "description": "Preview in the preview column, or select only.",
               "type": "string",
               "enum": ["slot", "off"],
               "x-labels": {
@@ -147,17 +147,9 @@
               },
               "default": "slot"
             },
-            "previewDelay": {
-              "title": "Preview delay (ms)",
-              "description": "How long a click waits for a second click before the preview column opens, so a double-click changes the layout once. Only while the column is hidden. 0 = no wait.",
-              "type": "number",
-              "minimum": 0,
-              "x-step": 50,
-              "default": 250
-            },
             "double": {
               "title": "Double-click and Enter",
-              "description": "How a double-click or Enter opens a file. awsome-viewer: a tab you keep in Awsome Viewer (without it, the preview in this panel). preview: the preview in this panel. Empty: the system's default app. Anything else: a command, run without a shell; {path} and {dir} are filled in, and the path is added at the end when {path} is missing.",
+              "description": "awsome-viewer, preview, blank (OS default), or a command ({path}, {dir}).",
               "type": "string",
               "default": "awsome-viewer"
             }
@@ -171,13 +163,13 @@
           "properties": {
             "statusLetter": {
               "title": "Status letter",
-              "description": "A file's Git status as a letter after its name. Off: the name's color says it.",
+              "description": "Show Git status letter beside file names.",
               "type": "boolean",
               "default": false
             },
             "git": {
               "title": "Git decorations",
-              "description": "Git colors and letters on rows, and the summary bar. Auto: only when Awsome Changes is installed. Off: the tree never reads Git.",
+              "description": "Show Git badges on rows (Auto follows Awsome Changes).",
               "type": "string",
               "enum": ["auto", "on", "off"],
               "x-labels": {
@@ -189,13 +181,13 @@
             },
             "lineDelta": {
               "title": "Line delta",
-              "description": "Show added and removed line counts in detailed mode.",
+              "description": "Show +/− line counts in detailed rows.",
               "type": "boolean",
               "default": true
             },
             "column": {
               "title": "Details column",
-              "description": "What the secondary column shows in detailed mode.",
+              "description": "Secondary column shown in detailed rows.",
               "type": "string",
               "enum": ["time", "size", "none"],
               "x-labels": {
@@ -204,44 +196,6 @@
                 "none": "None"
               },
               "default": "time"
-            },
-            "recentMinutes": {
-              "title": "Recently changed dot (minutes)",
-              "description": "Show an accent dot for files changed within N minutes. 0 = off.",
-              "type": "integer",
-              "minimum": 0,
-              "default": 10
-            },
-            "detailMinWidth": {
-              "title": "Minimum width for details (px)",
-              "description": "Automatically fall back to minimal rows below this panel width.",
-              "type": "integer",
-              "minimum": 100,
-              "x-step": 20,
-              "default": 300
-            }
-          }
-        },
-        "limits": {
-          "type": "object",
-          "additionalProperties": false,
-          "title": "Search",
-          "properties": {
-            "searchResults": {
-              "title": "Max results",
-              "description": "Most matching lines a content search lists. Past it the search stops and the summary says the results are truncated.",
-              "type": "integer",
-              "minimum": 1,
-              "x-step": 100,
-              "default": 500
-            },
-            "searchPerFile": {
-              "title": "Max matches per file",
-              "description": "Most matching lines one file lists in a content search.",
-              "type": "integer",
-              "minimum": 1,
-              "x-step": 5,
-              "default": 20
             }
           }
         }

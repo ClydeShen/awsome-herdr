@@ -1,7 +1,6 @@
 import { spaces, run, shared, setShared, closeOverlay, props } from "herdr";
 import { duration } from "../settings.js";
-import { hideToolbarAction, tabMoveIndex } from "../actions/toolbar.js";
-import { sameTarget, dragAgeMs } from "./drag-rules.js";
+import { hideToolbarAction, tabMoveIndex, sameTarget, dragAgeMs } from "../actions/toolbar.js";
 
 export const DRAG_KEY = "awsome-tabs.action-drag";
 export const DRAG_TIMEOUT_MS = 15000;

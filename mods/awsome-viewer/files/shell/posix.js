@@ -1,6 +1,3 @@
-const CLEANUP_LISTING =
-  'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; n=$((n+1)); [ "$n" -le "$2" ] && continue; [ "$n" -gt $(($2+501)) ] && break; if [ -d "$p" ]; then k=d; else k=f; fi; printf "%s\\0%s\\0" "$k" "${p##*/}"; done; [ -d "$1" ] || [ ! -e "$1" ]';
-
 export const BUSY = 75;
 export const COPY_IMAGE = `sum=$(cksum < "$1") || exit 1
 name="$3-\${sum%% *}-\${sum##* }.$4"; copy="$2/$name"
@@ -23,11 +20,9 @@ case "$type" in *svg*) e=svg;; *png*) e=png;; *jpeg*|*jpg*) e=jpg;; *gif*) e=gif
 mv -f -- "$t" "$2.$e" && printf %s "$2.$e"`;
 
 export const posix = {
-  cleanupListing: (path, offset) => ({ program: "sh", args: ["-c", CLEANUP_LISTING, "cleanup-list", path, String(offset)] }),
   copyImage: (src, cacheDir, start, ext, old, retain = false) => ({
     program: "sh",
     args: ["-c", COPY_IMAGE, "copy-image", src, cacheDir, start, ext, old, ...(retain ? ["retain"] : [])],
   }),
   fetchImage: (url, base) => ({ program: "sh", args: ["-c", FETCH_IMAGE, "fetch-image", url, base] }),
-  removeCopies: (paths) => ({ program: "rm", args: ["-f", "--", ...paths] }),
 };

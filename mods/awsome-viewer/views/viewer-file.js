@@ -1,7 +1,7 @@
 import { exec, readTextFile, shared, window } from "herdr";
 import { isImage, parseHunks, splitText, viewable } from "../files/model.js";
 import { readDraft } from "../files/drafts.js";
-import { fileCacheKey } from "../files/cache.js";
+import { fileCacheKey } from "../files/paths.js";
 import { ACTIVE } from "./viewer-shared.js";
 
 export const viewerFileMethods = {

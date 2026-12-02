@@ -1,9 +1,10 @@
+import { unlink } from "fs/promises";
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, exec, theme, window } from "herdr";
 import { baseName, isImage, isMarkdown, REFERENCE, markdownBlocks, parentOf, resolvePath } from "../files/model.js";
 import { WHOLE_FILE_LINES, fenceLanguage, syntaxColors } from "../syntax.js";
-import { BUSY, pickCopyImage, pickFetchImage, pickRm } from "../files/shell.js";
+import { BUSY, pickCopyImage, pickFetchImage } from "../files/shell.js";
 import { TEXT, IconButton, Markdown, Message, codeFont, codeSize } from "./ui.js";
 import { maxVisualLength } from "../hscroll.js";
 import { CHAR_WIDTH, rowHeight } from "./viewer-shared.js";
@@ -23,11 +24,13 @@ export const viewerPreviewMethods = {
   async dropCopies(copies) {
     if (!copies.length) return true;
     let removed = true;
-    for (let i = 0; i < copies.length; i += 32) {
-      const { program, args } = pickRm(copies.slice(i, i + 32).map(absolute), window()?.platform);
-      const result = await exec(program, args, { timeout: 10000 }).catch(() => null);
-      if (result?.code !== 0) removed = false;
-    }
+    await Promise.all(
+      copies.map((copy) =>
+        unlink(`${appHome()}/${copy}`).catch((e) => {
+          if (e?.code !== "ENOENT") removed = false;
+        }),
+      ),
+    );
     return removed;
   },
 

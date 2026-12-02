@@ -14,3 +14,7 @@ export const folderOf = (path) => {
   const folder = s.slice(0, i);
   return /^[A-Za-z]:$/.test(folder) ? `${folder}/` : folder;
 };
+
+export function fileCacheKey(file) {
+  return `${file?.on ?? ""}\0${file?.path ?? ""}`;
+}

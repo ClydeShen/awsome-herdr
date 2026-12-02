@@ -5,7 +5,7 @@ import { later as runLater } from "../later.js";
 import { findLayoutNode } from "../layout.js";
 import { isLight } from "../files/file-icons.js";
 import { isImage } from "../files/model.js";
-import { fileCacheKey } from "../files/cache.js";
+import { fileCacheKey } from "../files/paths.js";
 import { OPENING_MS, PRUNE_AFTER_MS, REQUESTS, viewerEntries } from "../actions/open.js";
 import { hideSlot } from "../actions/zoom.js";
 import { normalizeSlot, openSlotForSpace, patchSlotForSpace, reconcileSlotVisibility, slotForSpace, switchSlotSpace } from "../files/slot.js";

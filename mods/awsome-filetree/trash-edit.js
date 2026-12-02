@@ -3,7 +3,6 @@ import { readTextFile, writeTextFile, appHome, shared, notify, exec, window, ope
 import { CONFIRM, confirmHeight } from "./confirm.js";
 import { commitEdit } from "./editcommit.js";
 import { trashPlan, MESSAGES, validateName } from "./fileops.js";
-import { platformOf } from "./platform.js";
 import { dirOf, baseOf, join } from "./util.js";
 import { trashAsk, trashBlock } from "./menu-entries.js";
 import { NAME } from "./look.js";
@@ -67,7 +66,7 @@ export const trashEditMethods = {
     e.touched = true;
     const own = e.kind === "rename" ? baseOf(e.orig) : null;
     const taken = (this.entries.get(e.folder) ?? []).map((x) => x.name).filter((n) => n !== own);
-    const v = validateName(e.input.value(), { platform: platformOf(this), taken });
+    const v = validateName(e.input.value(), { platform: this.platform(), taken });
     e.error = v.error;
     e.warning = v.warning;
     cx.notify();

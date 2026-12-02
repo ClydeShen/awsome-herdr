@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createLru, diffCacheKey, diffFingerprint } from "../../mods/awsome-changes/git/diff-cache.js";
+import { diffCacheKey, diffFingerprint } from "../../mods/awsome-changes/git/model.js";
 
 test("diffCacheKey separates scope, full-file mode, commit ref, and machine", () => {
   const base = { root: "/repo", on: null, path: "a.js", scope: "unstaged", commit: null, full: false };
@@ -16,14 +16,4 @@ test("diffFingerprint detects identical vs changed diff content", () => {
   const c = { lines: ["@@ -1 +1 @@", "-old", "+newer"] };
   assert.equal(diffFingerprint(a), diffFingerprint(b));
   assert.notEqual(diffFingerprint(a), diffFingerprint(c));
-});
-
-test("createLru promotes on get and evicts oldest past limit", () => {
-  const lru = createLru(2);
-  lru.set("k1", 1);
-  lru.set("k2", 2);
-  assert.equal(lru.get("k1"), 1);
-  lru.set("k3", 3);
-  assert.equal(lru.size(), 2);
-  assert.equal(lru.get("k2"), null);
 });

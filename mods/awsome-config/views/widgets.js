@@ -81,7 +81,7 @@ export const widgetMethods = {
 
   segments(t, id, choices, now, onPick) {
     return h_flex()
-      .h(28)
+      .h(S.controlHeight)
       .p(2)
       .gap(2)
       .items_center()
@@ -94,11 +94,12 @@ export const widgetMethods = {
           div()
             .id(`${id}-${value}`)
             .h_full()
-            .px(10)
+            .px(9)
             .flex()
             .items_center()
             .rounded(5)
-            .text_size(13)
+            .text_size(12.5)
+            .whitespace_nowrap()
             .cursor_pointer()
             .when(now === value, (el) => el.bg(t.raised).text_color(t.foreground).border_1().border_color(t.border))
             .when(now !== value, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))

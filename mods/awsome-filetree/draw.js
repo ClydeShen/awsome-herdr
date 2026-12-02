@@ -5,7 +5,7 @@ import { menuView, menuKey } from "./menu.js";
 import { confirmView, confirmKey } from "./confirm.js";
 import { gitColor, GIT_WORD } from "./git-status.js";
 import { editRow } from "./editrow.js";
-import { join, formatSize, stamp, fullStamp, rowDisplay, isRecentFile } from "./util.js";
+import { join, formatSize, stamp, fullStamp, isRecentFile } from "./util.js";
 import { menuEntries, askSend, sendAsk, sendToAgent, trashAsk } from "./menu-entries.js";
 import { NAME, UI, ROW, MSG, PANEL as P, grouped, CHAR, summaryFit, iconOf, codeFont } from "./look.js";
 
@@ -106,14 +106,7 @@ export const drawMethods = {
     if (r.edit) return editRow(this, r, t, R, { P, ROW, MSG, UI, iconOf, codeFont });
     const { rel, e, depth, open } = r,
       g = this.git;
-    const disp = rowDisplay({
-      detail: this.detail,
-      width: this.width,
-      detailMinWidth: this.detailMinWidth,
-      column: this.rowColumn,
-      lineDelta: this.lineDelta,
-      recentMinutes: this.recentMinutes,
-    });
+    const disp = this.rowDisplayState();
     const status = g.status.get(rel) ?? (this.underUntracked(rel) ? "A" : null);
     const ignored = !status && this.isIgnored(rel);
     const gc = gitColor(t, status),

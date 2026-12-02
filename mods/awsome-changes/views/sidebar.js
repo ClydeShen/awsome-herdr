@@ -44,7 +44,6 @@ export const sidebarMethods = {
   render(cx) {
     if (this.mode === "sidebar" || this.mode === "diff") this.follow(cx);
     if (this.mode === "panel-key") return div();
-    if (this.mode === "pane-header") return this.renderPaneHeader();
     if (this.mode === "diff") return this.renderDiff();
     if (this.mode === "menu") return this.renderRowMenu();
     if (this.mode === "commit-menu") return this.renderHistoryCommitMenu();

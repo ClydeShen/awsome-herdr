@@ -71,20 +71,6 @@
             }
           }
         },
-        "refresh": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "status": {
-              "title": "Git refresh",
-              "type": ["string", "integer"],
-              "format": "duration",
-              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
-              "default": "10s"
-            }
-          },
-          "title": "Refresh"
-        },
         "limits": {
           "type": "object",
           "additionalProperties": false,
@@ -95,42 +81,9 @@
               "minimum": 1,
               "x-step": 100,
               "default": 200
-            },
-            "diff_lines": {
-              "title": "Max diff lines",
-              "type": "integer",
-              "minimum": 1,
-              "x-step": 100,
-              "default": 1500
-            },
-            "line_length": {
-              "title": "Max line length",
-              "type": "integer",
-              "minimum": 1,
-              "x-step": 500,
-              "default": 4000
-            },
-            "commits_per_page": {
-              "title": "Commits per page",
-              "type": "integer",
-              "minimum": 1,
-              "x-step": 10,
-              "default": 50
             }
           },
           "title": "Limits"
-        },
-        "panel": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "toggle": {
-              "title": "Panel key closes the panel",
-              "type": "boolean",
-              "default": false
-            }
-          },
-          "title": "Panel"
         },
         "confirm": {
           "type": "object",
@@ -187,7 +140,7 @@
           "properties": {
             "auto": {
               "title": "Fetch automatically",
-              "description": "Only while the window is active; never pulls or pushes.",
+              "description": "Active window only; never pulls or pushes.",
               "type": "boolean",
               "default": true
             },
@@ -227,7 +180,7 @@
             },
             "instructionFiles": {
               "title": "Instruction files",
-              "description": "From the repository's root, or absolute. Read before the text.",
+              "description": "Repo-relative or absolute paths, read before instruction text.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -253,7 +206,7 @@
             },
             "command": {
               "title": "Custom command",
-              "description": "Used when Agent is Custom command; the prompt is added as the last argument.",
+              "description": "Appends the prompt as the final argument.",
               "type": "string",
               "x-when": {
                 "commit.agent": "custom"

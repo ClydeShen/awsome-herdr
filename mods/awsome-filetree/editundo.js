@@ -1,7 +1,6 @@
 import { exec, notify, setShared } from "herdr";
 import { removeEmptyPlan, renamePlan, MESSAGES } from "./fileops.js";
 import { dirOf } from "./util.js";
-import { platformOf } from "./platform.js";
 
 async function run(tree, plan) {
   try {
@@ -23,7 +22,7 @@ export function undoLast(tree, cx) {
 async function undoNow(tree, cx) {
   if (tree.edit || !tree.undo?.length) return;
   const entry = tree.undo.pop();
-  const platform = platformOf(tree);
+  const platform = tree.platform();
   const rel = (abs) => abs.slice(tree.root.length).replace(/^[\\/]+/, "");
   const paths = entry.kind === "create" ? [entry.abs] : entry.kind === "move" ? entry.items.flatMap((i) => [i.from, i.to]) : [entry.from, entry.to];
   try {

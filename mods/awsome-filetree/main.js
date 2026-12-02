@@ -21,12 +21,13 @@ import { keyMethods } from "./keys.js";
 import { drawMethods } from "./draw.js";
 
 const FIND_LIMIT = 200;
+const RECENT_MINUTES = 10;
+const DETAIL_MIN_WIDTH = 300;
 
 const DEFAULT_SETTINGS = {
   confirm: { delete: true },
-  open: { preview: "slot", previewDelay: 250, double: "awsome-viewer" },
-  row: { statusLetter: false, git: "auto", lineDelta: true, column: "time", recentMinutes: 10, detailMinWidth: 300 },
-  limits: { searchResults: 500, searchPerFile: 20 },
+  open: { preview: "slot", double: "awsome-viewer" },
+  row: { statusLetter: false, git: "auto", lineDelta: true, column: "time" },
 };
 
 class FileTree extends View {
@@ -59,7 +60,6 @@ class FileTree extends View {
     this.edit = null;
     this.undo = [];
     this.openPreview = "slot";
-    this.previewDelay = 250;
     this.waiting = null;
     this.confirmDelete = true;
     this.handle = cx.focus_handle();
@@ -73,8 +73,6 @@ class FileTree extends View {
     this.detail = prefs.detail ?? true;
     this.rowColumn = "time";
     this.lineDelta = true;
-    this.recentMinutes = 10;
-    this.detailMinWidth = 300;
     this.follow = true;
     this.pinned = null;
     this.pinnedOn = null;
@@ -127,10 +125,9 @@ class FileTree extends View {
       readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null),
       loadSettings(NAME, DEFAULT_SETTINGS),
     ]);
-    const { open: openCfg, row: rowCfg, confirm: confirmCfg, limits } = loaded.settings;
+    const { open: openCfg, row: rowCfg, confirm: confirmCfg } = loaded.settings;
     this.openWith = openCfg.double;
     this.openPreview = openCfg.preview;
-    this.previewDelay = openCfg.previewDelay;
     this.statusLetter = Boolean(rowCfg.statusLetter);
 
     this.hasAwsomeViewer = Boolean(viewerManifest);
@@ -139,10 +136,7 @@ class FileTree extends View {
     this.gitDecor = gitDecorOn(rowCfg.git, changesInstalled);
     this.rowColumn = ["time", "size", "none"].includes(rowCfg.column) ? rowCfg.column : "time";
     this.lineDelta = rowCfg.lineDelta !== false;
-    this.recentMinutes = typeof rowCfg.recentMinutes === "number" && rowCfg.recentMinutes >= 0 ? rowCfg.recentMinutes : 10;
-    this.detailMinWidth = typeof rowCfg.detailMinWidth === "number" && rowCfg.detailMinWidth >= 100 ? rowCfg.detailMinWidth : 300;
     this.confirmDelete = confirmCfg.delete;
-    this.limits = limits;
     cx.notify();
   }
 
@@ -430,14 +424,18 @@ class FileTree extends View {
     return false;
   }
 
+  platform() {
+    return this.on ? "linux" : window()?.platform;
+  }
+
   rowDisplayState() {
     return rowDisplay({
       detail: this.detail,
       width: this.width,
-      detailMinWidth: this.detailMinWidth,
+      detailMinWidth: DETAIL_MIN_WIDTH,
       column: this.rowColumn,
       lineDelta: this.lineDelta,
-      recentMinutes: this.recentMinutes,
+      recentMinutes: RECENT_MINUTES,
     });
   }
 

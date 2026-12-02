@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Select, Popup } from "gpui-base";
-import { I } from "./shared.js";
+import { S, I } from "./shared.js";
 
 export const dropdownMethods = {
   dropdown(t, id, label, choices, now, onPick) {
@@ -23,8 +23,8 @@ export const dropdownMethods = {
     };
     const trigger = h_flex()
       .id(`${id}-trigger`)
-      .h(28)
-      .min_w(140)
+      .h(S.controlHeight)
+      .w(S.controlWide)
       .px(10)
       .gap(6)
       .items_center()
@@ -124,7 +124,7 @@ export const dropdownMethods = {
       .bg(t.raised)
       .overflow_hidden()
       .child(b("minus", "−", -step))
-      .child(div().min_w(54).px(6).text_size(13).text_color(t.foreground).flex().justify_center().child(String(value)))
+      .child(div().min_w(56).px(6).text_size(13).text_color(t.foreground).flex().justify_center().child(String(value)))
       .child(b("plus", "+", step));
   },
 };
