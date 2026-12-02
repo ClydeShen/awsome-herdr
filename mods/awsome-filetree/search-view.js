@@ -5,6 +5,7 @@ import { runSearch } from "./search-engine.js";
 import { hasSh, hasTool } from "./listing.js";
 import { buildRows, summaryText } from "./search-rows.js";
 import { baseOf } from "./util.js";
+import { later as runLater } from "./later.js";
 
 export const SEARCH_DEFAULTS = { searchResults: 500, searchPerFile: 20 };
 const DEBOUNCE = 300;
@@ -77,10 +78,7 @@ export const searchMethods = {
       this.sStale = true;
       return;
     }
-    cx.spawn(async (cx) => {
-      await null;
-      this.searchNow(cx);
-    });
+    runLater(this, cx, (cx) => this.searchNow(cx));
   },
 
   searchShown(cx) {
@@ -261,7 +259,7 @@ export const searchMethods = {
         .gap(6)
         .items_center()
         .rounded(R)
-        .bg(t.canvas ?? t.background)
+        .bg(t.canvas)
         .border_1()
         .border_color(border)
         .cursor_text()
@@ -308,8 +306,8 @@ export const searchMethods = {
           ]
         : []),
     ];
-    const searchBorder = err ? t.blocked : this.sFocus === "search" ? t.accent : (t.input ?? t.border);
-    const glob = (id, input, focus) => box(id, input, this.sFocus === focus ? t.accent : (t.input ?? t.border));
+    const searchBorder = err ? t.blocked : this.sFocus === "search" ? t.accent : t.input;
+    const glob = (id, input, focus) => box(id, input, this.sFocus === focus ? t.accent : t.input);
     const search = h_flex()
       .flex_none()
       .items_center()

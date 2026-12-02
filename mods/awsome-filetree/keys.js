@@ -107,8 +107,8 @@ export const keyMethods = {
       return;
     }
 
-    const shift = e.modifiers?.shift,
-      add = window()?.platform === "macos" ? e.modifiers?.platform : e.modifiers?.control;
+    const shift = e.modifiers.shift,
+      add = window()?.platform === "macos" ? e.modifiers.platform : e.modifiers.control;
 
     const nav = (delta) => {
       const from = this.anchor || this.cursor;

@@ -5,10 +5,7 @@ import { formatReview, isLongReview, sendState, summaryText } from "../review.js
 import { commentsForRepo, parseSavedComments, parseSendResult, pickReviewAgent, removeComments, sentToastTitle } from "../review-store.js";
 import { TEXT, SIZE, codeFont, UiIcon } from "./ui.js";
 import { TextBox } from "./ui-controls.js";
-
-function agentLabel(agent) {
-  return agent ? agent.pane_name || agent.program?.name || agent.title || "Agent" : null;
-}
+import { agentLabel } from "../agent-send.js";
 
 function agentStatusColor(t, status) {
   if (status === "working") return t.working;

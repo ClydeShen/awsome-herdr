@@ -134,14 +134,14 @@ export function TreeRow({
               .w(P.half)
               .text_right()
               .text_color(t.ansi2)
-              .child(delta?.add ? `+${delta.add}` : ""),
+              .child(delta.add ? `+${delta.add}` : ""),
           )
           .child(
             div()
               .w(P.half)
               .text_right()
               .text_color(t.ansi1)
-              .child(delta?.del ? `−${delta.del}` : ""),
+              .child(delta.del ? `−${delta.del}` : ""),
           ),
       ),
     );

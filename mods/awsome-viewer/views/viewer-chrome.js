@@ -1,6 +1,7 @@
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { focused, layout, panes, setShared, shared, theme } from "herdr";
+import { paneHeaderMod } from "../layout.js";
 import { baseName, hunkKey, isMarkdown } from "../files/model.js";
 import { closeSlotForSpace } from "../files/slot.js";
 import { editorId, foundEditors } from "../actions/outside.js";
@@ -43,8 +44,7 @@ export const viewerChromeMethods = {
   },
 
   headerShowsTitle() {
-    const find = (node) => node?.content?.pane?.header?.content?.mod ?? (node?.children ?? []).map(find).find(Boolean);
-    return find(layout()) === "awsome-changes";
+    return paneHeaderMod(layout()) === "awsome-changes";
   },
 
   openInButton(anchor) {
@@ -161,14 +161,6 @@ export const viewerChromeMethods = {
 
   followSlotFrame(cx) {
     if (this.zoomEnds()) this.later(cx, () => zoomStillFits(this.slotShown()), "zoomPending");
-    if (this.hasKeyboard() !== this.hadKeyboard)
-      this.later(
-        cx,
-        () => {
-          this.hadKeyboard = this.hasKeyboard();
-        },
-        "keyboardPending",
-      );
   },
 
   zoomEnds() {

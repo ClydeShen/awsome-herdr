@@ -1,4 +1,5 @@
 import { isOutdated } from "./review.js";
+export { itemAt } from "./agent-send.js";
 
 export const GEOMETRY = Object.freeze({
   boxPadY: 8,
@@ -111,16 +112,6 @@ export function layoutRows({ rows, split, comments, draft, rowHeight, conflictHe
     return noteHeight(item.comment.body, width - codeX - GEOMETRY.padRight, charWidth);
   });
   return { items, sizes };
-}
-
-export function itemAt(y, sizes) {
-  if (y < 0) return null;
-  let top = 0;
-  for (let index = 0; index < sizes.length; index++) {
-    if (y < top + sizes[index]) return { index, top };
-    top += sizes[index];
-  }
-  return null;
 }
 
 export function formButtons(width, codeX, editing) {

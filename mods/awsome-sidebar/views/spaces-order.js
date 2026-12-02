@@ -88,7 +88,7 @@ export const orderMethods = {
 
   stampsDue(sp) {
     return sp.some((w) =>
-      (w.tabs ?? []).some((tab) => {
+      w.tabs.some((tab) => {
         const was = this.changed[tab.id];
         return !(was && was.s === stateOf(tab));
       }),
@@ -99,7 +99,7 @@ export const orderMethods = {
     let dirty = false;
     const listed = new Set();
     for (const w of sp)
-      for (const tab of w.tabs ?? []) {
+      for (const tab of w.tabs) {
         listed.add(tab.id);
         const s = stateOf(tab);
         const was = this.changed[tab.id];
@@ -117,7 +117,7 @@ export const orderMethods = {
   },
 
   since(w) {
-    return Math.max(0, ...(w.tabs ?? []).map((tab) => this.changed[tab.id]?.at ?? 0));
+    return Math.max(0, ...w.tabs.map((tab) => this.changed[tab.id]?.at ?? 0));
   },
 
   sorted(rows) {

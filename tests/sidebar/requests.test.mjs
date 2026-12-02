@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newRequests, REQUEST_GRACE_MS } from "../../mods/awsome-sidebar/request-queue.js";
+import { newRequests, REQUEST_GRACE_MS, withRequest } from "../../mods/awsome-sidebar/request-queue.js";
 
 const START = 1_000_000;
 
@@ -50,4 +50,13 @@ test("a missing or non-numeric n is ignored, and a missing table is empty", () =
   assert.deepEqual(newRequests({ a: { kind: "x" }, b: { kind: "x", n: "soon" } }, handled, START), []);
   assert.deepEqual(newRequests(null, handled, START), []);
   assert.deepEqual(handled, {});
+});
+
+test("withRequest increments n monotonically on same-ms repeat, preserves siblings, and handles null table", () => {
+  const first = withRequest(null, "awsome-menu", { kind: "open" }, 5000);
+  assert.deepEqual(first, { "awsome-menu": { kind: "open", n: 5000 } });
+
+  const sameMs = withRequest({ ...first, other: { kind: "keep", n: 4000 } }, "awsome-menu", { kind: "close" }, 5000);
+  assert.deepEqual(sameMs["awsome-menu"], { kind: "close", n: 5001 });
+  assert.deepEqual(sameMs.other, { kind: "keep", n: 4000 });
 });

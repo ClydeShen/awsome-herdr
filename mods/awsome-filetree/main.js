@@ -2,6 +2,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle, TextView } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, theme, settings, window, appHome, props, shared, nextCommand, checking } from "herdr";
 import { followFileIcons, stopFileIcons } from "./file-icons.js";
+import { later as runLater } from "./later.js";
 import { keyFor } from "./menu.js";
 import { emptyGit } from "./gitread.js";
 import { collator, dirOf, baseOf, join, ancestors, gitDecorOn, matchIds, hitPaths, rowDisplay, resolveFileTreeTarget, syncSpacePin } from "./util.js";
@@ -54,7 +55,7 @@ class FileTree extends View {
     this.drag = null;
     this.lastRows = [];
     this.listBox = null;
-    this.quietUntil = 0;
+    this.suppressClick = false;
     this.edit = null;
     this.undo = [];
     this.openPreview = "slot";
@@ -115,9 +116,9 @@ class FileTree extends View {
     cx.spawn(async (cx) => {
       await this.readSettings(cx);
       this.refreshGit(cx);
-      this.syncSizeTimer(cx);
+      this.pumpSizes(cx);
     });
-    cx.timer.every(500, (cx) => this.pollIfDue(cx));
+    this.schedulePoll(cx);
   }
 
   async readSettings(cx) {
@@ -150,6 +151,8 @@ class FileTree extends View {
     stopFileIcons(this);
     this.watchPending?.cancel();
     this.watchPending = null;
+    this.pollTimer?.cancel();
+    this.pollTimer = null;
   }
 
   savePrefs() {
@@ -157,24 +160,11 @@ class FileTree extends View {
   }
 
   savePrefsLater(cx) {
-    if (this.prefsSaving) return;
-    this.prefsSaving = true;
-    cx.spawn(async () => {
-      await null;
-      this.prefsSaving = false;
-      this.savePrefs();
-    });
+    runLater(this, cx, () => this.savePrefs(), "prefsSaving");
   }
 
   clearInputLater(cx) {
-    if (this.inputClearing) return;
-    this.inputClearing = true;
-    cx.spawn(async (cx) => {
-      await null;
-      this.inputClearing = false;
-      this.input?.set_value("");
-      cx.notify();
-    });
+    runLater(this, cx, () => this.input?.set_value(""), "inputClearing");
   }
 
   setView(view, cx) {
@@ -451,22 +441,8 @@ class FileTree extends View {
     });
   }
 
-  tick(cx) {
-    if (window()?.active === false) return;
-    if (this.rowDisplayState().column === "size" && this.view === "tree") this.pumpSizes(cx);
-  }
-
-  syncSizeTimer(cx) {
-    const need = !windows(this.on) && this.rowDisplayState().column === "size";
-    if (need && !this.sizeTimer) this.sizeTimer = cx.timer.every(1000, (cx) => this.tick(cx));
-    else if (!need && this.sizeTimer) {
-      this.sizeTimer.cancel();
-      this.sizeTimer = null;
-    }
-  }
-
   pumpSizes(cx) {
-    if (windows(this.on)) return;
+    if (this.closed || windows(this.on) || window()?.active === false || this.rowDisplayState().column !== "size" || this.view !== "tree") return;
     const ctx = this.ctx;
     for (const rel of this.visible) {
       if (this.sizing.size >= 2) break;
@@ -482,6 +458,7 @@ class FileTree extends View {
         } finally {
           this.sizing.delete(rel);
           cx.notify();
+          if (this.current(ctx)) this.pumpSizes(cx);
         }
       });
     }
@@ -492,51 +469,35 @@ class FileTree extends View {
     if (this.trash) return this.renderTrash();
     if (this.menu) return this.renderMenu(cx);
     this.sync(cx);
+    const active = window()?.active !== false;
+    const refocused = active && this.windowActive === false;
+    this.windowActive = active;
+    if (refocused && this.root) runLater(this, cx, (cx) => this.refreshDue(cx), "refocusPending");
 
     const op = shared(`${NAME}.op`);
     if (op && op.n !== this.seenOp) {
       this.seenOp = op.n;
-      if (op.root === this.root)
-        // oxlint-disable-next-line require-await -- spawn reports a rejection; without async, a synchronous throw from handOff would escape into the event handler
-        cx.spawn(async (cx) => {
-          this.handOff(op, cx);
-          cx.notify();
-        });
+      if (op.root === this.root) runLater(this, cx, (cx) => this.handOff(op, cx));
     }
     const req = shared(`${NAME}.preview`);
     if (req && req.n !== this.seenPreview) {
       this.seenPreview = req.n;
       if (req.root === this.root) {
-        if (this.slotNode())
-          // oxlint-disable-next-line require-await -- spawn reports a rejection; without async, a synchronous throw from previewSlot would escape into the event handler
-          cx.spawn(async (cx) => {
-            this.previewSlot(req.rel, cx, true);
-            cx.notify();
-          });
+        if (this.slotNode()) runLater(this, cx, (cx) => this.previewSlot(req.rel, cx, true));
         else this.show(req.rel, cx, true);
       }
     }
     const tab = shared(`${NAME}.open`);
     if (tab && tab.n !== this.seenOpen) {
       this.seenOpen = tab.n;
-      if (tab.root === this.root)
-        // oxlint-disable-next-line require-await -- spawn reports a rejection; without async, a synchronous throw from openFile would escape into the event handler
-        cx.spawn(async (cx) => {
-          this.openFile(tab.rel, cx);
-          cx.notify();
-        });
+      if (tab.root === this.root) runLater(this, cx, (cx) => this.openFile(tab.rel, cx));
     }
 
     const go = shared(`${NAME}.goto`);
 
     if (go && go.n !== this.seenGoto) {
       this.seenGoto = go.n;
-      if (go.root === this.root)
-        cx.spawn(async (cx) => {
-          await null;
-          this.enterFolder(go.rel, cx);
-          cx.notify();
-        });
+      if (go.root === this.root) runLater(this, cx, (cx) => this.enterFolder(go.rel, cx));
     }
     const want = shared(`${NAME}.view`);
     if (want && want.n !== this.seenView) {
@@ -547,11 +508,7 @@ class FileTree extends View {
         this.clearSelection(true);
         this.closePreview();
         this.savePrefsLater(cx);
-        if (this.view === "search" && this.sStale)
-          cx.spawn(async (cx) => {
-            await null;
-            this.searchShown(cx);
-          });
+        if (this.view === "search" && this.sStale) runLater(this, cx, (cx) => this.searchShown(cx));
       }
     }
     const t = theme(),
@@ -603,7 +560,7 @@ class FileTree extends View {
                 if (this.rowDisplayState().narrow) return;
                 this.detail = !this.detail;
                 this.savePrefs();
-                this.syncSizeTimer(cx);
+                this.pumpSizes(cx);
               },
             ),
             btn("ft-collapse", ic("arrows-in-line-vertical"), "Collapse all", false, (cx) => this.collapseAll(cx)),
@@ -680,7 +637,7 @@ class FileTree extends View {
         const logicalWidth = size.width / (settings().zoom ?? 1);
         if (Math.abs(logicalWidth - this.width) > 4) {
           this.width = logicalWidth;
-          this.syncSizeTimer(cx);
+          this.pumpSizes(cx);
           cx.notify();
         }
       })
@@ -734,9 +691,9 @@ class FileTree extends View {
               .gap(6)
               .items_center()
               .rounded(R)
-              .bg(t.canvas ?? t.background)
+              .bg(t.canvas)
               .border_1()
-              .border_color(this.typing ? t.accent : (t.input ?? t.border))
+              .border_color(this.typing ? t.accent : t.input)
               .cursor_text()
               .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
               .child(svg(UI("magnifying-glass")).size(12).flex_none().text_color(t.dim))
@@ -793,9 +750,16 @@ class FileTree extends View {
               rows.length + 1,
               [...rows.map((r) => (r.edit && (r.edit.error || r.edit.warning) ? ROW + MSG : ROW)), P.end],
               (i) => rows[i]?.rel ?? "ft-end",
-              (range) => {
+              (range, cx) => {
                 const shown = rows.slice(range.start, Math.min(range.end, rows.length));
                 this.visible = shown.filter((r) => r.e?.dir && !r.edit).map((r) => r.rel);
+                if (
+                  !windows(this.on) &&
+                  this.rowDisplayState().column === "size" &&
+                  this.visible.some((rel) => !this.sizes.has(rel) && !this.sizing.has(rel))
+                ) {
+                  runLater(this, cx, (cx) => this.pumpSizes(cx), "sizePumpPending");
+                }
                 const out = shown.map((r) => this.row(r, t, R, now));
                 if (range.end > rows.length) out.push(div().id("ft-end").w_full().h(P.end));
                 return out;

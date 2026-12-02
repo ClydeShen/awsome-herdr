@@ -1,7 +1,9 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Editor } from "gpui-base";
-import { focused, layout, panes, run, setShared, shared, spaces, theme } from "herdr";
+import { focused, layout, panes, run, setShared, shared, spaces, theme, window } from "herdr";
 import { later as runLater } from "../later.js";
+import { findLayoutNode } from "../layout.js";
+import { isLight } from "../files/file-icons.js";
 import { isImage } from "../files/model.js";
 import { fileCacheKey } from "../files/cache.js";
 import { OPENING_MS, PRUNE_AFTER_MS, REQUESTS, viewerEntries } from "../actions/open.js";
@@ -21,8 +23,7 @@ export const viewerMethods = {
   },
 
   slotNodeHidden() {
-    const find = (node) => (node?.id === SLOT_NODE ? node : (node?.children ?? []).map(find).find(Boolean));
-    const node = find(layout());
+    const node = findLayoutNode(layout(), SLOT_NODE);
     return node ? Boolean(node.hidden) : true;
   },
 
@@ -142,6 +143,13 @@ export const viewerMethods = {
 
   follow(cx) {
     if (this.closed || this.startedAt === undefined) return;
+    const active = window()?.active !== false;
+    const refocused = active && this.windowActive === false;
+    this.windowActive = active;
+    if (refocused) {
+      this.fileDirty = true;
+      this.later(cx, (cx) => this.reloadFile(cx), "reloadPending");
+    }
     if (this.slot) {
       if (this.slotNeedsSync()) this.later(cx, (cx) => this.syncSlotSpace(cx), "slotSpacePending");
       this.followSlotFrame(cx);
@@ -151,7 +159,10 @@ export const viewerMethods = {
     this.watch(
       cx,
       "requests",
-      () => JSON.stringify(shared(REQUESTS) ?? {}),
+      () =>
+        Object.entries(shared(REQUESTS) ?? {})
+          .map(([k, v]) => `${k}:${v?.n ?? 0}`)
+          .join(","),
       (cx) => this.takeRequests(cx),
     );
     if (this.answerWaiting()) this.later(cx, (cx) => this.takeAnswer(cx), "answerPending");
@@ -159,7 +170,7 @@ export const viewerMethods = {
     this.watch(
       cx,
       "status",
-      () => JSON.stringify(this.statusItems()),
+      () => this.statusKey(),
       (cx) => this.syncStatus(cx),
     );
     if (this.slot && !this.slotShown()) return;
@@ -174,9 +185,28 @@ export const viewerMethods = {
     this.watch(
       cx,
       "head",
-      () => JSON.stringify(this.headTarget()),
+      () => this.headKey(),
       () => this.publishHead(),
     );
+  },
+
+  statusKey() {
+    const active = this.isActive();
+    const shown = this.editorShown();
+    const term = Boolean(focused()?.terminal);
+    const edFocus = Boolean(this.editorFocused);
+    if (!active || !shown || (term && !edFocus)) return `${active}|${shown}|${term}|${edFocus}|${Boolean(this.statusShown)}`;
+    const range = this.code?.selected_range();
+    const len = (this.text ?? this.code?.value() ?? "").length;
+    const indent = this.indent?.type ? `${this.indent.type}:${this.indent.amount}` : "";
+    return `${active}|${shown}|${term}|${edFocus}|${range?.start ?? 0}:${range?.end ?? 0}|${len}|${indent}|${Boolean(this.bom)}|${this.eol === "\r\n"}|${Boolean(this.wrapped)}|${this.editable()}|${this.readOnlyReason() ?? ""}`;
+  },
+
+  headKey() {
+    const entry = this.viewerEntry();
+    const tab = entry && !this.wrongTab(entry) ? entry.tab : null;
+    const pane = tab ? (panes().find((p) => p.mod === "awsome-viewer" && p.tab === tab)?.pane ?? "") : "";
+    return `${pane}|${this.file?.path ?? ""}|${this.dirty()}|${Boolean(this.deleted)}|${Boolean(entry?.preview)}|${isLight(theme().background)}`;
   },
 
   takeRequests(_cx) {
@@ -243,7 +273,10 @@ export const viewerMethods = {
     this.watch(
       cx,
       "prune",
-      () => JSON.stringify(viewerEntries()),
+      () =>
+        Object.entries(viewerEntries())
+          .map(([k, v]) => `${k}:${v?.tab ?? ""}:${v?.at ?? 0}`)
+          .join(","),
       () => this.pruneViewers(),
     );
   },
@@ -288,6 +321,7 @@ export const viewerMethods = {
         return;
       }
       this.file = { ...file };
+      this.syncFileWatch();
       this.imageShown = null;
       this.imageFor = null;
       this.reading = null;

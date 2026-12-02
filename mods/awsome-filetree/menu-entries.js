@@ -4,6 +4,7 @@ import { CONFIRM, confirmHeight } from "./confirm.js";
 import { MESSAGES, psQuote } from "./fileops.js";
 import { baseOf, join, relTo } from "./util.js";
 import { NAME, UI } from "./look.js";
+import { withRequest } from "./request-queue.js";
 
 export const trashBlock = (local) => (local ? null : MESSAGES.remoteDisabled);
 
@@ -71,10 +72,10 @@ export function menuEntries(m, _self) {
         label: "Open diff",
         icon: UI("git-diff"),
         run: () =>
-          setShared("awsome-changes.requests", {
-            ...shared("awsome-changes.requests"),
-            "awsome-filetree": { kind: "openDiff", root: m.gitTop, path: m.gitPath, on: m.on ?? null, n: Date.now() },
-          }),
+          setShared(
+            "awsome-changes.requests",
+            withRequest(shared("awsome-changes.requests"), NAME, { kind: "openDiff", root: m.gitTop, path: m.gitPath, on: m.on ?? null }),
+          ),
       },
     !m.dir && {
       id: "open",

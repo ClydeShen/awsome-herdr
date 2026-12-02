@@ -41,46 +41,50 @@ export const viewerPreviewMethods = {
     }
     this.imageReading = file;
     cx.spawn(async (cx) => {
-      const { program, args } = pickCopyImage(
-        file.path,
-        absolute(CACHE),
-        this.viewerId,
-        extension(file.path),
-        absolute(this.imageCopy),
-        window()?.platform,
-        Boolean(this.imageCopy),
-      );
-      const result = await exec(program, args, { timeout: 10000 }).catch(() => null);
-      const copy = result?.code === 0 ? `${CACHE}/${result.stdout.trim()}` : null;
-      if (copy) {
-        this.imageCopies ??= new Set();
-        this.imageCopies.add(copy);
-      }
-      if (!this.closed && this.file === file && result?.code !== BUSY) {
-        const problem = copy ? null : `This file is no longer available: ${file.path}`;
-        if (problem !== this.problem || copy !== this.imageShown) {
-          this.problem = problem;
-          this.imageShown = copy;
-          cx.notify();
+      try {
+        const { program, args } = pickCopyImage(
+          file.path,
+          absolute(CACHE),
+          this.viewerId,
+          extension(file.path),
+          absolute(this.imageCopy),
+          window()?.platform,
+          Boolean(this.imageCopy),
+        );
+        const result = await exec(program, args, { timeout: 10000 }).catch(() => null);
+        const copy = result?.code === 0 ? `${CACHE}/${result.stdout.trim()}` : null;
+        if (copy) {
+          this.imageCopies ??= new Set();
+          this.imageCopies.add(copy);
         }
-      }
-      const obsolete = [...(this.imageCopies ?? [])].filter((path) => this.closed || path !== this.imageShown);
-      const batch = obsolete.slice(0, 32);
-      const deferred = obsolete.slice(32);
-      for (const path of batch) {
-        const removed = await this.dropCopies([path]);
-        this.imageCopies.delete(path);
-        if (!removed) {
-          if (this.closed) deferred.push(path);
-          else this.imageCopies.add(path);
+        if (!this.closed && this.file === file && result?.code !== BUSY) {
+          const problem = copy ? null : `This file is no longer available: ${file.path}`;
+          if (problem !== this.problem || copy !== this.imageShown) {
+            this.problem = problem;
+            this.imageShown = copy;
+            cx.notify();
+          }
         }
+        const obsolete = [...(this.imageCopies ?? [])].filter((path) => this.closed || path !== this.imageShown);
+        const batch = obsolete.slice(0, 32);
+        const deferred = obsolete.slice(32);
+        for (const path of batch) {
+          const removed = await this.dropCopies([path]);
+          this.imageCopies.delete(path);
+          if (!removed) {
+            if (this.closed) deferred.push(path);
+            else this.imageCopies.add(path);
+          }
+        }
+        this.queueCleanup(deferred);
+        for (const path of deferred) this.imageCopies.delete(path);
+        this.imageCopy = this.imageShown;
+      } finally {
+        if (this.imageReading === file) this.imageReading = null;
+        if (this.closed) this.releaseCacheOwner();
+        if (this.fileDirty && !this.closed && window()?.active !== false) this.reloadFile(cx);
+        else if (!this.closed && this.file !== file && this.file && isImage(this.file.path)) this.readImage(cx);
       }
-      this.queueCleanup(deferred);
-      for (const path of deferred) this.imageCopies.delete(path);
-      this.imageCopy = this.imageShown;
-      if (this.imageReading === file) this.imageReading = null;
-      if (this.closed) this.releaseCacheOwner();
-      if (!this.closed && this.file !== file && this.file && isImage(this.file.path)) this.readImage(cx);
     });
   },
 
@@ -331,7 +335,7 @@ export const viewerPreviewMethods = {
       .min_h(0)
       .min_w(0)
       .overflow_y_scrollbar()
-      .when(Boolean(this.previewScroll), (el) => el.track_scroll(this.previewScroll))
+      .track_scroll(this.previewScroll)
       .px(24)
       .py(16)
       .gap(12)

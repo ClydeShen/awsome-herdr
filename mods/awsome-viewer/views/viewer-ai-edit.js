@@ -1,6 +1,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Scrollbar, ScrollHandle, v_virtual_list } from "gpui-base";
 import { agents, hc, notify, settings, spaces, theme, writeTextFile } from "herdr";
+import { agentLabel } from "../agent-send.js";
 import { baseName, joinText } from "../files/model.js";
 import { fileCacheKey } from "../files/cache.js";
 import { languageOf as lexerLanguage, syntaxColors, tokenizeLine } from "../syntax.js";
@@ -28,10 +29,6 @@ const REVIEW_BAR_HEIGHT = 36;
 
 function zoomScale() {
   return settings().zoom;
-}
-
-function agentLabel(agent) {
-  return agent ? agent.pane_name || agent.program?.name || agent.title || "Agent" : null;
 }
 
 function relativeFilePath(file) {

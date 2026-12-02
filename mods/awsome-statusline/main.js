@@ -3,7 +3,8 @@ import { h_flex } from "gpui-base";
 import { spaces, agents, theme, run, window, shared, setShared, openOverlay, settings, readTextFile, appHome, checking } from "herdr";
 import { keyFor } from "./key-caption.js";
 import { menuFrame } from "./menu.js";
-import { newRequests } from "./request-queue.js";
+import { newRequests, withRequest } from "./request-queue.js";
+import { later as runLater } from "./later.js";
 import { hiddenOf, toggleHidden, visibilityChoices } from "./visibility.js";
 
 const ITEMS = "awsome-statusline.items";
@@ -141,7 +142,7 @@ export default class AwsomeStatusline extends View {
         .cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .tooltip(`${branch}, Checkout branch…`)
-        .on_click(() => setShared(CHANGES_REQUESTS, { ...shared(CHANGES_REQUESTS), "awsome-statusline": { kind: "checkout", n: Date.now() } }))
+        .on_click(() => setShared(CHANGES_REQUESTS, withRequest(shared(CHANGES_REQUESTS), "awsome-statusline", { kind: "checkout" })))
         .child(svg(ICON("branch")).size(13))
         .child(branch),
     );
@@ -150,8 +151,7 @@ export default class AwsomeStatusline extends View {
   follow(cx) {
     const fresh = newRequests(shared(REQUESTS), this.handled, this.startedAt).filter((req) => req.kind === "click");
     if (!fresh.length) return;
-    cx.spawn(async (_cx) => {
-      await null;
+    runLater(this, cx, () => {
       let hidden = null;
       for (const r of fresh) {
         if (r.item !== SHOW_ITEM) {

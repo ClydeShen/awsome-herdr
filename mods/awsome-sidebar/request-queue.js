@@ -10,3 +10,9 @@ export function newRequests(table, handled, startedAt) {
   }
   return fresh;
 }
+
+export function withRequest(table, from, body, now = Date.now()) {
+  const prev = table ?? {};
+  const n = Math.max(now, (prev[from]?.n ?? 0) + 1);
+  return { ...prev, [from]: { ...body, n } };
+}

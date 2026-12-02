@@ -3,7 +3,6 @@ import { dirOf, baseOf } from "./util.js";
 export const START_PX = 6;
 export const EXPAND_MS = 600;
 export const CHIP_OFFSET = 12;
-export const CLICK_QUIET_MS = 300;
 
 export function rowAt(localY, offsetY, rowHeight, count) {
   const y = localY + offsetY;

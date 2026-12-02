@@ -1,9 +1,9 @@
 import { div } from "gpui-kit";
 import { setShared, shared, spaces, run } from "herdr";
 import { Panel, zoomScale } from "./ui.js";
+import { withRequest } from "../request-queue.js";
 
-const askViewer = (kind, args) =>
-  setShared("awsome-viewer.requests", { ...shared("awsome-viewer.requests"), "awsome-changes": { kind, ...args, n: Date.now() } });
+const askViewer = (kind, args) => setShared("awsome-viewer.requests", withRequest(shared("awsome-viewer.requests"), "awsome-changes", { kind, ...args }));
 
 export const sidebarMethods = {
   setTab(tab, cx) {
@@ -55,16 +55,6 @@ export const sidebarMethods = {
     if (this.mode === "pick") return this.renderPicker();
     if (this.mode === "input") return this.renderInputDialog();
 
-    if (this.mode === "sidebar" && this.tab === "commit" && !this.commitsDone && !this.moreArmed) {
-      this.moreArmed = true;
-      cx.timer.after(50, (cx) => {
-        this.moreArmed = false;
-        if (this.wantMore) {
-          this.wantMore = false;
-          this.loadCommits(cx, true);
-        }
-      });
-    }
     return Panel({ id: "awsome-changes", framed: false })
       .on_size_change((size, cx) => {
         const zoom = zoomScale();

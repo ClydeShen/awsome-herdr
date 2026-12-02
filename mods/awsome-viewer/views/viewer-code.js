@@ -194,7 +194,7 @@ export const viewerCodeMethods = {
       .h(rowHeight())
       .w_full()
       .items_center()
-      .when(Boolean(color), (el) => el.bg(`${color?.slice(0, 7)}26`))
+      .when(Boolean(color), (el) => el.bg(`${color.slice(0, 7)}26`))
       .when(Boolean(row.hunk?.old.length), (el) => el.cursor_pointer())
       .child(
         div()

@@ -18,7 +18,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = lambda *a: os.path.join(ROOT, *a)
-SHARED = ["file-icons.js", "settings.js", "syntax.js", "menu.js", "key-caption.js", "confirm.js", "git-status.js", "trash.js", "lru.js", "later.js", "request-queue.js", "hscroll.js"]
+SHARED = ["file-icons.js", "settings.js", "syntax.js", "menu.js", "key-caption.js", "confirm.js", "git-status.js", "trash.js", "lru.js", "later.js", "request-queue.js", "hscroll.js", "layout.js", "agent-send.js"]
 BASELINE = P("scripts", "ui-check-baseline.json")
 CJK = re.compile(r"[　-〿㐀-䶿一-鿿＀-￯]")
 

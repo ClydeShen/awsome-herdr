@@ -1,37 +1,9 @@
-const PASTE_END = "\u001b[201~";
+import { agentSendState, fenceFor, languageTag, stripPasteEnd } from "./agent-send.js";
 
 const INTRO = "Please address these review comments:";
 const SNAPSHOT_NOTE = "Code and line numbers are snapshots from when each comment was saved; verify them against the current files.";
 
 export const LONG_REVIEW_BYTES = 8192;
-
-const LANGUAGE_BY_EXT = new Map([
-  ["ts", "ts"],
-  ["tsx", "tsx"],
-  ["js", "js"],
-  ["jsx", "jsx"],
-  ["mjs", "js"],
-  ["cjs", "js"],
-  ["json", "json"],
-  ["md", "md"],
-  ["py", "py"],
-  ["rs", "rs"],
-  ["go", "go"],
-  ["java", "java"],
-  ["c", "c"],
-  ["h", "c"],
-  ["cpp", "cpp"],
-  ["cs", "cs"],
-  ["rb", "rb"],
-  ["php", "php"],
-  ["sh", "sh"],
-  ["css", "css"],
-  ["html", "html"],
-  ["yml", "yaml"],
-  ["yaml", "yaml"],
-  ["toml", "toml"],
-  ["sql", "sql"],
-]);
 
 const SIDE_ORDER = { LEFT: 0, RIGHT: 1 };
 
@@ -41,17 +13,10 @@ export function commentRange(c) {
   return c.side === "LEFT" ? `${where} (removed lines)` : where;
 }
 
-export function fenceFor(code) {
-  const runs = code.match(/`+/g) ?? [];
-  const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
-  return "`".repeat(Math.max(3, longest + 1));
-}
+export { fenceFor };
 
 export function languageOf(path) {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-  if (dot < 0) return "";
-  return LANGUAGE_BY_EXT.get(name.slice(dot + 1).toLowerCase()) ?? "";
+  return languageTag(path);
 }
 
 function order(a, b) {
@@ -73,7 +38,7 @@ export function formatReview(list, note = "") {
     const fence = fenceFor(c.code);
     parts.push(`### ${commentRange(c)}\n${fence}${languageOf(c.path)}\n${c.code}\n${fence}\nComment: ${c.body}`);
   }
-  return parts.join("\n\n").split(PASTE_END).join("");
+  return stripPasteEnd(parts.join("\n\n"));
 }
 
 export function reviewSummary(list) {
@@ -98,25 +63,7 @@ function utf8Length(code) {
 }
 
 export function sendState(status, name) {
-  if (!name) {
-    return { can: false, anyway: false, message: "No agent in this space", tone: "blocked" };
-  }
-  if (status === "idle" || status === "done") {
-    return { can: true, anyway: false, message: null, tone: null };
-  }
-  if (status === "working") {
-    return {
-      can: true,
-      anyway: true,
-      message: `${name} is working. It arrives as its next message.`,
-      tone: "dim",
-    };
-  }
-  if (status === "blocked") {
-    return { can: false, anyway: false, message: `${name} is waiting for you.`, tone: "blocked" };
-  }
-
-  return { can: false, anyway: false, message: `${name} is not ready.`, tone: "blocked" };
+  return agentSendState(status, name);
 }
 
 export function isOutdated(c, lines) {

@@ -1,4 +1,5 @@
 import { expandTabs } from "./model.js";
+import { nextIndex } from "../agent-send.js";
 
 const POSITIVE_INT = /^\d+$/;
 
@@ -243,9 +244,7 @@ export function hitConflictButton(x, y, layoutWidth, rowHeight) {
 }
 
 export function nextConflictIndex(current, count, delta) {
-  if (count <= 0) return -1;
-  if (current < 0 || current >= count) return delta >= 0 ? 0 : count - 1;
-  return (((current + delta) % count) + count) % count;
+  return nextIndex(current, count, delta);
 }
 
 function classifyBlockLine(block, index, text) {

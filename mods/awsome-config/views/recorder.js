@@ -5,7 +5,7 @@ import { CAPTURE, RESERVED, isPlainObject, keyCaps, bareKey, actionName } from "
 
 export const recorderMethods = {
   passOn(key) {
-    const all = (boundKeys() ?? []).filter((b) => b.keys === key && b.section !== CAPTURE);
+    const all = boundKeys().filter((b) => b.keys === key && b.section !== CAPTURE);
     const hit = all.find((b) => b.section === `layout:${shared("layout")}`) ?? all.find((b) => b.section === "global");
     if (hit) this.runAction(hit.action);
   },
@@ -19,7 +19,7 @@ export const recorderMethods = {
       if (at < 0) return run(s, {});
       const name = s.slice(0, at),
         value = s.slice(at + 1);
-      const arg = ((commands() ?? []).find((c) => c.name === name)?.args ?? [])[0]?.name;
+      const arg = (commands().find((c) => c.name === name)?.args ?? [])[0]?.name;
       run(name, arg ? { [arg]: /^[0-9]+$/.test(value) ? Number(value) : value } : {});
     } catch {}
   },
@@ -50,7 +50,7 @@ export const recorderMethods = {
     if (k === RESERVED) return { block: true, text: "Herdr keeps this key for its emergency reset. Pick another." };
     const section = r.field.section ?? "global";
     if (section === "global" && bareKey(k)) return { block: true, text: "Needs Ctrl, Alt or Cmd." };
-    const hit = (boundKeys() ?? []).find((b) => b.keys === k && b.section !== CAPTURE && actionName(b.action) !== r.field.action);
+    const hit = boundKeys().find((b) => b.keys === k && b.section !== CAPTURE && actionName(b.action) !== r.field.action);
     if (!hit) return null;
     const what = actionName(hit.action);
     return { block: false, text: hit.section === section ? `Already used by ${what}. Saving moves it here.` : `Already used by ${what} in ${hit.section}.` };

@@ -75,8 +75,10 @@ export const historyCommitsMethods = {
           count,
           sizes,
           (i) => commits[i]?.hash ?? (this.commitsDone ? "end" : "loading"),
-          (range) => {
-            if (!this.commitsDone && range.end >= commits.length - H.loadAhead) this.wantMore = true;
+          (range, cx) => {
+            if (!this.commitsDone && !this.commitsLoading && range.end >= commits.length - H.loadAhead) {
+              this.later(cx, (cx) => this.loadCommits(cx, true), "morePending");
+            }
             const rows = [];
             for (let i = range.start; i < range.end; i++)
               rows.push(

@@ -1,4 +1,4 @@
-const psQuote = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
+export const psQuote = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
 
 const JXA_TRASH = `ObjC.import('Foundation');
 function run(argv) {

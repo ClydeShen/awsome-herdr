@@ -31,7 +31,7 @@ export const openMethods = {
   },
 
   tabSpaces() {
-    return new Map(spaces().flatMap((s) => (s.tabs ?? []).map((t) => [t.id, s.id])));
+    return new Map(spaces().flatMap((s) => s.tabs.map((t) => [t.id, s.id])));
   },
 
   wrongTab(entry, where = this.tabSpaces()) {

@@ -1,3 +1,5 @@
+import { parseSendResult as parseAgentSendResult, pickAgent } from "./agent-send.js";
+
 export function commentsForRepo(comments, root, on) {
   const targetOn = on ?? null;
   return comments.filter((c) => c.root === root && (c.on ?? null) === targetOn);
@@ -40,40 +42,11 @@ export function codeForRange(lines, start, end) {
 }
 
 export function pickReviewAgent(agents, spaceId, preferredAddress) {
-  const inSpace = agents.filter((a) => a.space === spaceId);
-  if (inSpace.length === 0) return null;
-  if (preferredAddress) {
-    const preferred = inSpace.find((a) => a.address === preferredAddress);
-    if (preferred) return preferred;
-  }
-  const focused = inSpace.find((a) => a.focused);
-  if (focused) return focused;
-  return inSpace.reduce((best, a) => (a.seq > best.seq ? a : best));
+  return pickAgent(agents, spaceId, preferredAddress);
 }
 
 export function parseSendResult(result) {
-  if (result.code !== 0) {
-    return {
-      ok: false,
-      started: false,
-      error: (result.stderr || result.stdout || "Failed to send review").trim(),
-    };
-  }
-  let data;
-  try {
-    data = JSON.parse(result.stdout);
-  } catch {
-    return { ok: false, started: false, error: "Invalid response from hc send" };
-  }
-  if (!data || typeof data !== "object") {
-    return { ok: false, started: false, error: "Invalid response from hc send" };
-  }
-  const started = Boolean(data.started);
-  return {
-    ok: started,
-    started,
-    error: started ? null : data.error || "Agent did not accept the message",
-  };
+  return parseAgentSendResult(result, "Failed to send review");
 }
 
 export function sentToastTitle(count, name) {

@@ -3,8 +3,6 @@ import { spaces, run, openOverlay, shared, setShared, window } from "herdr";
 import { IconButton, Menu, MenuLabel, MenuOption } from "./ui.js";
 import { SPACE_SORTS, spaceSortOf } from "./spaces-shared.js";
 
-const CLICK_MS = 1000;
-
 export const listMethods = {
   menu(w) {
     const many = this.selected.size > 1 && this.selected.has(w.id);
@@ -21,7 +19,7 @@ export const listMethods = {
   },
 
   click(w, e) {
-    const m = e?.modifiers ?? {};
+    const m = e.modifiers;
     const add = window()?.platform === "macos" ? m.platform : m.control;
     const machine = (x) => spaces().find((s) => s.id === x)?.machine ?? null;
     const shown = spaces().find((s) => s.active)?.id ?? null;
@@ -46,6 +44,7 @@ export const listMethods = {
     }
     this.selected = new Set();
     this.anchor = w.id;
+    this.clickedSpaceId = w.id;
     run("space.select", { id: w.id });
   },
 
@@ -130,9 +129,6 @@ export const listMethods = {
       .gap(4)
       .overflow_y_scrollbar()
       .mode("always")
-      .on_mouse_down("left", () => {
-        this.clickedAt = Date.now();
-      })
       .on_mouse_up("left", (_e, cx) => {
         if (!this.rowUp) this.selected = new Set();
         this.rowUp = false;
@@ -159,7 +155,9 @@ export const listMethods = {
     const shown = sp.find((s) => s.active)?.id ?? null;
     if (shown !== this.lastShown) {
       this.lastShown = shown;
-      this.revealing = shown !== null && Date.now() - this.clickedAt > CLICK_MS;
+      const fromClick = shown === this.clickedSpaceId;
+      this.clickedSpaceId = null;
+      this.revealing = shown !== null && !fromClick;
     }
     if (!this.revealing || !this.shownGroup) return;
     const at = rows.indexOf(this.shownGroup);

@@ -8,10 +8,7 @@ import { addComment, codeForRange, deleteComment, pickReviewAgent, updateComment
 import { TEXT, codeFont, zoomScale } from "./ui.js";
 import { offsetFromThumbDrag } from "../hscroll.js";
 import { TextBox } from "./ui-controls.js";
-
-function agentLabel(agent) {
-  return agent ? agent.pane_name || agent.program?.name || agent.title || "Agent" : null;
-}
+import { agentLabel } from "../agent-send.js";
 
 function agentStatusColor(t, status) {
   if (status === "working") return t.working;

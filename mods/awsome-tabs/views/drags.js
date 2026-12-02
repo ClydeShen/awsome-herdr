@@ -13,6 +13,7 @@ const afterMiddle = (event) => (event.local_position?.x ?? 0) > (event.bounds?.w
 export const dragMethods = {
   beginTabDrag(tab, event, cx) {
     cx.stop_propagation();
+    this.suppressNextClick = false;
     this.pendingActionDrag = null;
     if (shared(DRAG_KEY)) setShared(DRAG_KEY, null);
     if (event.click_count === 2) {
@@ -20,7 +21,7 @@ export const dragMethods = {
       run("tab.rename", { id: tab.id });
       return;
     }
-    const point = event.position ?? { x: 0, y: 0 };
+    const point = event.position;
     this.tabDrag = {
       id: tab.id,
       label: tab.name,
@@ -41,7 +42,7 @@ export const dragMethods = {
 
   hoverTab(tab, event, cx) {
     if (!this.tabDrag) return;
-    const point = event.position ?? this.tabDrag.point;
+    const point = event.position;
     this.tabDrag.point = point;
     this.tabDrag.active ||= this.dragReady(this.tabDrag, point);
     if (this.tabDrag.active) {
@@ -65,9 +66,9 @@ export const dragMethods = {
     const space = spaces().find((s) => s.active);
     if (space?.id === drag.space) {
       if (drag.active && drag.target) {
-        const index = tabMoveIndex(space.tabs ?? [], drag.id, drag.target.id, drag.target.after);
+        const index = tabMoveIndex(space.tabs, drag.id, drag.target.id, drag.target.after);
         if (index !== null) run("tab.move", { id: drag.id, index });
-        this.ignoreClickUntil = Date.now() + 300;
+        this.suppressNextClick = true;
       } else if (!drag.active && drag.id === clickedID) run("tab.select", { id: clickedID });
     }
     cx.notify();
@@ -90,8 +91,9 @@ export const dragMethods = {
 
   beginActionDrag(entry, event, cx, fromMenu) {
     cx.stop_propagation();
+    this.suppressNextClick = false;
     this.tabDrag = null;
-    const point = event.position ?? { x: 0, y: 0 };
+    const point = event.position;
     const pressedAt = Date.now();
     this.actionPoint = { token: pressedAt, point };
     this.actionSeen = pressedAt;
@@ -151,7 +153,7 @@ export const dragMethods = {
   finishActionDrag(cx) {
     if (this.tabDrag) {
       this.tabDrag = null;
-      this.ignoreClickUntil = Date.now() + 300;
+      this.suppressNextClick = true;
       cx.notify();
       return true;
     }
@@ -160,7 +162,7 @@ export const dragMethods = {
     if (shared(DRAG_KEY)) setShared(DRAG_KEY, null);
     if (!drag || !drag.active) return false;
 
-    this.ignoreClickUntil = Date.now() + 300;
+    this.suppressNextClick = true;
     const entry = this.entries().find((item) => item.id === drag.id);
     if (entry && this.config().mode !== "overflow") {
       if (drag.target?.kind === "overflow") this.savePreferences(hideToolbarAction(this.preferences(), entry.id));
@@ -188,7 +190,7 @@ export const dragMethods = {
   movePointer(event, cx) {
     if (event.bounds) this.barBounds = event.bounds;
     if (this.tabDrag) {
-      const point = event.position ?? this.tabDrag.point;
+      const point = event.position;
       this.tabDrag.point = point;
       this.tabDrag.active ||= this.dragReady(this.tabDrag, point);
       if (this.tabDrag.active) cx.notify();

@@ -1,6 +1,6 @@
-import { trashPlan } from "./trash.js";
+import { trashPlan, psQuote } from "./trash.js";
 
-export { trashPlan };
+export { trashPlan, psQuote };
 
 export const MESSAGES = {
   trashFailed: (name) => `Could not move “${name}” to the Trash`,
@@ -37,8 +37,6 @@ const RESERVED = new Set([
 export const casePolicy = (platform) => platform === "macos" || platform === "windows";
 
 const sameName = (platform, a, b) => (casePolicy(platform) ? a.toLowerCase() === b.toLowerCase() : a === b);
-
-export const psQuote = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
 
 const invalidSegment = (seg, platform) => {
   if (seg === "." || seg === "..") return true;

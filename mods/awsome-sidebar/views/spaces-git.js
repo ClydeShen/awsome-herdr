@@ -47,7 +47,7 @@ export const gitMethods = {
   addFinishedWork(due, spaceList, paneList, places, used) {
     const spaceByTab = {};
     for (const space of spaceList) {
-      for (const tab of space.tabs ?? []) spaceByTab[tab.id] = space;
+      for (const tab of space.tabs) spaceByTab[tab.id] = space;
     }
     const busy = {};
     for (const pane of paneList) {
@@ -126,7 +126,7 @@ export const gitMethods = {
     );
     for (const [repo, pending] of this.watching) {
       if (used.has(repo)) continue;
-      pending.cancel?.();
+      pending.cancel();
       this.watching.delete(repo);
     }
   },

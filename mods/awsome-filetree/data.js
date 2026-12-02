@@ -2,6 +2,7 @@ import { exec, watchFolder, window } from "herdr";
 import { dirOf, join, ancestors, relTo, isGitStateChange, nextPoll } from "./util.js";
 import { emptyGit, parseStatus, parseNumstat } from "./gitread.js";
 import { listDir, READ } from "./listing.js";
+import { later as runLater } from "./later.js";
 
 export const dataMethods = {
   refresh(cx, dirs) {
@@ -59,19 +60,20 @@ export const dataMethods = {
     });
   },
 
-  pollIfDue(cx) {
-    const active = window()?.active !== false;
-    const refocused = active && this.windowActive === false;
-    this.windowActive = active;
-    if (!active || !this.root) return;
-    const now = Date.now();
-    if (refocused || now >= (this.pollAt ?? 0)) {
-      this.pollAt = now + (this.pollEvery ?? 10000);
+  schedulePoll(cx) {
+    this.pollTimer?.cancel();
+    this.pollTimer = cx.timer.after(this.pollEvery ?? 10000, (cx) => {
+      this.pollTimer = null;
+      if (this.closed) return;
+      if (window()?.active !== false && this.root) this.refreshDue(cx);
+      this.schedulePoll(cx);
+    });
+  },
 
-      const away = [...(this.awayDirs ?? [])];
-      this.awayDirs = null;
-      this.refresh(cx, this.on || this.watchFailed ? undefined : away);
-    }
+  refreshDue(cx) {
+    const away = [...(this.awayDirs ?? [])];
+    this.awayDirs = null;
+    this.refresh(cx, this.on || this.watchFailed ? undefined : away);
   },
 
   async loadFolder(path, ctx) {
@@ -105,14 +107,15 @@ export const dataMethods = {
 
   refreshGit(cx) {
     if (!this.gitDecor) {
-      if (this.git?.top && !this.gitClearing) {
-        this.gitClearing = true;
-        cx.spawn(async (cx) => {
-          await null;
-          this.gitClearing = false;
-          this.git = emptyGit();
-          cx.notify();
-        });
+      if (this.git?.top) {
+        runLater(
+          this,
+          cx,
+          () => {
+            this.git = emptyGit();
+          },
+          "gitClearing",
+        );
       }
       return;
     }

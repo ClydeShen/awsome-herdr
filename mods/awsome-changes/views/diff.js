@@ -11,9 +11,15 @@ import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Mes
 import { HScrollbar, TextButton } from "./ui-controls.js";
 import { applyWheelHorizontal, clampScrollOffset, contentWidth, maxScrollOffset, maxVisualLength, wheelHorizontalDelta } from "../hscroll.js";
 import { fileIcon } from "../file-icons.js";
+import { paneHeaderMod } from "../layout.js";
 
 const TAB_OPEN_TIMEOUT_MS = 1500;
 const NO_PATCH = "No text diff: GitHub leaves out binary and very large files.";
+const HEAD_KEYS = ["title", "detail", "icon", "add", "del", "root", "on", "space"];
+
+function sameHead(a, b) {
+  return Boolean(a) === Boolean(b) && (!a || (Boolean(a.color) === Boolean(b.color) && HEAD_KEYS.every((k) => a[k] === b[k])));
+}
 
 const CHAR_WIDTH = 0.62;
 const GUTTER_PLUS = 20;
@@ -64,7 +70,8 @@ export const diffMethods = {
   },
 
   diffTab(space = this.diffSpace) {
-    const ids = new Set((spaces().find((s) => s.id === space)?.tabs ?? []).map((t) => t.id));
+    const target = spaces().find((s) => s.id === space);
+    const ids = new Set((target ? target.tabs : []).map((t) => t.id));
     return panes().find((p) => p.mod === "awsome-changes" && ids.has(p.tab))?.tab;
   },
 
@@ -144,6 +151,7 @@ export const diffMethods = {
     const entry = (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace];
     const selected = entry?.selection;
     if (!selected || selected.context !== this.context) return;
+    this.lastSelected = selected;
     const id = JSON.stringify(selected);
     if (id === this.selection) return;
     const tab = this.diffTab();
@@ -439,7 +447,7 @@ export const diffMethods = {
     if (!pane) return;
     const head = this.head();
     const heads = shared("pane-heads") ?? {};
-    if (JSON.stringify(heads[pane]) !== JSON.stringify(head)) setShared("pane-heads", { ...heads, [pane]: head });
+    if (!sameHead(heads[pane], head)) setShared("pane-heads", { ...heads, [pane]: head });
   },
 
   headPane() {
@@ -449,17 +457,16 @@ export const diffMethods = {
   headChanged() {
     const pane = this.headPane();
     if (!pane) return false;
-    return JSON.stringify((shared("pane-heads") ?? {})[pane]) !== JSON.stringify(this.head());
+    return !sameHead((shared("pane-heads") ?? {})[pane], this.head());
   },
 
   selectionChanged() {
     const selected = (shared("awsome-changes.diff-tabs") ?? {})[this.diffSpace]?.selection;
-    return Boolean(selected && selected.context === this.context && JSON.stringify(selected) !== this.selection);
+    return Boolean(selected && selected.context === this.context && selected !== this.lastSelected);
   },
 
   layoutUsesOurHeader() {
-    const find = (node) => node?.content?.pane?.header?.content?.mod ?? (node?.children ?? []).map(find).find(Boolean);
-    return find(layout()) === "awsome-changes";
+    return paneHeaderMod(layout()) === "awsome-changes";
   },
 
   renderDiff() {

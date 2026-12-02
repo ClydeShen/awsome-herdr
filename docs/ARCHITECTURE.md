@@ -40,7 +40,7 @@ Every feature belongs to the mod that owns the underlying data, never by UI labe
 ### Shared Pure Modules (`SHARED`)
 
 Byte-identical pure-JS helpers placed at `mods/<mod>/<name>.js` (guarded by `ui-check.py` C5):
-`confirm.js`, `file-icons.js`, `git-status.js`, `key-caption.js`, `later.js`, `lru.js`, `menu.js`, `request-queue.js`, `settings.js`, `syntax.js`, `trash.js`.
+`agent-send.js`, `confirm.js`, `file-icons.js`, `git-status.js`, `hscroll.js`, `key-caption.js`, `later.js`, `layout.js`, `lru.js`, `menu.js`, `request-queue.js`, `settings.js`, `syntax.js`, `trash.js`.
 
 ### Runtime State & Overlay Protocols
 

@@ -1,4 +1,4 @@
-import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, notify, run } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, shared, setShared, checking, notify, run, window } from "herdr";
 import { batchMatters } from "./watch-filter.js";
 import {
   readStatus,
@@ -108,6 +108,7 @@ export const gitMethods = {
     this.treeCache?.clear();
     this.diffToken++;
     this.selection = null;
+    this.lastSelected = null;
     this.error = null;
     this.note = null;
     this.noteKind = null;
@@ -302,17 +303,20 @@ export const gitMethods = {
     const state = { root, request: watchFolder(root) };
     this.watchState = state;
     this.watched = root;
-    cx.spawn(async () => {
+    cx.spawn(async (cx) => {
       try {
         while (this.watchState === state) {
           const paths = await state.request;
           if (this.watchState !== state) return;
           state.request = watchFolder(root);
-
-          const git = (args) => this.git(args, root, null);
-          if (await batchMatters(git, paths, root)) {
+          if (window()?.active === false) {
             this.changed = true;
             this.changedAt = Date.now();
+            continue;
+          }
+          const git = (args) => this.git(args, root, null);
+          if (await batchMatters(git, paths, root)) {
+            this.refresh(cx, { minAt: Date.now() });
           }
         }
       } catch {
@@ -325,7 +329,7 @@ export const gitMethods = {
     const state = this.watchState;
     this.watchState = null;
     this.watched = null;
-    state?.request?.cancel?.();
+    state?.request?.cancel();
   },
 
   indexArgs(action, path) {

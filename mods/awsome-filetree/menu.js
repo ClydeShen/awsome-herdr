@@ -51,8 +51,19 @@ export function tidy(entries) {
 
 export { keyFor };
 
+function liveIndices(list) {
+  return list.map((e, i) => (e !== "-" && !e.title && !e.disabled ? i : -1)).filter((i) => i >= 0);
+}
+
+function stepIndex(list, at, down) {
+  const l = liveIndices(list);
+  if (!l.length) return at;
+  const k = l.indexOf(at);
+  if (k < 0) return down ? l[0] : l[l.length - 1];
+  return l[(k + (down ? 1 : l.length - 1)) % l.length];
+}
+
 export function menuKey(entries, at, key, run, close) {
-  const live = entries.map((e, i) => (e !== "-" && !e.title && !e.disabled ? i : -1)).filter((i) => i >= 0);
   if (key === "escape") {
     close();
     return at;
@@ -63,10 +74,7 @@ export function menuKey(entries, at, key, run, close) {
     return at;
   }
   if (key !== "up" && key !== "down") return null;
-  if (!live.length) return at;
-  const k = live.indexOf(at);
-  if (k < 0) return key === "down" ? live[0] : live[live.length - 1];
-  return live[(k + (key === "down" ? 1 : live.length - 1)) % live.length];
+  return stepIndex(entries, at, key === "down");
 }
 
 const alpha = (hex, a) =>
@@ -79,14 +87,6 @@ const darkTheme = (t) => {
 };
 
 export function menuNav(state, entries, key, run, close) {
-  const live = (list) => list.map((e, i) => (e !== "-" && !e.title && !e.disabled ? i : -1)).filter((i) => i >= 0);
-  const step = (list, at, down) => {
-    const l = live(list);
-    if (!l.length) return at;
-    const k = l.indexOf(at);
-    if (k < 0) return down ? l[0] : l[l.length - 1];
-    return l[(k + (down ? 1 : l.length - 1)) % l.length];
-  };
   const parent = state.open ? entries.find((e) => e && e.id === state.open) : null;
   if (parent) {
     const sub = parent.submenu;
@@ -95,7 +95,7 @@ export function menuNav(state, entries, key, run, close) {
       return true;
     }
     if (key === "up" || key === "down") {
-      state.subAt = step(sub, state.subAt, key === "down");
+      state.subAt = stepIndex(sub, state.subAt, key === "down");
       return true;
     }
     if (key === "enter" || key === "right") {
@@ -110,13 +110,13 @@ export function menuNav(state, entries, key, run, close) {
     return true;
   }
   if (key === "up" || key === "down") {
-    state.at = step(entries, state.at, key === "down");
+    state.at = stepIndex(entries, state.at, key === "down");
     return true;
   }
   const e = entries[state.at];
   if ((key === "enter" || key === "right") && e && e.submenu && !e.disabled) {
     state.open = e.id;
-    state.subAt = live(e.submenu)[0] ?? -1;
+    state.subAt = liveIndices(e.submenu)[0] ?? -1;
     return true;
   }
   if (key === "enter" && e && e !== "-" && !e.title && !e.disabled) {

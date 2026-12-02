@@ -4,7 +4,7 @@ import { PRStatusObserver, prPlaceKey } from "../git/pr-status.js";
 import { checkoutFacts } from "../git/checkouts.js";
 import { loadSettings } from "../settings.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
-import { findNode } from "./find-node.js";
+import { findLayoutNode as findNode } from "../layout.js";
 import { TEXT } from "./ui.js";
 import { groupMethods } from "./groups.js";
 import { requestMethods } from "./requests.js";
@@ -20,6 +20,14 @@ import { rowMethods } from "./spaces-rows.js";
 const inFront = () => window()?.active !== false;
 
 const PARENTS = "awsome-sidebar.space-parents";
+
+function sameRecord(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => a[k] === b[k] || (typeof a[k] === "object" && typeof b[k] === "object" && sameRecord(a[k], b[k])));
+}
 
 export class Spaces {
   init(_props, cx) {
@@ -62,7 +70,6 @@ export class Spaces {
     this.listScroll = ScrollHandle.new();
     this.lastShown = undefined;
     this.revealing = false;
-    this.clickedAt = -Infinity;
     this.sortOpen = false;
     this.sortFocus = cx.focus_handle();
 
@@ -100,7 +107,14 @@ export class Spaces {
       if (inFront()) this.refreshMachines(cx);
     });
 
-    cx.timer.every(250, (cx) => this.checkNew(cx));
+    cx.timer.every(10000, (cx) => {
+      if (inFront()) this.checkDue(cx);
+    });
+  }
+
+  close() {
+    this.bornTimer?.cancel();
+    this.bornTimer = null;
   }
 
   applySettings(cx) {
@@ -108,25 +122,18 @@ export class Spaces {
       const { settings, problems } = await loadSettings("awsome-sidebar", DEFAULT_SETTINGS);
       this.settings = settings;
       for (const problem of problems) console.warn(`awsome-sidebar mod.json settings: ${problem}`);
+      this.checkDue(cx);
       cx.notify();
     });
   }
 
-  checkNew(cx) {
+  checkDue(cx) {
     const now = Date.now();
-    const sp = spaces();
-    for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
-    const front = inFront();
-    const refocused = front && this.wasInFront === false;
-    this.wasInFront = front;
-    if (front && (refocused || now - (this.lastDueCheckAt ?? 0) >= 1000)) {
-      this.lastDueCheckAt = now;
-      const snap = this.snapshot(sp);
-      if (this.settings.pull_request_status) this.prObserver.refresh(this.placesOf(snap), cx);
-      const due = this.due(now, snap);
-      if (due.size) this.refreshGit(due, cx);
-    }
-    if (sp.some((s) => !this.shown.has(s.id))) cx.notify();
+    this.lastDueCheckAt = now;
+    const snap = this.snapshot();
+    if (this.settings.pull_request_status) this.prObserver.refresh(this.placesOf(snap), cx);
+    const due = this.due(now, snap);
+    if (due.size) this.refreshGit(due, cx);
   }
 
   snapshot(sp = spaces()) {
@@ -136,13 +143,31 @@ export class Spaces {
 
   follow(cx, snap = this.snapshot()) {
     const { sp, facts } = snap;
+    const front = inFront();
+    const refocused = front && this.wasInFront === false;
+    this.wasInFront = front;
+    if (front && (refocused || Date.now() - (this.lastDueCheckAt ?? 0) >= 1000)) {
+      later(this, cx, (cx) => this.checkDue(cx), "duePending");
+    }
+    const unshown = sp.filter((s) => !this.shown.has(s.id));
+    if (unshown.length) {
+      const now = Date.now();
+      for (const s of unshown) this.born[s.id] ??= now;
+      if (!this.bornTimer) {
+        const wait = Math.max(50, Math.min(...unshown.map((s) => 1550 - (now - this.born[s.id]))));
+        this.bornTimer = cx.timer.after(wait, (cx) => {
+          this.bornTimer = null;
+          cx.notify();
+        });
+      }
+    }
     if (this.colorsNext(sp)) later(this, cx, () => this.updateColors(spaces()), "colorsPending");
     this.queueRequests(cx);
 
     const shown = sp.find((s) => s.active);
     if (shown && shown.id !== this.unfolded && !this.unfoldPending) later(this, cx, () => this.unfoldShown(), "unfoldPending");
     const parents = this.parentsOf(sp, facts);
-    if (JSON.stringify(parents) !== JSON.stringify(shared(PARENTS) ?? null))
+    if (!sameRecord(parents, shared(PARENTS)))
       later(
         this,
         cx,

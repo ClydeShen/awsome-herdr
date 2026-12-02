@@ -312,10 +312,5 @@ export const remoteOpsMethods = {
       this.statusClickAt = clicked.at;
       this.later(cx, (cx) => (this.branchInfo?.upstream ? this.askSync(cx) : this.askPublish(cx)), "statusClickPending");
     }
-    const asked = shared("awsome-changes.requests")?.["awsome-statusline"];
-    if (asked?.kind === "checkout" && asked.n > (this.checkoutAskedAt ?? this.startedAt ?? 0)) {
-      this.checkoutAskedAt = asked.n;
-      this.later(cx, (cx) => this.openCheckoutPicker(cx), "checkoutAskPending");
-    }
   },
 };

@@ -2,6 +2,7 @@ import { View } from "gpui-kit";
 import { TextareaState } from "gpui-base";
 import { props, shared, setShared, nextCommand, layout, run, notify, closeOverlay, checking, window } from "herdr";
 import { later as runLater } from "./later.js";
+import { newRequests } from "./request-queue.js";
 import { loadSettings, duration } from "./settings.js";
 import { createLru } from "./git/diff-cache.js";
 import { followFileIcons, stopFileIcons } from "./file-icons.js";
@@ -150,8 +151,8 @@ class AwsomeChanges extends View {
     this.hoverKey = null;
 
     this.rowActionAt = shared("awsome-changes.row-action")?.at;
-    this.seenRequest = Math.max(0, ...Object.values(shared("awsome-changes.requests") ?? {}).map((r) => r?.n ?? 0));
-    this.wantMore = false;
+    this.handledRequests = {};
+    this.closedFlag = false;
     this.closed = new Set();
     this.collapsed = new Set(savedCollapsed());
     this.files = [];
@@ -195,6 +196,9 @@ class AwsomeChanges extends View {
   }
 
   close() {
+    this.closedFlag = true;
+    this.pollTimer?.cancel();
+    this.pollTimer = null;
     stopFileIcons(this);
     this.stopWatching();
   }
@@ -263,8 +267,7 @@ class AwsomeChanges extends View {
 
       this.pollBase = Math.max(1000, duration(settings.refresh.status, STATUS_POLL_MS));
       this.pollEvery = this.pollBase;
-      this.pollAt = Date.now() + this.pollEvery;
-      cx.timer.every(500, (cx) => this.pollIfDue(cx));
+      this.schedulePoll(cx);
       cx.notify();
     });
   }
@@ -299,21 +302,38 @@ class AwsomeChanges extends View {
     }
   }
 
-  pollIfDue(cx) {
-    const active = window()?.active !== false;
-    const refocused = active && this.windowActive === false;
-    this.windowActive = active;
-    if (!active) return;
-    const now = Date.now();
-    this.autoFetchIfDue(cx);
-    if (!refocused && !this.changed && now < this.pollAt) return;
-    const minAt = this.changed ? this.changedAt || now : 0;
-    this.changed = false;
-    this.pollAt = now + this.pollEvery;
-    this.refresh(cx, { minAt });
+  schedulePoll(cx) {
+    if (this.closedFlag) return;
+    this.pollTimer?.cancel();
+    this.pollTimer = cx.timer.after(this.pollEvery, (cx) => {
+      this.pollTimer = null;
+      if (this.closedFlag) return;
+      if (window()?.active !== false) {
+        this.autoFetchIfDue(cx);
+        const minAt = this.changed ? this.changedAt || Date.now() : 0;
+        this.changed = false;
+        this.refresh(cx, { minAt });
+      }
+      this.schedulePoll(cx);
+    });
   }
 
   follow(cx) {
+    const active = window()?.active !== false;
+    const refocused = active && this.windowActive === false;
+    this.windowActive = active;
+    if (refocused) {
+      this.later(
+        cx,
+        (cx) => {
+          this.autoFetchIfDue(cx);
+          const minAt = this.changed ? this.changedAt || Date.now() : 0;
+          this.changed = false;
+          this.refresh(cx, { minAt });
+        },
+        "refocusPending",
+      );
+    }
     this.followStatusBar(cx);
     const style = shared("awsome-changes.diff-layout");
     if (style && style !== this.diffLayout) {
@@ -348,12 +368,9 @@ class AwsomeChanges extends View {
       this.later(cx, (cx) => this.refresh(cx, { force: true }), "refreshPending");
     }
     if (this.mode === "sidebar") {
-      const req = Object.values(shared("awsome-changes.requests") ?? {})
-        .filter((r) => r?.kind === "openDiff" && r.n > this.seenRequest)
-        .sort((a, b) => b.n - a.n)[0];
-      if (req && !this.requestPending) {
-        this.seenRequest = req.n;
-        this.later(cx, (cx) => this.handleOpenDiffRequest(req, cx), "requestPending");
+      for (const req of newRequests(shared("awsome-changes.requests"), this.handledRequests, this.startedAt)) {
+        if (req.kind === "openDiff") this.later(cx, (cx) => this.handleOpenDiffRequest(req, cx), "requestPending");
+        if (req.kind === "checkout") this.later(cx, (cx) => this.openCheckoutPicker(cx), "checkoutAskPending");
       }
     }
     if (this.mode === "diff") {

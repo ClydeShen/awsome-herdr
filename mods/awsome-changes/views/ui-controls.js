@@ -18,7 +18,7 @@ export function TextButton({ id, label, onClick, disabled = false, primary = fal
     .justify_center()
     .rounded(6)
     .bg(isPrimary ? t.accent : t.raised)
-    .when(!isPrimary, (el) => el.border_1().border_color(t.input ?? t.border))
+    .when(!isPrimary, (el) => el.border_1().border_color(t.input))
     .text_size(P.text)
     .text_color(textColor)
     .when(Boolean(tip), (el) => el.tooltip(tip))

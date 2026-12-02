@@ -5,6 +5,7 @@ import { pickerView, pickerFrame, pickerCells, pickerNav } from "./picker.js";
 import { confirmView, confirmHeight, confirmKey, CONFIRM } from "./confirm.js";
 import { agentItems } from "./agent-entries.js";
 import { loadSettings } from "./settings.js";
+import { withRequest } from "./request-queue.js";
 
 const NAME = "awsome-menu";
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
@@ -25,9 +26,7 @@ const groupData = () => {
 };
 
 function request(owner, body) {
-  const table = shared(`${owner}.requests`) ?? {};
-  const n = Math.max(Date.now(), (table[NAME]?.n ?? 0) + 1);
-  setShared(`${owner}.requests`, { ...table, [NAME]: { ...body, n } });
+  setShared(`${owner}.requests`, withRequest(shared(`${owner}.requests`), NAME, body));
 }
 
 const ids = (list) => list.map((s) => s.id);

@@ -1,12 +1,10 @@
 import { focused, layout, run, setShared, shared } from "herdr";
+import { findLayoutNode } from "../layout.js";
 
 const ZOOM = "awsome-viewer.zoom";
 const SLOT_NODE = "preview";
 
-const node = (id) => {
-  const find = (n) => (n?.id === id ? n : (n?.children ?? []).map(find).find(Boolean));
-  return find(layout());
-};
+const node = (id) => findLayoutNode(layout(), id);
 
 export const zoomState = () => shared(ZOOM) ?? null;
 

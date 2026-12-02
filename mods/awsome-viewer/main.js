@@ -106,7 +106,7 @@ class AwsomeViewer extends View {
 
     this.filePollMs = 2000;
     this.watchFiles(cx);
-    cx.timer.every(500, (cx) => this.refreshFileIfDue(cx));
+    this.scheduleFilePoll(cx);
 
     cx.spawn(async (cx) => {
       for (;;) {
@@ -159,7 +159,7 @@ class AwsomeViewer extends View {
   }
 
   watchFiles(cx) {
-    cx.spawn(async () => {
+    cx.spawn(async (cx) => {
       for (;;) {
         if (this.closed) return;
         const folder = this.fileWatchFolder();
@@ -178,7 +178,10 @@ class AwsomeViewer extends View {
           this.fileWatchFailed = true;
           continue;
         }
-        if (this.file && paths.some((p) => samePath(p, this.file.path))) this.fileDirty = true;
+        if (this.file && paths.some((p) => samePath(p, this.file.path))) {
+          if (window()?.active === false) this.fileDirty = true;
+          else this.reloadFile(cx);
+        }
       }
     });
   }
@@ -191,28 +194,31 @@ class AwsomeViewer extends View {
     const folder = this.fileWatchFolder();
     if (folder === this.watchedFolder) return;
     this.watchedFolder = folder;
-    this.fileWatch?.cancel?.();
+    this.fileWatch?.cancel();
     this.fileWakeUp?.();
   }
 
-  refreshFileIfDue(cx) {
-    const active = window()?.active !== false;
-    const refocused = active && this.windowActive === false;
-    this.windowActive = active;
-    this.syncFileWatch();
-    if (refocused) this.fileDirty = true;
-    if (!active) return;
-    if (this.slot) this.syncSlotSpace(cx);
+  reloadFile(cx) {
+    if (this.closed || window()?.active === false) return;
     if (this.slot && !this.slotShown()) return;
-
-    if (this.reading || this.diffing) return;
-    const now = Date.now();
-    const poll = this.file?.on || this.fileWatchFailed ? this.filePollMs : 10000;
-    if (!this.fileDirty && now < (this.filePollAt ?? 0)) return;
+    if (this.reading || this.diffing || this.imageReading) {
+      this.fileDirty = true;
+      return;
+    }
     this.fileDirty = false;
-    this.filePollAt = now + poll;
     this.readFile(cx);
     this.readHunks(cx);
+  }
+
+  scheduleFilePoll(cx) {
+    this.filePollTimer?.cancel();
+    const delay = this.file?.on || this.fileWatchFailed ? this.filePollMs : 10000;
+    this.filePollTimer = cx.timer.after(delay, (cx) => {
+      this.filePollTimer = null;
+      if (this.closed) return;
+      this.reloadFile(cx);
+      this.scheduleFilePoll(cx);
+    });
   }
 
   async close() {
@@ -230,9 +236,11 @@ class AwsomeViewer extends View {
     this.stopCursorWatch();
     this.draftTimer?.cancel();
     this.draftTimer = null;
+    this.filePollTimer?.cancel();
+    this.filePollTimer = null;
     this.stopWakes();
     stopFileIcons(this);
-    this.fileWatch?.cancel?.();
+    this.fileWatch?.cancel();
     this.fileWatch = null;
     this.fileWakeUp?.();
     if (this.imageReading || this.markdownLocalPending?.size) cleanupDirty = true;

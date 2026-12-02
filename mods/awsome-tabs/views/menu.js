@@ -67,7 +67,10 @@ export const menuMethods = {
         cx.stop_propagation();
 
         this.finishActionDrag(cx);
-        if (Date.now() < this.ignoreClickUntil) return;
+        if (this.suppressNextClick) {
+          this.suppressNextClick = false;
+          return;
+        }
         if (menu) closeOverlay(props().overlay);
         this.act(entry.action);
       });

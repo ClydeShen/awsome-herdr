@@ -2,6 +2,7 @@ import { div } from "gpui-kit";
 import { setShared, notify, openOverlay, closeOverlay, props, window, exec } from "herdr";
 import { menuView, menuHeight, menuWidth, menuKey } from "../menu.js";
 import { sameRenderedProbe } from "./sidebar-shared.js";
+import { psQuote } from "../trash.js";
 
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 
@@ -146,7 +147,6 @@ export const rowActionMethods = {
     const line = `/${path}`;
 
     const windows = !on && window()?.platform === "windows";
-    const quote = (s) => `'${s.replace(/['\u2018-\u201B]/g, (c) => c + c)}'`;
     const [command, args] = windows
       ? [
           "powershell",
@@ -154,9 +154,9 @@ export const rowActionMethods = {
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            `$f = Join-Path ${quote(root)} '.gitignore'; $nl = [string][char]10; $pre = ''; ` +
+            `$f = Join-Path ${psQuote(root)} '.gitignore'; $nl = [string][char]10; $pre = ''; ` +
               `if ((Test-Path -LiteralPath $f) -and ((Get-Item -LiteralPath $f).Length -gt 0)) { $old = [IO.File]::ReadAllText($f); if (-not $old.EndsWith($nl)) { $pre = $nl } }; ` +
-              `[IO.File]::AppendAllText($f, $pre + ${quote(line)} + $nl)`,
+              `[IO.File]::AppendAllText($f, $pre + ${psQuote(line)} + $nl)`,
           ],
         ]
       : ["sh", ["-c", 'f="$1/.gitignore"; if [ -s "$f" ] && [ "$(tail -c1 "$f" | wc -l)" -eq 0 ]; then echo >> "$f"; fi; echo "$2" >> "$f"', "sh", root, line]];

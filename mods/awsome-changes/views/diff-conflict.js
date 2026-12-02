@@ -150,7 +150,7 @@ export const diffConflictMethods = {
   },
 
   onDiffWheel(e, cx, sizes, rows) {
-    if (!this.resultRows?.length || !this.resultScroll || e.modifiers?.shift || Math.abs(e.delta.y) === 0) return;
+    if (!this.resultRows?.length || !this.resultScroll || e.modifiers.shift || Math.abs(e.delta.y) === 0) return;
     if (this.diffSyncPending) return;
     this.diffSyncPending = true;
     cx.timer.after(16, () => {
@@ -164,7 +164,7 @@ export const diffConflictMethods = {
   },
 
   onResultWheel(e, cx) {
-    if (!this.resultRows?.length || !this.diffScroll || e.modifiers?.shift || Math.abs(e.delta.y) === 0) return;
+    if (!this.resultRows?.length || !this.diffScroll || e.modifiers.shift || Math.abs(e.delta.y) === 0) return;
     if (this.resultSyncPending) return;
     this.resultSyncPending = true;
     cx.timer.after(16, () => {

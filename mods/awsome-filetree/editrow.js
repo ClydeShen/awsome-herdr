@@ -18,7 +18,7 @@ export function editRow(tree, r, t, R, H) {
     .rounded(R)
     .border_1()
     .border_color(edit.error ? t.ansi1 : t.accent)
-    .bg(t.canvas ?? t.background)
+    .bg(t.canvas)
     .font_family(H.codeFont())
     .text_size(13)
     .text_color(t.foreground)

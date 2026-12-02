@@ -1,3 +1,7 @@
+import { findLayoutNode } from "../layout.js";
+
+export { findLayoutNode };
+
 export function toolbarPreferences(value) {
   const ids = (items) => (Array.isArray(items) ? [...new Set(items.filter((id) => typeof id === "string"))] : []);
   return { hidden: ids(value?.hidden), order: ids(value?.order) };
@@ -52,15 +56,6 @@ export function tabMoveIndex(tabs, sourceID, targetID, after) {
 
   const destination = boundary - (from < boundary ? 1 : 0);
   return destination === from ? null : destination + 1;
-}
-
-export function findLayoutNode(node, id) {
-  if (node?.id === id) return node;
-  for (const child of node?.children ?? []) {
-    const result = findLayoutNode(child, id);
-    if (result) return result;
-  }
-  return null;
 }
 
 export function requiredMod(button, root) {

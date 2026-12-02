@@ -1,6 +1,6 @@
 import { h_flex } from "gpui-base";
 import { theme, run, props, layout, nextCommand, checking } from "herdr";
-import { findNode } from "./find-node.js";
+import { findLayoutNode as findNode } from "../layout.js";
 import { IconButton } from "./ui.js";
 
 export class PanelToggle {

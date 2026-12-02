@@ -5,8 +5,10 @@ import { menuWidth, menuHeight } from "./menu.js";
 import { join, relTo, words } from "./util.js";
 import { menuEntries, openExternal } from "./menu-entries.js";
 import { NAME } from "./look.js";
+import { withRequest } from "./request-queue.js";
+import { findLayoutNode } from "./layout.js";
 
-const askViewer = (kind, args) => setShared("awsome-viewer.requests", { ...shared("awsome-viewer.requests"), [NAME]: { kind, ...args, n: Date.now() } });
+const askViewer = (kind, args) => setShared("awsome-viewer.requests", withRequest(shared("awsome-viewer.requests"), NAME, { kind, ...args }));
 
 const LANG = {
   ts: "js",
@@ -197,8 +199,7 @@ export const previewMethods = {
   },
 
   slotNode() {
-    const find = (n) => (n?.id === "preview" ? n : (n?.children ?? []).map(find).find(Boolean));
-    return find(layout()) ?? null;
+    return findLayoutNode(layout(), "preview");
   },
   slotShown() {
     const n = this.slotNode();
@@ -280,7 +281,7 @@ export const previewMethods = {
     const file = { path: join(this.root, rel), root: this.root, on: this.on ?? null };
     const name = file.path.split(/[\\/]/).pop();
     const entries = () => shared(VIEWERS) ?? {};
-    const where = new Map(spaces().flatMap((s) => (s.tabs ?? []).map((t) => [t.id, s.id])));
+    const where = new Map(spaces().flatMap((s) => s.tabs.map((t) => [t.id, s.id])));
     const tabLive = (tab) => panes().some((p) => p.tab === tab && p.mod === "awsome-viewer");
 
     this.askedTabs = (this.askedTabs ?? []).filter((a) => Date.now() - a.at < 1500 && !entries()[a.id]);
@@ -351,7 +352,8 @@ export const previewMethods = {
   },
 
   press(rel, cx) {
-    if (Date.now() < this.quietUntil) {
+    if (this.suppressClick) {
+      this.suppressClick = false;
       this.lastDown = null;
       return;
     }

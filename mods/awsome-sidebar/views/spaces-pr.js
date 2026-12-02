@@ -49,7 +49,7 @@ export const prMethods = {
   },
 
   isPRLinkClick(event) {
-    return window()?.platform === "macos" ? Boolean(event.modifiers?.platform) : Boolean(event.modifiers?.control || event.modifiers?.platform);
+    return window()?.platform === "macos" ? Boolean(event.modifiers.platform) : Boolean(event.modifiers.control || event.modifiers.platform);
   },
 
   prNumber(w, pr, status) {

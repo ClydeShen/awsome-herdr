@@ -4,7 +4,7 @@ import { h_flex } from "gpui-base";
 import { movePlan } from "./fileops.js";
 import { baseOf, dirOf, join } from "./util.js";
 import { platformOf } from "./platform.js";
-import { START_PX, EXPAND_MS, CHIP_OFFSET, CLICK_QUIET_MS, rowAt, dropTarget, hoverFolder, topItems, canDrop, destOf, chipLabel } from "./drag-rules.js";
+import { START_PX, EXPAND_MS, CHIP_OFFSET, rowAt, dropTarget, hoverFolder, topItems, canDrop, destOf, chipLabel } from "./drag-rules.js";
 
 const zoom = () => settings().zoom ?? 1;
 const inside = (box, p) => Boolean(box) && p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height;
@@ -30,6 +30,7 @@ async function runPlan(tree, plans) {
 
 export const dragMethods = {
   dragDown(e, row) {
+    this.suppressClick = false;
     this.dropDragState();
     if (!this.root || this.on || this.edit || this.view === "search" || this.file || !e.local_position) return;
     const z = zoom();
@@ -95,7 +96,7 @@ export const dragMethods = {
     const d = this.drag;
     if (!d) return;
     if (d.active && d.ok) this.dragDrop(cx, d.items, d.target);
-    if (d.active) this.quietUntil = Date.now() + CLICK_QUIET_MS;
+    if (d.active) this.suppressClick = true;
     this.dropDragState();
     cx.notify();
   },
@@ -107,7 +108,7 @@ export const dragMethods = {
   },
 
   cancelDrag(cx) {
-    if (this.drag?.active) this.quietUntil = Date.now() + CLICK_QUIET_MS;
+    if (this.drag?.active) this.suppressClick = true;
     this.dropDragState();
     cx.notify();
   },

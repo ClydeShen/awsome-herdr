@@ -196,7 +196,7 @@ export const groupMethods = {
       .px(6)
       .items_center()
       .rounded(6)
-      .bg(t.canvas ?? t.background)
+      .bg(t.canvas)
       .border_1()
       .border_color(t.accent)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())

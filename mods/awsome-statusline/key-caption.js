@@ -56,7 +56,7 @@ export function formatKey(stroke, mac) {
 }
 
 export function keyFor(action, mac, options = {}) {
-  const hit = (boundKeys() ?? []).find((k) => k.action === action && (!options.section || k.section === options.section));
+  const hit = boundKeys().find((k) => k.action === action && (!options.section || k.section === options.section));
   if (!hit) return null;
   return formatKey(hit.keys, mac);
 }

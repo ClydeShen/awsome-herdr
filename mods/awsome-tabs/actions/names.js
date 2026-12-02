@@ -38,15 +38,9 @@ function titleText(title, pane) {
   return cleanName(text);
 }
 
-function homeFolder() {
-  try {
-    return cleanPath(home());
-  } catch {
-    return null;
-  }
-}
-
 const cleanPath = (path) => (typeof path === "string" ? path.replace(/\/+$/, "") : null);
+
+const homeFolder = () => cleanPath(home());
 
 export function folderName(cwd, homePath = homeFolder()) {
   if (!cwd) return null;
@@ -89,7 +83,7 @@ function tabWants(tabPanes, homePath) {
 }
 
 export function planNames(allSpaces, allPanes, records, now, homePath = homeFolder()) {
-  const tabs = allSpaces.flatMap((space) => space.tabs ?? []);
+  const tabs = allSpaces.flatMap((space) => space.tabs);
 
   if (!tabs.length) return { renames: [], records };
   const byTab = new Map();
@@ -142,13 +136,26 @@ function withoutKeys(record, keys) {
   return copy;
 }
 
+function sameRecords(a, b) {
+  if (a === b) return true;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const k of keys) {
+    const x = a[k];
+    const y = b[k];
+    if (x === y) continue;
+    if (!x || !y || x.auto !== y.auto || x.manual !== y.manual || x.pending !== y.pending || x.at !== y.at || x.gone !== y.gone) return false;
+  }
+  return true;
+}
+
 export const nameMethods = {
   nameTabs(cx) {
     if (checking() || !this.settingsReady || !this.settings.tabs.auto_name) return;
     const now = Date.now();
     const saved = shared(NAMES_KEY) ?? {};
     const { renames, records } = planNames(spaces(), panes(), saved, now);
-    const changed = records !== saved && JSON.stringify(records) !== JSON.stringify(saved);
+    const changed = !sameRecords(records, saved);
     if (renames.length || changed) this.later(cx, () => this.applyNames(), "namesPending");
     const wait = nextNameWake(records, now);
     if (wait !== null && !this.namesWatch) {
@@ -170,6 +177,6 @@ export const nameMethods = {
         console.warn(`awsome-tabs: couldn't name a tab: ${error.message ?? error}`);
       }
     }
-    if (records !== saved && JSON.stringify(records) !== JSON.stringify(saved)) setShared(NAMES_KEY, records);
+    if (!sameRecords(records, saved)) setShared(NAMES_KEY, records);
   },
 };

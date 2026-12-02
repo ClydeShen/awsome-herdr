@@ -21,8 +21,11 @@ export const tabBarMethods = {
       content,
       label,
       onClick: (event, cx) => {
-        const ignoring = Date.now() < this.ignoreClickUntil;
-        if (!ignoring) action(event, cx);
+        if (this.suppressNextClick) {
+          this.suppressNextClick = false;
+          return;
+        }
+        action(event, cx);
       },
     });
   },
@@ -197,6 +200,9 @@ export const tabBarMethods = {
           this.width = size.width;
           cx.notify();
         }
+      })
+      .on_mouse_down("left", () => {
+        this.suppressNextClick = false;
       })
       .on_mouse_move((event, cx) => this.movePointer(event, cx))
       .on_scroll_wheel((event) => this.wheelTabs(event))

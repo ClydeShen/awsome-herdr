@@ -11,6 +11,7 @@ import { changesMethods } from "./views/changes.js";
 import { settingsMethods } from "./views/settings.js";
 import { editorMethods } from "./views/editors.js";
 import { installedMethods } from "./views/installed.js";
+import { later as runLater } from "./later.js";
 
 const POLL_MS = 3000;
 
@@ -29,7 +30,7 @@ class AwsomeConfig extends View {
     this.closed = false;
     this.loading = false;
     this.loadAgain = false;
-    this.loadAway = false;
+    this.reloadOnFocus = false;
     this.section = null;
     this.inputs = {};
     this.fileInputs = {};
@@ -79,24 +80,11 @@ class AwsomeConfig extends View {
       }
       if (this.closed) return;
       if (window()?.active === false) {
-        if (!this.loadAway) this.waitActive(cx);
+        this.reloadOnFocus = true;
         continue;
       }
       if (await this.load()) cx.notify();
     }
-  }
-
-  waitActive(cx) {
-    this.loadAway = true;
-    cx.timer.after(1000, (cx) => {
-      if (this.closed) return;
-      if (window()?.active === false) return this.waitActive(cx);
-      this.loadAway = false;
-
-      cx.spawn(async (cx) => {
-        if (await this.load()) cx.notify();
-      });
-    });
   }
 
   keptFolder() {
@@ -129,7 +117,7 @@ class AwsomeConfig extends View {
     }
     this.loading = true;
     try {
-      if (!checking()) await this.migrateKept().catch(() => {});
+      await this.migrateKept().catch(() => {});
       let changed = false;
       do {
         this.loadAgain = false;
@@ -335,7 +323,20 @@ class AwsomeConfig extends View {
       );
   }
 
-  render(_cx) {
+  render(cx) {
+    if (this.reloadOnFocus && window()?.active !== false) {
+      this.reloadOnFocus = false;
+      runLater(
+        this,
+        cx,
+        (cx) => {
+          cx.spawn(async (cx) => {
+            if (await this.load()) cx.notify();
+          });
+        },
+        "reloadFocusPending",
+      );
+    }
     const t = theme();
     const mod = this.mods.find((m) => m.name === this.section);
     return h_flex()
@@ -362,7 +363,7 @@ class AwsomeConfig extends View {
       })
       .on_modifiers_changed((e, cx) => {
         if (!this.rec || this.rec.captured) return;
-        const m = e.modifiers ?? {};
+        const m = e.modifiers;
         this.rec.held = [m.control && "ctrl", m.alt && "alt", m.shift && "shift", m.platform && "cmd"].filter(Boolean);
         cx.notify();
       })
