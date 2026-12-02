@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks a real screenshot of Herdr against the design (docs/RULES.md L5).
+"""Checks a real screenshot of Herdr against the design (.agents/rules/ui-design-principles.md).
 
   python scripts/ui-shot-check.py              take a screenshot with `herdr-app shot` and check it
   python scripts/ui-shot-check.py shot.png     check an existing screenshot

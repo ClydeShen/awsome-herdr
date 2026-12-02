@@ -1,0 +1,4 @@
+# Ignore local-only or example URLs if present
+^http://localhost
+^http://127\.0\.0\.1
+^https://github\.com/ClydeShen/awsome-herdr/actions/workflows/ci\.yml$

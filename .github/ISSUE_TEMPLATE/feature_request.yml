@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose an improvement or new capability aligned with Herdr's runtime
+title: "feat(<scope>): "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow gap
+      description: Describe the workflow friction or missing capability.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: How does VS Code, Explorer/Finder, or Herdr handle this?
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope_check
+    attributes:
+      label: Scope & boundaries
+      options:
+        - label: Fits within Herdr's mod API without custom project build/lint tools

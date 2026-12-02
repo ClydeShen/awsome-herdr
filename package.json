@@ -1,8 +1,28 @@
 {
   "name": "awsome-herdr",
+  "version": "1.0.0",
   "private": true,
+  "description": "A VS Code-inspired workspace suite of 9 coordinated mods, layouts, themes, and keybindings for Herdr.",
+  "keywords": [
+    "developer-tools",
+    "file-explorer",
+    "git-ui",
+    "herdr",
+    "herdr-mods",
+    "workspace"
+  ],
+  "homepage": "https://github.com/ClydeShen/awsome-herdr#readme",
+  "bugs": {
+    "url": "https://github.com/ClydeShen/awsome-herdr/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ClydeShen/awsome-herdr.git"
+  },
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "format": "oxfmt",
     "lint": "oxfmt --check && oxlint",
     "deps": "depcruise -c .dependency-cruiser.cjs mods tests scripts",
@@ -23,5 +43,8 @@
     "knip": "^6.49.0",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
-  // Every rule is either an error or off: a warning is a rule nobody enforces (docs/RULES.md). Each rule turned off says why below. Globals are what Herdr's runtime declares (gpui-kit.d.ts): there is no setTimeout, document, URL or performance, so using one is an undefined name.
+  // Every rule is either an error or off: a warning is a rule nobody enforces (.agents/rules/engineering-guardrails.md). Each rule turned off says why below. Globals are what Herdr's runtime declares (gpui-kit.d.ts): there is no setTimeout, document, URL or performance, so using one is an undefined name.
   // The sonarjs rules come from the eslint-plugin-sonarjs devDependency (node_modules, after npm install); the plugin loads by its package name.
   "plugins": ["eslint", "import", "oxc", "unicorn", "promise"],
   "jsPlugins": ["eslint-plugin-sonarjs"],
@@ -38,9 +38,9 @@
     "import/no-self-import": "error",
 
     "eslint/no-shadow": "off",
-    //   Herdr's own pattern shadows on purpose: cx.spawn(async (cx) => ...) and timer callbacks take a fresh cx with the same name (RULES.md R1.6).
+    //   Herdr's own pattern shadows on purpose: cx.spawn(async (cx) => ...) and timer callbacks take a fresh cx with the same name (herdr-api.md).
     "unicorn/no-unnecessary-await": "off",
-    //   `await null` is the official way to run work after the current frame (RULES.md, later()); the rule calls it useless.
+    //   `await null` is the official way to run work after the current frame (herdr-api.md, later()); the rule calls it useless.
     "eslint/no-await-in-loop": "off",
     //   Processes run one at a time on purpose (exec per step, stop at the first failure; never flood the machine with parallel spawns, REQUIREMENTS §4.0 budget).
     "unicorn/consistent-function-scoping": "off",

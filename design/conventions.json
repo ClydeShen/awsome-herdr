@@ -1,5 +1,5 @@
 {
-  "$comment": "How well-known software does each interaction we build, and what we do (docs/RULES.md L8). Before designing or adopting any interaction, including one inherited from an upstream mod, add it here with at least two references. 'ours' must follow them; 'deviation' says why when it does not. 'code' names strings that must exist in the mod once it is built; 'planned': true skips that until then. scripts/ui-check.py C12 checks this file.",
+  "$comment": "How well-known software does each interaction we build, and what we do (.agents/rules/ui-design-principles.md). Before designing or adopting any interaction, including one inherited from an upstream mod, add it here with at least two references. 'ours' must follow them; 'deviation' says why when it does not. 'code' names strings that must exist in the mod once it is built; 'planned': true skips that until then. scripts/ui-check.py C12 checks this file.",
   "conventions": [
     {
       "id": "key-recording",
@@ -979,7 +979,7 @@
     },
     {
       "id": "inline-name-entry",
-      "what": "新建文件、新建文件夹、重命名：在树里的行内输入名字",
+      "what": "Create file, create folder, and rename inline in the file tree",
       "references": [
         {
           "app": "VS Code (Explorer; source: src/vs/workbench/browser/parts/views/inlineEditInputBox.ts, contrib/files/browser/views/explorerViewer.ts)",

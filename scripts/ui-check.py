@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UI rules for the awsome-* mods, checked by program instead of by memory.
 
-Each check guards a mistake that was actually made (docs/RULES.md). Run it:
+Each check guards a mistake that was actually made (.agents/rules/). Run it:
   python scripts/ui-check.py            all checks, exit 1 on a failure
   python scripts/ui-check.py --hook     as a Claude Code PostToolUse hook (reads the edited
                                         file from stdin; exit 2 sends the failures back)
@@ -174,16 +174,14 @@ def c3_layout():
     tk = load("design", "tokens.json")
     pv, mv = tk.get("picker", {}).get("values"), tk["menu"]["values"]
     if pv:
-        req = open(P("docs", "REQUIREMENTS.md"), encoding="utf-8").read()
-        line = next((l for l in req.splitlines() if "**图标固定" in l), "")
-        icons = re.findall(r"[a-z]+(?:-[a-z]+)*", line.split("：", 1)[-1]) if line else []
+        icons = tk["picker"].get("icons", [])
         checks += [
             (pv["pad"] == mv["pad"] and pv["radius"] == mv["radius"] and pv["sep"] == mv["sep"], "picker: pad, radius and separator must be the menu's (one family, L12)"),
             (pv["cell"] == mv["row"] and pv["cellRadius"] == mv["itemRadius"], "picker: a cell is a menu row high with a menu item's radius"),
             (pv["cellGap"] == 0, "picker: cells touch like menu rows; no gaps"),
             (pv["swatch"] == pv["icon"] == mv["icon"], "picker: color dots are as big as the icons"),
             (pv["swatch"] + 2 * (pv["ringGap"] + pv["ring"]) <= pv["cell"], "picker: the current color's ring must fit inside its cell"),
-            (len(icons) == pv["columns"] * pv["iconRows"], f"picker: the icon list in REQUIREMENTS §4.2.2 has {len(icons)} icons; it must fill whole rows of the grid ({pv['columns']} x {pv['iconRows']}), no empty cells"),
+            (len(icons) == pv["columns"] * pv["iconRows"], f"picker: the icon list in design/tokens.json has {len(icons)} icons; it must fill whole rows of the grid ({pv['columns']} x {pv['iconRows']}), no empty cells"),
             (all(os.path.exists(P("mods", "awsome-icons", "ui", n + ".svg")) for n in icons), "picker: every listed icon must exist in mods/awsome-icons/ui"),
         ]
     sv = load("design", "tokens.json").get("settings", {}).get("values", {})
@@ -319,7 +317,7 @@ def c6_english():
 
 PROPER = {"File", "Explorer", "Finder", "Recycle", "Bin", "Git", "GitHub", "Herdr", "PowerShell", "Windows", "WSL", "Command", "Prompt",
           "Bash", "Claude", "Codex", "Gemini", "Kiro", "macOS", "Linux", "Material", "Phosphor", "Ubuntu", "Debian", "Trash", "HEAD", "PR",
-          # Key names, as a tooltip's shortcut writes them (docs/REQUIREMENTS.md §2.5: "Up a folder (Ctrl+Alt+Backspace)").
+          # Key names, as a tooltip's shortcut writes them (docs/ARCHITECTURE.md §2.5: "Up a folder (Ctrl+Alt+Backspace)").
           "Esc", "Ctrl", "Alt", "Shift", "Enter", "Backspace", "Tab", "Cmd"}
 
 
@@ -384,11 +382,9 @@ def c9_tokens():
         code = open(picker, encoding="utf-8").read()
         listed = re.search(r"export const ICONS = \[([^\]]*)\]", code)
         got = re.findall(r'"([a-z-]+)"', listed[1]) if listed else []
-        req = open(P("docs", "REQUIREMENTS.md"), encoding="utf-8").read()
-        line = next((l for l in req.splitlines() if "**图标固定" in l), "")
-        want = re.findall(r"[a-z]+(?:-[a-z]+)*", line.split("：", 1)[-1]) if line else []
+        want = tok.get("picker", {}).get("icons", [])
         if got != want:
-            fail("C9", "L2", f"mods/awsome-menu/picker.js ICONS differ from docs/REQUIREMENTS.md §4.2.2: {sorted(set(got) ^ set(want)) or 'order'}", "change the requirements first, then ICONS")
+            fail("C9", "L2", f"mods/awsome-menu/picker.js ICONS differ from design/tokens.json picker.icons: {sorted(set(got) ^ set(want)) or 'order'}", "change design/tokens.json picker.icons first, then ICONS")
     for name, const, key in (("menu.js", "MENU", "menu"), ("confirm.js", "CONFIRM", "confirm"), ("picker.js", "PICKER", "picker")):
         for mod in sorted(os.listdir(P("mods"))):
             f = P("mods", mod, name)
@@ -400,7 +396,7 @@ def c9_tokens():
             if got != want:
                 diff = sorted(set(got.items()) ^ set(want.items()))
                 fail("C9", "L2", f"mods/{mod}/{name} {const} differs from design/tokens.json {key}: {diff}", "change design/tokens.json first (with its source), then the constant")
-    # The panel frame Files and Changes share (docs/REQUIREMENTS.md §2.9) and the History graph
+    # The panel frame Files and Changes share (docs/ARCHITECTURE.md §2.9) and the History graph
     # (§4.6a). The frame's values are the pane header's, the sidebar's and the confirm dialog's:
     # they stay equal, so neither panel can drift from the other (L15).
     for mod, rel, const, key in (("awsome-filetree", "look.js", "PANEL", "panel"),
@@ -693,13 +689,13 @@ def c15_git_status():
 
 
 # L24: only awsome-changes writes to Git (it stages, commits and discards); every other mod reads
-# (docs/REQUIREMENTS.md section 4.0).
+# (docs/ARCHITECTURE.md section 4.0).
 GIT_WRITE_SUBCOMMANDS = {"add", "commit", "reset", "restore", "checkout", "switch", "stash", "update-ref", "apply", "rm", "mv", "clean", "push", "pull", "merge", "rebase", "cherry-pick", "revert", "tag", "worktree", "gc"}
 GIT_CALL = re.compile(r"""(?:exec\(\s*["']git["']\s*,|\b(?:git|g)\()\s*\[([^\]]*)\]""")
 
 
 def c16_git_writes():
-    """Only awsome-changes writes to Git; every other mod reads (docs/REQUIREMENTS.md section 4.0, L24)."""
+    """Only awsome-changes writes to Git; every other mod reads (docs/ARCHITECTURE.md section 4.0, L24)."""
     for path, src in mod_js():
         if path.replace("\\", "/").startswith("mods/awsome-changes/"):
             continue
@@ -719,25 +715,25 @@ def c16_git_writes():
             if rest and rest[0] in GIT_WRITE_SUBCOMMANDS:
                 line = code[: m.start()].count("\n") + 1
                 fail("C16", "L24", f"{path}:{line} runs `git {rest[0]}`, which writes; only awsome-changes writes Git",
-                     "move it into awsome-changes, or read instead (docs/REQUIREMENTS.md section 4.0)")
+                     "move it into awsome-changes, or read instead (docs/ARCHITECTURE.md section 4.0)")
 
 
-# RULES.md R1.6: a timer's or an event's cx is not valid after an await ("cx is no longer valid").
+# herdr-api.md: a timer's or an event's cx is not valid after an await ("cx is no longer valid").
 # An async timer callback is exactly that mistake; put the awaiting part in cx.spawn(async (cx) => ...).
 ASYNC_TIMER = re.compile(r"""\.timer\.(?:after|every)\([^,()]+,\s*async\b""")
 
 
 def c17_async_timer():
-    """A timer callback is never async: its cx dies at the first await (RULES.md R1.6)."""
+    """A timer callback is never async: its cx dies at the first await (herdr-api.md)."""
     for path, src in mod_js():
         code = strip_comments(src)
         for m in ASYNC_TIMER.finditer(code):
             line = code[: m.start()].count("\n") + 1
-            fail("C17", "RULES.md R1.6", f"{path}:{line} has an async timer callback; its cx is invalid after the first await",
+            fail("C17", "herdr-api.md", f"{path}:{line} has an async timer callback; its cx is invalid after the first await",
                  "keep the callback synchronous and run the awaiting part in cx.spawn(async (cx) => ...)")
 
 
-# docs/REQUIREMENTS.md 4.0 ("one owner writes"): a shared key is written only by the mod in its prefix.
+# docs/ARCHITECTURE.md 4.0 ("one owner writes"): a shared key is written only by the mod in its prefix.
 # Another mod asks through the owner's request table "<owner>.requests" (its own entry only). Herdr's own
 # keys that awsome-sidebar took over from Herdr's spaces / agents mods are written by awsome-sidebar alone.
 HERDR_KEYS_OWNER = {"space.colors": "awsome-sidebar", "sidebar.width": "awsome-sidebar", "sidebar.collapsed": "awsome-sidebar",
@@ -747,7 +743,7 @@ SET_SHARED_KEY = re.compile(r"""setShared\(\s*["']([A-Za-z0-9._-]+)["']""")
 
 
 def c18_one_writer():
-    """Each shared key has one writer: its owner (docs/REQUIREMENTS.md 4.0)."""
+    """Each shared key has one writer: its owner (docs/ARCHITECTURE.md 4.0)."""
     for path, src in mod_js():
         mod = path.replace("\\", "/").split("/")[1]
         code = strip_comments(src)
@@ -762,7 +758,7 @@ def c18_one_writer():
                 continue
             line = code[: m.start()].count("\n") + 1
             fail("C18", "L24", f"{path}:{line} writes shared key {key!r}, which {owner or key.split('.')[0]} owns",
-                 "ask the owner through its <owner>.requests table (your own entry only), docs/REQUIREMENTS.md 4.0")
+                 "ask the owner through its <owner>.requests table (your own entry only), docs/ARCHITECTURE.md 4.0")
 
 
 # E1: a CR byte in a text file means the file was written with CRLF (Python text mode, a heredoc, or an
@@ -784,7 +780,7 @@ def c19_line_endings():
                      "write LF (Edit/Write tools; Python: open(..., 'wb') with .encode(), or newline='\\n')")
 
 
-# CLAUDE.md pitfall: a row rendered by a virtual list may not register a handler; Herdr throws there and the
+# herdr-api.md pitfall: a row rendered by a virtual list may not register a handler; Herdr throws there and the
 # whole list draws nothing, with no error in `herdr-app status`. The list's own on_item_click / on_item_secondary_click
 # (chained after the call) are the right way.
 VLIST_CALL = re.compile(r"(?<![\w$.])(?:v_virtual_list|uniform_list|list)\s*\(")
@@ -882,7 +878,7 @@ def row_handler_hits(code, a, b):
 
 def c20_row_handlers():
     """No event handler is registered inside a row rendered by v_virtual_list / uniform_list / list, directly or in
-    a method of the same file that the row renderer calls one level down (CLAUDE.md pitfall: v_virtual_list rows)."""
+    a method of the same file that the row renderer calls one level down (herdr-api.md pitfall: v_virtual_list rows)."""
     for path, src in mod_js():
         code = mask(src)
         for m in VLIST_CALL.finditer(code):
@@ -908,7 +904,7 @@ INIT_EFFECT = re.compile(r"\b(?:cx\.timer\.every|watchFolder|exec|readTextFile|n
 
 
 def c21_checking_guard():
-    """init() methods that start timers, watches, I/O, or command loops must guard with checking() (RULES.md R1.13)."""
+    """init() methods that start timers, watches, I/O, or command loops must guard with checking() (herdr-api.md)."""
     for path, src in mod_js():
         code = mask(src)
         for start, end in method_spans(code, "init"):
@@ -925,7 +921,7 @@ GIT_READONLY_LOCKED = {"status", "log", "diff", "show"}
 
 
 def c22_git_no_optional_locks():
-    """Direct exec('git', [...]) read-only subcommands (status/log/diff/show) must pass --no-optional-locks (RULES.md R10.5)."""
+    """Direct exec('git', [...]) read-only subcommands (status/log/diff/show) must pass --no-optional-locks (engineering-guardrails.md)."""
     for path, src in mod_js():
         code = strip_comments(src)
         for m in EXEC_GIT.finditer(code):
@@ -948,7 +944,111 @@ def c22_git_no_optional_locks():
                      "pass '--no-optional-locks' (or use a git() wrapper that includes it)")
 
 
-CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers, c21_checking_guard, c22_git_no_optional_locks]
+LOCAL_PATH_RE = re.compile(r"(?:[A-Z]:\\(?:Users|Repos)\\|/c/Users/|/Users/[a-zA-Z0-9_-]+/)")
+LOCAL_PATH_EXEMPT = {"scripts/ui-check.py", "scripts/check-checks.py"}
+PROJECT_TOOLS_RE = re.compile(r"""exec\(\s*["'](?:prettier|oxfmt|biome|eslint)["']""")
+
+
+def tracked_files():
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    return [rel for rel in listed.split("\0") if rel and os.path.isfile(P(rel))]
+
+
+def c23_english_docs():
+    """Tracked Markdown docs and design JSON files are written in English (no CJK characters)."""
+    for rel in tracked_files():
+        if not (rel.endswith(".md") or (rel.startswith("design/") and rel.endswith(".json"))):
+            continue
+        with open(P(rel), encoding="utf-8", errors="replace") as f:
+            for i, line in enumerate(f, 1):
+                if CJK.search(line):
+                    fail("C23", "H3/U6", f"{rel}:{i} contains non-English CJK text", "write all tracked docs and design files in English")
+                    break
+
+
+def c24_no_local_paths():
+    """Tracked non-binary files must not contain hardcoded local machine paths."""
+    for rel in tracked_files():
+        if rel in LOCAL_PATH_EXEMPT or rel.lower().endswith(BINARY_EXT + (".svg",)):
+            continue
+        with open(P(rel), encoding="utf-8", errors="replace") as f:
+            for i, line in enumerate(f, 1):
+                if LOCAL_PATH_RE.search(line):
+                    fail("C24", "H2", f"{rel}:{i} contains a hardcoded local machine path", "remove machine-specific user/repo paths")
+                    break
+
+
+def c25_oxlint_hygiene():
+    """No rule in .oxlintrc.json uses 'warn', and every top-level 'off' rule has an adjacent reason comment."""
+    raw = open(P(".oxlintrc.json"), encoding="utf-8").read()
+    lines = raw.splitlines()
+    stripped = "\n".join(re.sub(r"^\s*//.*$", "", l) for l in lines)
+    cfg = json.loads(stripped)
+    def find_warns(obj, prefix=""):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if v == "warn" or (isinstance(v, list) and v and v[0] == "warn"):
+                    fail("C25", "U22", f".oxlintrc.json {prefix}{k} is set to 'warn'", "use 'error' or 'off' with a reason comment")
+                elif isinstance(v, (dict, list)):
+                    find_warns(v, f"{prefix}{k}.")
+        elif isinstance(obj, list):
+            for item in obj:
+                find_warns(item, prefix)
+    find_warns(cfg)
+    in_rules = False
+    for idx, line in enumerate(lines):
+        if re.match(r'^\s*"rules"\s*:\s*\{', line):
+            in_rules = True
+            continue
+        if in_rules and re.match(r'^  \},?\s*$', line):
+            in_rules = False
+            continue
+        if not in_rules:
+            continue
+        m = re.match(r'^\s*"([^"]+)"\s*:\s*"off"', line)
+        if not m:
+            continue
+        prev_c = idx > 0 and lines[idx - 1].lstrip().startswith("//")
+        next_c = idx + 1 < len(lines) and lines[idx + 1].lstrip().startswith("//")
+        if not (prev_c or next_c):
+            fail("C25", "U22", f".oxlintrc.json:{idx + 1} disables {m[1]!r} without an adjacent reason comment", "add a // comment explaining why the rule is off")
+
+
+def c26_layout_and_manifests():
+    """Layout awsome-* mod references exist in mods/ and mod.json place stays 'none' (except awsome-changes: 'right')."""
+    layout = load("config", "layouts", "awsome.json")
+    mods_dir = {d for d in os.listdir(P("mods")) if os.path.isdir(P("mods", d))}
+    def walk(node):
+        if isinstance(node, dict):
+            mod = node.get("mod")
+            if isinstance(mod, str) and mod.startswith("awsome-") and mod not in mods_dir:
+                fail("C26", "U11", f"config/layouts/awsome.json references missing mod {mod!r}", "ensure every layout awsome-* mod exists in mods/")
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+    walk(layout)
+    for mod in sorted(mods_dir):
+        mf = P("mods", mod, "mod.json")
+        if not os.path.isfile(mf):
+            continue
+        place = load("mods", mod, "mod.json").get("place", "none")
+        allowed = "right" if mod == "awsome-changes" else "none"
+        if place != allowed:
+            fail("C26", "U10", f"mods/{mod}/mod.json has place={place!r} (expected {allowed!r})", "set place to 'none' so Herdr does not auto-dock duplicate panels")
+
+
+def c27_no_project_tool_exec():
+    """Mods must not invoke project formatters or linters via exec()."""
+    for path, src in mod_js():
+        code = strip_comments(src)
+        for m in PROJECT_TOOLS_RE.finditer(code):
+            line = code[: m.start()].count("\n") + 1
+            fail("C27", "U2", f"{path}:{line} invokes a project formatter/linter via exec()", "mods consume external project state only; never run formatters/linters")
+
+
+CHECKS = [c1_sources, c2_contrast, c3_layout, c4_no_new_hex, c5_shared, c6_english, c7_menus, c8_icons, c9_tokens, c10_way_back, c11_flows, c12_conventions, c13_defaults, c14_restraint, c15_git_status, c16_git_writes, c17_async_timer, c18_one_writer, c19_line_endings, c20_row_handlers, c21_checking_guard, c22_git_no_optional_locks, c23_english_docs, c24_no_local_paths, c25_oxlint_hygiene, c26_layout_and_manifests, c27_no_project_tool_exec]
 
 
 def main():
@@ -982,7 +1082,7 @@ def main():
             fail(check.__name__.split("_")[0].upper(), "-", f"{check.__name__} crashed: {e!r}", "fix scripts/ui-check.py")
     if failures:
         out = sys.stderr
-        print(f"ui-check: {len(failures)} problem(s). See docs/RULES.md.", file=out)
+        print(f"ui-check: {len(failures)} problem(s). See .agents/rules/.", file=out)
         for f in failures:
             print("  " + f, file=out)
         return 2 if "--hook" in args else 1

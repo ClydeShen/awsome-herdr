@@ -18,8 +18,8 @@ Resume work from `HANDOFF.md` with minimal context load and checkable gates.
 
 ## 2. Load Targeted Context
 
-1. Search `docs/REQUIREMENTS.md` for the section headings named in `HANDOFF.md`'s next target, and read only those sections.
-2. Read `CLAUDE.md` and the relevant section of `docs/RULES.md` only when the task changes code, UI, or git state.
+1. Search `docs/ARCHITECTURE.md` for the sections named in `HANDOFF.md`'s next target, and read only those sections.
+2. Read `CLAUDE.md` and the relevant rule file in `.agents/rules/` only when the task changes code, UI, or git state.
 3. Follow the working principles, scope limits, and platform notes in `HANDOFF.md`.
 
 **Done when:** Only the target spec section and applicable rules are in context.

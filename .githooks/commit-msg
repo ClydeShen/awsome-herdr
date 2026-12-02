@@ -8,6 +8,10 @@ if [ ! -d node_modules ]; then
   echo "commit-msg: node_modules is missing. run: npm install" >&2
   exit 1
 fi
+if LC_ALL=C grep -q '[^[:print:][:space:]]' "$1"; then
+  echo "commit-msg: commit message must contain ASCII characters only." >&2
+  exit 1
+fi
 npm run --silent commitmsg -- "$1" || {
   echo "commit-msg: not a Conventional Commit (type(scope): subject, e.g. feat(filetree): show git letters). See https://www.conventionalcommits.org" >&2
   exit 1

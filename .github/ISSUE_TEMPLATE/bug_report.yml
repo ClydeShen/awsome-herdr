@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a bug in any awsome-* mod, layout, theme, or installer script
+title: "fix(<scope>): "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - awsome-sidebar
+        - awsome-filetree
+        - awsome-changes
+        - awsome-viewer
+        - awsome-tabs
+        - awsome-statusline
+        - awsome-menu
+        - awsome-config
+        - awsome-icons
+        - install.sh / sync.sh / layout / themes
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Herdr version, and awsome-herdr commit hash
+      placeholder: "Windows 11 / Herdr 0.1.16 / commit abc1234"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior vs. expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output (`herdr-app status`)
+      render: text

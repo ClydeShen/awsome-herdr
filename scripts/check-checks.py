@@ -8,6 +8,7 @@ The repository itself is never written to. Each case edits the copy, runs the to
 the copy. Exit 1 if any case fails.
 """
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -69,6 +70,14 @@ def insert_before(anchor, text):
     return edit
 
 
+def replace(old, new):
+    def edit(b):
+        s = b.decode("utf-8")
+        assert old in s, f"not found: {old!r}"
+        return s.replace(old, new, 1).encode("utf-8")
+    return edit
+
+
 def create(text):
     data = text.encode("utf-8") if isinstance(text, str) else text
     return lambda b: data
@@ -76,7 +85,7 @@ def create(text):
 
 # ── cases ──────────────────────────────────────────────────────────────────────────────────────────────
 # tool "ui": scripts/ui-check.py must exit non-zero and print the check code.
-# tool "lint": npm run lint must report one more finding (all tokens on one line) than the clean copy.
+# tool "lint": npm run lint must report one more finding (all tokens in one diagnostic block) than the clean copy.
 # Every tool runs through the npm scripts of the copy (npm run --silent <script>), which find node_modules/.bin on PATH.
 LINT = ["sh", "-c", "npm run --silent lint"]
 FILTREE = "mods/awsome-filetree/main.js"
@@ -121,8 +130,8 @@ CASES = [
          edits={FILTREE: append("\nexport function probeTimer(cx) {\n  cx.timer.after(\n    10,\n    async (cx) => {},\n  );\n}\n")}),
     dict(id="C18", tool="ui", expect="[C18]", what="setShared of another mod's key in awsome-filetree",
          edits={FILTREE: append('\nexport const probeShared = () => setShared("awsome-viewer.comments", []);\n')}),
-    dict(id="C19", tool="ui", expect="[C19]", what="a CRLF line ending in docs/RULES.md",
-         edits={"docs/RULES.md": append("probe\r\n")}),
+    dict(id="C19", tool="ui", expect="[C19]", what="a CRLF line ending in README.md",
+         edits={"README.md": append("probe\r\n")}),
     dict(id="C20", tool="ui", expect="[C20]", what="a handler (.on_click) inside a v_virtual_list row renderer",
          edits={FILTREE: append('\nexport const probeRows = (rows) =>\n  v_virtual_list(\n    "probe-rows",\n    rows.length,\n    rows.map(() => 20),\n'
                                 '    (i) => i,\n    (range) => rows.slice(range.start, range.end).map((r) => div().on_click(() => {}).child(r)),\n  );\n')}),
@@ -133,6 +142,16 @@ CASES = [
          edits={FILTREE: append('\nexport class ProbeInit {\n  init(cx) {\n    cx.timer.every(1000, () => {});\n  }\n}\n')}),
     dict(id="C22", tool="ui", expect="[C22]", what="exec(\"git\", [\"status\", ...]) without --no-optional-locks",
          edits={FILTREE: append('\nexport const probeGit = () => exec("git", ["status", "--porcelain"]);\n')}),
+    dict(id="C23", tool="ui", expect="[C23]", what="CJK characters in README.md",
+         edits={"README.md": append("\n<!-- 探测 -->\n")}),
+    dict(id="C24", tool="ui", expect="[C24]", what="a hardcoded local path in README.md",
+         edits={"README.md": append("\nC:\\Users\\alice\\repo\n")}),
+    dict(id="C25", tool="ui", expect="[C25]", what="a 'warn' rule in .oxlintrc.json",
+         edits={".oxlintrc.json": insert_before('"no-undef": "error",', '"no-debugger": "warn",\n    ')}),
+    dict(id="C26", tool="ui", expect="[C26]", what="place: left in awsome-filetree mod.json",
+         edits={"mods/awsome-filetree/mod.json": replace('"place": "none"', '"place": "left"')}),
+    dict(id="C27", tool="ui", expect="[C27]", what="exec(\"prettier\", ...) in awsome-filetree",
+         edits={FILTREE: append('\nexport const probeFmt = () => exec("prettier", ["--write", "."]);\n')}),
     dict(id="oxlint no-undef", tool="lint", expect=(FILTREE, "no-undef"), what="setTimeout in a mod (not a Herdr global)",
          edits={FILTREE: append("\nexport function probeLater() {\n  setTimeout(() => {}, 10);\n}\n")}),
     dict(id="oxlint no-unused-vars", tool="lint", expect=(FILTREE, "no-unused-vars"), what="an unused import added to a mod",
@@ -162,7 +181,8 @@ CASES = [
 
 
 def lint_count(text, tokens):
-    return sum(1 for line in text.splitlines() if all(t in line for t in tokens))
+    blocks = re.split(r"\r?\n\s*\r?\n", text.replace("\\", "/"))
+    return sum(1 for block in blocks if all(t in block for t in tokens))
 
 
 def check_case(dest, case, clean_lint, results):
