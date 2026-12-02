@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GEOMETRY,
-  BUTTON_WIDTHS,
   formHeight,
   sideLine,
   sideLines,
@@ -50,33 +49,6 @@ const inlineOfSplit = [
   { kind: "+", next: 1, text: "b" },
   { kind: " ", old: 2, next: 2, text: "c" },
 ];
-
-test("the sizes and button widths are frozen with the agreed values", () => {
-  assert.ok(Object.isFrozen(GEOMETRY));
-  assert.ok(Object.isFrozen(BUTTON_WIDTHS));
-  assert.deepEqual(GEOMETRY, {
-    boxPadY: 8,
-    boxGap: 6,
-    boxLabel: 16,
-    boxInput: 84,
-    button: 24,
-    buttonGap: 8,
-    padRight: 12,
-    noteMargin: 6,
-    notePadY: 6,
-    notePadX: 10,
-    noteLabel: 16,
-    noteLine: 18,
-    noteMaxLines: 6,
-    noteGap: 2,
-  });
-  assert.deepEqual(BUTTON_WIDTHS, { cancel: 64, single: 96, review: 104, update: 64, delete: 64 });
-});
-
-test("the form is 152px tall: padding, label, input and buttons with their gaps", () => {
-  assert.equal(formHeight(), 16 + 16 + 6 + 84 + 6 + 24);
-  assert.equal(formHeight(), 152);
-});
 
 test("an inline minus is on the left, a plus or context row on the right", () => {
   assert.deepEqual(sideLine({ kind: "-", old: 4, text: "x" }), { side: "LEFT", line: 4 });

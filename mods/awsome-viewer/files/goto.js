@@ -15,3 +15,12 @@ export function gotoSelection(text, line, range) {
   const clamp = (x) => Math.min(Math.max(Number(x) || 0, 0), length);
   return { start: start + clamp(range[0]), end: start + clamp(range[1]) };
 }
+
+export function planGoto({ entry, currentPath, viewerPath, previewing, hasCode, text }) {
+  const g = entry?.goto;
+  if (!g || g.n <= (entry.gotoDone ?? 0)) return { action: "idle" };
+  if ((entry.file ?? viewerPath)?.path !== g.path) return { action: "drop", done: g.n };
+  if (currentPath !== g.path || (!previewing && (!hasCode || text === undefined))) return { action: "wait" };
+  if (!previewing && g.line) return { action: "select", done: g.n, selection: gotoSelection(text, g.line, g.range) };
+  return { action: "done", done: g.n };
+}

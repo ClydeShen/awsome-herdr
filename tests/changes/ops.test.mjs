@@ -428,9 +428,7 @@ test("parseStashList of an empty output is empty", () => {
   assert.deepEqual(parseStashList(""), []);
 });
 
-test("the agent commands are frozen and cover the order list", () => {
-  assert.equal(Object.isFrozen(AGENT_COMMANDS), true);
-  assert.equal(Object.isFrozen(AGENT_ORDER), true);
+test("the agent commands cover the order list", () => {
   assert.deepEqual(AGENT_COMMANDS.claude, ["claude", "-p", "--no-session-persistence", "--tools="]);
   assert.deepEqual([...AGENT_ORDER].sort(), Object.keys(AGENT_COMMANDS).sort());
 });

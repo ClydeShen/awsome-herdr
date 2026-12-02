@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gotoOf, gotoSelection } from "../../mods/awsome-viewer/files/goto.js";
-import { viewerGotoMethods } from "../../mods/awsome-viewer/views/viewer-goto.js";
+import { gotoOf, gotoSelection, planGoto } from "../../mods/awsome-viewer/files/goto.js";
 
 const text = "first\n这是 follow 中文\n😀 follow\nlast";
 
@@ -33,71 +32,141 @@ test("gotoOf: keeps a valid line and range, drops the rest", () => {
   assert.deepEqual(gotoOf({ n: 9, file: { path: "/a.js" }, line: 0, range: [1] }), { n: 9, path: "/a.js", line: null, range: null });
 });
 
-const copy = (entry, shown = {}) => {
-  const writes = [];
-  const code = { value: () => text, set_selected_range: (r) => code.sel.push(r), sel: [] };
-  const self = Object.assign(
-    {
-      slot: false,
-      viewerId: "v1",
-      file: { path: "/a.js" },
-      viewerFile: null,
+test("planGoto: returns idle when there is no newer goto request", () => {
+  assert.deepEqual(planGoto({ entry: null, currentPath: "/a.js", viewerPath: null, previewing: false, hasCode: true, text }), { action: "idle" });
+  assert.deepEqual(planGoto({ entry: { file: { path: "/a.js" } }, currentPath: "/a.js", viewerPath: null, previewing: false, hasCode: true, text }), {
+    action: "idle",
+  });
+  assert.deepEqual(
+    planGoto({
+      entry: { file: { path: "/a.js" }, goto: { n: 5, path: "/a.js", line: 2, range: null }, gotoDone: 5 },
+      currentPath: "/a.js",
+      viewerPath: null,
+      previewing: false,
+      hasCode: true,
       text,
-      code,
-      entry,
-      viewerEntry() {
-        return this.entry;
-      },
-      setViewer(id, change) {
-        writes.push(change);
-        this.entry = { ...this.entry, ...change };
-      },
-      showsPreview() {
-        return false;
-      },
-      writes,
-    },
-    viewerGotoMethods,
-    shown,
+    }),
+    { action: "idle" },
   );
-  return self;
-};
-
-test("a request moves the caret once, then is recorded as done", () => {
-  const c = copy({ file: { path: "/a.js" }, goto: { n: 5, path: "/a.js", line: 2, range: [3, 9] } });
-  assert.equal(c.gotoWaiting(), true);
-  c.gotoStep();
-  assert.equal(c.code.sel.length, 1);
-  assert.equal(text.slice(c.code.sel[0].start, c.code.sel[0].end), "follow");
-  assert.deepEqual(c.writes.at(-1), { gotoDone: 5 });
-  assert.equal(c.gotoWaiting(), false);
+  assert.deepEqual(
+    planGoto({
+      entry: { file: { path: "/a.js" }, goto: { n: 4, path: "/a.js", line: 2, range: null }, gotoDone: 5 },
+      currentPath: "/a.js",
+      viewerPath: null,
+      previewing: false,
+      hasCode: true,
+      text,
+    }),
+    { action: "idle" },
+  );
 });
 
-test("a request already applied (n not newer than gotoDone) is ignored", () => {
-  const c = copy({ file: { path: "/a.js" }, goto: { n: 5, path: "/a.js", line: 2, range: null }, gotoDone: 5 });
-  assert.equal(c.gotoWaiting(), false);
+test("planGoto: returns drop when the entry or viewer file no longer matches the target path", () => {
+  assert.deepEqual(
+    planGoto({
+      entry: { file: { path: "/b.js" }, goto: { n: 5, path: "/a.js", line: 2, range: null } },
+      currentPath: "/a.js",
+      viewerPath: { path: "/a.js" },
+      previewing: false,
+      hasCode: true,
+      text,
+    }),
+    { action: "drop", done: 5 },
+  );
+  assert.deepEqual(
+    planGoto({
+      entry: { goto: { n: 6, path: "/a.js", line: 2, range: null } },
+      currentPath: "/a.js",
+      viewerPath: { path: "/b.js" },
+      previewing: false,
+      hasCode: true,
+      text,
+    }),
+    { action: "drop", done: 6 },
+  );
 });
 
-test("it waits until the file's text is in the editor", () => {
-  const c = copy({ file: { path: "/a.js" }, goto: { n: 5, path: "/a.js", line: 2, range: null } }, { text: undefined, code: null });
-  assert.equal(c.gotoWaiting(), false);
-  c.text = text;
-  c.code = { value: () => text, set_selected_range: (r) => c.code.sel.push(r), sel: [] };
-  assert.equal(c.gotoWaiting(), true);
+test("planGoto: returns wait when the file is not yet loaded or editor is not ready", () => {
+  assert.deepEqual(
+    planGoto({
+      entry: { file: { path: "/a.js" }, goto: { n: 5, path: "/a.js", line: 2, range: null } },
+      currentPath: "/other.js",
+      viewerPath: null,
+      previewing: false,
+      hasCode: true,
+      text,
+    }),
+    { action: "wait" },
+  );
+  assert.deepEqual(
+    planGoto({
+      entry: { file: { path: "/a.js" }, goto: { n: 5, path: "/a.js", line: 2, range: null } },
+      currentPath: "/a.js",
+      viewerPath: null,
+      previewing: false,
+      hasCode: false,
+      text,
+    }),
+    { action: "wait" },
+  );
+  assert.deepEqual(
+    planGoto({
+      entry: { file: { path: "/a.js" }, goto: { n: 5, path: "/a.js", line: 2, range: null } },
+      currentPath: "/a.js",
+      viewerPath: null,
+      previewing: false,
+      hasCode: true,
+      text: undefined,
+    }),
+    { action: "wait" },
+  );
 });
 
-test("a request for a file the copy no longer shows is dropped without a move", () => {
-  const c = copy({ file: { path: "/b.js" }, goto: { n: 5, path: "/a.js", line: 2, range: null } });
-  assert.equal(c.gotoWaiting(), true);
-  c.gotoStep();
-  assert.equal(c.code.sel.length, 0);
-  assert.deepEqual(c.writes.at(-1), { gotoDone: 5 });
+test("planGoto: returns select with computed selection when code is ready and line is set", () => {
+  const plan = planGoto({
+    entry: { file: { path: "/a.js" }, goto: { n: 5, path: "/a.js", line: 2, range: [3, 9] } },
+    currentPath: "/a.js",
+    viewerPath: null,
+    previewing: false,
+    hasCode: true,
+    text,
+  });
+  assert.equal(plan.action, "select");
+  assert.equal(plan.done, 5);
+  assert.equal(text.slice(plan.selection.start, plan.selection.end), "follow");
+
+  const caretPlan = planGoto({
+    entry: { goto: { n: 6, path: "/a.js", line: 3, range: null } },
+    currentPath: "/a.js",
+    viewerPath: { path: "/a.js" },
+    previewing: false,
+    hasCode: true,
+    text,
+  });
+  assert.deepEqual(caretPlan, { action: "select", done: 6, selection: gotoSelection(text, 3, null) });
 });
 
-test("a rendered Markdown file has no caret: the request is only recorded", () => {
-  const c = copy({ file: { path: "/a.md" }, goto: { n: 5, path: "/a.md", line: 2, range: null } }, { file: { path: "/a.md" }, showsPreview: () => true });
-  assert.equal(c.gotoWaiting(), true);
-  c.gotoStep();
-  assert.equal(c.code.sel.length, 0);
-  assert.deepEqual(c.writes.at(-1), { gotoDone: 5 });
+test("planGoto: returns done when previewing or when no line is specified", () => {
+  assert.deepEqual(
+    planGoto({
+      entry: { file: { path: "/a.md" }, goto: { n: 5, path: "/a.md", line: 2, range: null } },
+      currentPath: "/a.md",
+      viewerPath: null,
+      previewing: true,
+      hasCode: false,
+      text: undefined,
+    }),
+    { action: "done", done: 5 },
+  );
+  assert.deepEqual(
+    planGoto({
+      entry: { file: { path: "/a.js" }, goto: { n: 7, path: "/a.js", line: null, range: null } },
+      currentPath: "/a.js",
+      viewerPath: null,
+      previewing: false,
+      hasCode: true,
+      text,
+    }),
+    { action: "done", done: 7 },
+  );
 });

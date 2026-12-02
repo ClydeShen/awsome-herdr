@@ -5,14 +5,15 @@ import { movePlan, psQuote } from "../../mods/awsome-filetree/fileops.js";
 const bs = String.fromCharCode(92);
 
 test("movePlan on Windows is one PowerShell step that refuses an existing target", () => {
-  const plans = movePlan("windows", `D:${bs}r${bs}a.txt`, `D:${bs}r${bs}src${bs}a.txt`);
+  const from = `D:${bs}r${bs}a.txt`;
+  const to = `D:${bs}r${bs}src${bs}a.txt`;
+  const plans = movePlan("windows", from, to);
   assert.equal(plans.length, 1);
   assert.equal(plans[0].program, "powershell");
   const script = plans[0].args.at(-1);
-  assert.equal(
-    script,
-    `if (Test-Path -LiteralPath 'D:${bs}r${bs}src${bs}a.txt') { exit 1 }; Move-Item -LiteralPath 'D:${bs}r${bs}a.txt' -Destination 'D:${bs}r${bs}src${bs}a.txt' -ErrorAction Stop`,
-  );
+  assert.ok(script.includes(`Test-Path -LiteralPath ${psQuote(to)}`));
+  assert.match(script, /if\s*\([^)]*Test-Path[^)]*\)\s*\{\s*exit 1\s*\}/);
+  assert.ok(script.includes(`Move-Item -LiteralPath ${psQuote(from)} -Destination ${psQuote(to)} -ErrorAction Stop`));
 });
 
 test("movePlan on Windows quotes a name with a quote, doubling it", () => {

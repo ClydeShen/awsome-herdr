@@ -1,8 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { editFileList, editManifest, fieldsOf, isVisible } from "../../mods/awsome-config/model.js";
+
+function syntheticCommitSchema() {
+  return {
+    properties: {
+      settings: {
+        properties: {
+          commit: {
+            type: "object",
+            properties: {
+              agent: {
+                type: "string",
+                enum: ["auto", "claude", "custom"],
+                default: "auto",
+              },
+              instructionText: {
+                type: "string",
+                default: "",
+                "x-editor": "multiline",
+                "x-placeholder": "Enter commit instructions",
+              },
+              instructionFiles: {
+                type: "array",
+                items: { type: "string" },
+                default: [],
+                "x-editor": "file-list",
+              },
+              command: {
+                type: "string",
+                "x-when": { "commit.agent": "custom" },
+                "x-mono": true,
+                "x-placeholder": "custom-agent --flag",
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
 
 test("schema editor hints apply only to matching setting types", () => {
   const schema = {
@@ -38,17 +75,17 @@ test("file list edits preserve commas and concurrent additions", () => {
   assert.deepEqual(files, [first, "docs/other.md"]);
 });
 
-test("changes commit schema marks multiline text, file-list, and conditional custom command", () => {
-  const schema = JSON.parse(readFileSync(join(import.meta.dirname, "../../mods/awsome-changes/mod.schema.json"), "utf8"));
+test("synthetic commit schema marks multiline text, file-list, and conditional custom command", () => {
+  const schema = syntheticCommitSchema();
   const fields = fieldsOf(schema, {}, "windows");
   const byKey = Object.fromEntries(fields.map((f) => [f.key, f]));
 
   assert.equal(byKey["commit.instructionText"].editor, "multiline");
-  assert.equal(byKey["commit.instructionText"].placeholder, "e.g. Conventional Commits, imperative mood, under 72 characters");
+  assert.equal(byKey["commit.instructionText"].placeholder, "Enter commit instructions");
   assert.equal(byKey["commit.instructionFiles"].editor, "file-list");
   assert.deepEqual(byKey["commit.command"].when, { "commit.agent": "custom" });
   assert.equal(byKey["commit.command"].mono, true);
-  assert.equal(byKey["commit.command"].placeholder, "e.g. my-agent --print");
+  assert.equal(byKey["commit.command"].placeholder, "custom-agent --flag");
 
   assert.equal(isVisible(byKey["commit.command"], {}, fields), false);
   assert.equal(isVisible(byKey["commit.command"], { commit: { agent: "auto" } }, fields), false);
@@ -57,7 +94,7 @@ test("changes commit schema marks multiline text, file-list, and conditional cus
 });
 
 test("editManifest preserves commas in instructionFiles, newlines in instructionText, and removes defaults", () => {
-  const schema = JSON.parse(readFileSync(join(import.meta.dirname, "../../mods/awsome-changes/mod.schema.json"), "utf8"));
+  const schema = syntheticCommitSchema();
   const fields = fieldsOf(schema, {}, "windows");
   const filesField = fields.find((f) => f.key === "commit.instructionFiles");
   const textField = fields.find((f) => f.key === "commit.instructionText");

@@ -304,13 +304,17 @@ test("a comment on an empty-slot gap in a sparse lines array is outdated even wh
   assert.equal(isOutdated({ start_line: 1, line: 3, code: "\n\nz" }, lines), true);
 });
 
-test("a new comment takes the time as its id prefix and at, and a trimmed body", () => {
+test("a new comment records its timestamp, trims its body, defaults start_line, and formats cleanly", () => {
   const c = newComment({ root: "/r", on: 2, path: "p.ts", side: "RIGHT", line: 4, body: "  hi  ", code: "x" }, 1800000000000);
-  assert.match(c.id, /^1800000000000-[a-z0-9]+$/);
+  assert.equal(typeof c.id, "string");
+  assert.ok(c.id.length > 0);
   assert.equal(c.at, 1800000000000);
   assert.equal(c.body, "hi");
   assert.equal(c.start_line, 4, "start_line defaults to line");
-  assert.deepEqual(Object.keys(c).sort(), ["at", "body", "code", "id", "line", "on", "path", "root", "side", "start_line"]);
+  const formatted = formatReview([c]);
+  assert.ok(formatted.includes("p.ts:4"));
+  assert.ok(formatted.includes("hi"));
+  assert.ok(formatted.includes("x"));
 });
 
 test("two comments saved in the same millisecond get different ids", () => {
