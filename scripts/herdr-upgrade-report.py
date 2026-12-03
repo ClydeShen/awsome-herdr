@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Evidence report for a Herdr upgrade: what changed between two herdr-app (and herdr-core) releases
-and where it touches these mods. Read-only. Prints Markdown; save it to the scratchpad, not the repo.
+and where it touches these mods. Read-only. Prints Markdown; save it under bot/research/ (git-ignored).
 
   python scripts/herdr-upgrade-report.py --from v0.1.18 --to v0.1.20 [--core-from v0.1.21 --core-to v0.1.23]
       [--herdr-src D:/Repos/herdr-app]

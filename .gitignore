@@ -35,3 +35,6 @@ __pycache__/
 # Session notes and screenshots taken while working: never committed
 HANDOFF.md
 /*.png
+
+# Agent scratch space: research, reviews, analyses and reports agents produce while working
+/bot/

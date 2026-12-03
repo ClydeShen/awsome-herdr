@@ -11,7 +11,7 @@ Same process every release, so the work turns into a pipeline over time. Each ru
 
 1. Fast-forward the reference source: `git -C ../herdr-app pull --ff-only` (clone <https://github.com/herdrdev/herdr-app> there if missing).
 2. Read the old versions: the last entry in the case log below.
-3. Run `python scripts/herdr-upgrade-report.py --from <old app tag> --to <new app tag> --core-from <old core tag> --core-to <new core tag> > <scratchpad>/upgrade-report-<new>.md`.
+3. Run `python scripts/herdr-upgrade-report.py --from <old app tag> --to <new app tag> --core-from <old core tag> --core-to <new core tag> > bot/research/upgrade-report-<new>.md`.
 4. Read `herdr-app status` for runtime `errors` on the live window.
 
 **Done when:** the report exists, exit code is noted (1 = a certain break), and live errors are read.
@@ -36,7 +36,7 @@ Tell the user, in their language: compatibility verdict first, then break, simpl
 
 ## 4. Build
 
-1. Write a spec in the scratchpad: one task per mod owner (docs/ARCHITECTURE.md), the rules from CLAUDE.md, and the demo-instance rule below.
+1. Write a spec in `bot/research/`: one task per mod owner (docs/ARCHITECTURE.md), the rules from CLAUDE.md, and the demo-instance rule below.
 2. Dispatch executors per task; review their diffs against the spec.
 3. Live checks and screenshots run only in the isolated demo instance (`HERDR_APP_HOME`, `HC_SESSION`, `XDG_STATE_HOME` pointing at a temp home, launched separately from the user's window). The user's own Herdr gets `npm run sync` only after approval.
 
