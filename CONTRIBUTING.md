@@ -4,7 +4,7 @@ Thank you for contributing to `awsome-herdr`! This guide covers local setup, qua
 
 ## Prerequisites
 
-- **Node.js 20+** and `npm`
+- **Node.js 24+** (26 recommended, see `.node-version`) and `npm`
 - **Python 3.10+** (standard library only)
 - **Git** (on Windows, run shell scripts in **Git Bash** with `python3` on `PATH`)
 - **Herdr 0.1.16+** (optional for static checks; required for `herdr-app check` and live testing)
