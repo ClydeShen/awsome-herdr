@@ -1,0 +1,38 @@
+---
+import { u } from "../../data/url";
+
+const themes = [
+  { t: "dark", cls: "d" },
+  { t: "light", cls: "l" },
+];
+---
+
+<div class="win">
+  <div class="bar"><i></i><i></i><i></i><span>Herdr</span></div>
+  <div class="vid">
+    {
+      themes.map(({ t, cls }) => (
+        <video
+          class={cls}
+          autoplay
+          muted
+          loop
+          playsinline
+          preload="metadata"
+          width="1600"
+          height="1000"
+          poster={u(`/media/hero-${t}-poster.webp`)}
+          aria-label="Herdr with a file tree, a code viewer and agent terminals side by side"
+          data-hero-video
+        >
+          <source src={u(`/media/hero-${t}.webm`)} type="video/webm" />
+          <source src={u(`/media/hero-${t}.mp4`)} type="video/mp4" />
+        </video>
+      ))
+    }
+    <button class="pp" type="button" data-hero-toggle aria-label="Pause video">
+      <svg class="ic-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>
+      <svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>
+    </button>
+  </div>
+</div>

@@ -1,0 +1,33 @@
+---
+import { u } from "../../data/url";
+import Shot from "./Shot.astro";
+
+const rows = [
+  { pain: "Still keeping VS Code open to review diffs?", line: "Review agent changes like a pull request. Keep or revert each one.", shot: "diff", mod: "changes", alt: "A split diff of an agent edit, with Keep and Revert buttons" },
+  { pain: "Spaces piling up in one long list?", line: "Group, fold and drag spaces to keep the list tidy.", shot: "row-sidebar", mod: "sidebar", alt: "The sidebar with spaces grouped into folders, each with an agent marker" },
+  { pain: "Need more than a file list?", line: "Spot what changed, search, and preview files beside your terminals.", shot: "row-filetree", mod: "filetree", alt: "A file tree with Git colors and change counts" },
+  { pain: "Editing JSON to change a shortcut?", line: "One settings dialog for every mod, in matched light and dark themes.", shot: "config-dialog", mod: "config", alt: "The settings dialog listing each mod and its options" },
+];
+---
+
+<section class="sec concepts" aria-label="What it does">
+  <div class="wrap">
+    {
+      rows.map((r, i) => (
+        <div class={`row rv${i % 2 ? " flip" : ""}`}>
+          <div class="row-copy">
+            <h2>{r.pain}</h2>
+            <p>{r.line}</p>
+            <a class="lnk" href={u(`/docs/mods/awsome-${r.mod}/`)}>
+              awsome-{r.mod}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+            </a>
+          </div>
+          <div class={`row-img${r.tall ? " tall" : ""}`}>
+            <Shot name={r.shot} alt={r.alt} pos="left top" />
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</section>

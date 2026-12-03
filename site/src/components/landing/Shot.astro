@@ -1,0 +1,11 @@
+---
+import { u } from "../../data/url";
+import { shotSize } from "../../data/shots";
+
+const { name, alt = "", pos = "left top", eager = false } = Astro.props;
+const loading = eager ? "eager" : "lazy";
+const [width, height] = shotSize[name];
+---
+
+<img class="d" src={u(`/media/shots/${name}-dark.webp`)} width={width} height={height} alt={alt} loading={loading} decoding="async" style={`object-position:${pos}`} />
+<img class="l" src={u(`/media/shots/${name}-light.webp`)} width={width} height={height} alt={alt} loading={loading} decoding="async" style={`object-position:${pos}`} />

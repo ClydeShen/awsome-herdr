@@ -1,0 +1,17 @@
+---
+import Landing from "../layouts/Landing.astro";
+import Nav from "../components/landing/Nav.astro";
+import { u } from "../data/url";
+---
+
+<Landing title="Page not found | awsome-herdr" description="This page does not exist. Go back to the awsome-herdr home page or the documentation.">
+  <Nav />
+  <main id="main" class="nf">
+    <div class="wrap center">
+      <p class="code">404</p>
+      <h1>That page is not here.</h1>
+      <p class="sub">Try the home page or the docs.</p>
+      <p class="nf-links"><a class="cp as-link" href={u("/")}>Home</a> <a class="doc" href={u("/docs/")}>Read the docs</a></p>
+    </div>
+  </main>
+</Landing>

@@ -1,0 +1,40 @@
+---
+import { u } from "../../data/url";
+
+const zones = [
+  { id: "sidebar", x: 0, y: 0, w: 176, h: 300, label: "Sidebar", mods: ["sidebar"], href: "sidebar" },
+  { id: "panel", x: 184, y: 0, w: 204, h: 300, label: "Side panel", mods: ["filetree", "changes"], href: "filetree" },
+  { id: "top", x: 396, y: 0, w: 564, h: 48, label: "Tabs bar", mods: ["tabs", "menu"], href: "tabs" },
+  { id: "preview", x: 740, y: 56, w: 220, h: 244, label: "Preview", mods: ["viewer"], href: "viewer" },
+  { id: "bottom", x: 0, y: 308, w: 960, h: 44, label: "Status bar", mods: ["statusline"], href: "statusline" },
+];
+---
+
+<section class="sec map" aria-label="Where each mod lives">
+  <div class="wrap">
+    <h2 class="rv">Everything has a place</h2>
+    <p class="lead rv">Hover a zone to find its mod.</p>
+    <svg class="rv" viewBox="0 0 960 352" role="group" aria-label="Layout of the awsome workspace">
+      <g class="zone term">
+        <rect x="396" y="56" width="336" height="244" rx="12"></rect>
+        <text x="564" y="170" text-anchor="middle" class="zl">Terminals and agents</text>
+        <text x="564" y="194" text-anchor="middle" class="zm">Herdr</text>
+      </g>
+      {
+        zones.map((z) => (
+          <a class="zone" href={u(`/docs/mods/awsome-${z.href}/`)} data-zone={z.id} data-mods={z.mods.join(" ")} aria-label={`${z.label}: ${z.mods.map((m) => "awsome-" + m).join(", ")}`}>
+            <rect x={z.x} y={z.y} width={z.w} height={z.h} rx="12"></rect>
+            {z.h > 100 ? (
+              <>
+                <text x={z.x + z.w / 2} y={z.y + z.h / 2 - (z.mods.length > 1 ? 6 : -4)} text-anchor="middle" class="zl">{z.label}</text>
+                {z.mods.map((m, i) => <text x={z.x + z.w / 2} y={z.y + z.h / 2 + 18 + i * 20} text-anchor="middle" class="zm">awsome-{m}</text>)}
+              </>
+            ) : (
+              <text x={z.x + z.w / 2} y={z.y + z.h / 2 + 6} text-anchor="middle" class="zl">{z.label}<tspan class="zm" dx="14">{z.mods.map((m) => "awsome-" + m).join(", ")}</tspan></text>
+            )}
+          </a>
+        ))
+      }
+    </svg>
+  </div>
+</section>

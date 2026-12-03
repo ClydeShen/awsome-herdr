@@ -17,7 +17,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cover-dark.webp">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/cover-light.webp">
-  <img alt="awsome-herdr editorial cover showing file explorer, code viewer, and split diff cards" src="docs/assets/cover-light.webp">
+  <img alt="awsome-herdr cover: review where the agent works, with files, changes, and diffs beside the terminals" src="docs/assets/cover-light.webp">
 </picture>
 
 <sub>Nine coordinated mods inside Herdr: Spaces, File Tree, Code Viewer, Split Diff, and unified Settings.</sub>
@@ -32,11 +32,11 @@ Herdr runs terminal coding agents well. Moving back to an external IDE every tim
 
 | Area | Stock Herdr | With `awsome-herdr` |
 | :--- | :--- | :--- |
-| Spaces and agents | Flat space list and terminal tabs | Collapsible space groups, drag-and-drop, branch and PR status, and live agent states (`working`, `needs you`, `done`) |
-| Files and editing | External editor or shell commands | File tree with Git colors and `+/-` line deltas, content search, right-hand Preview column, hot-exit drafts, and Markdown preview |
-| Agent edit loop | Copy-paste paths and diffs into a terminal | Select code and press <kbd>Ctrl</kbd>+<kbd>K</kbd> for inline hunk review (`Keep` / `Revert`), or send diff comments straight to the space agent |
-| Git workflow | Manual CLI commands | Staged/unstaged view, snapshot-backed discard, AI commit messages, branch/stash/remote actions, 3-way conflict editor, and commit graph |
-| Configuration | Hand-edited JSON files | One settings dialog (<kbd>Alt</kbd>+<kbd>~</kbd>) with a live shortcut recorder and paired `awsome-dark` / `awsome-light` themes |
+| Spaces and agents | One flat list of spaces | Groups you can fold and drag, with every agent's state at a glance |
+| Files | Built-in Files panel | A tree that shows what changed, searches contents, and previews files beside your terminals |
+| Agent edits | Paste paths and diffs into a terminal | Select code, ask the agent, then keep or revert each change |
+| Git | Built-in Changes panel | Stage, commit, branch, and review diffs like a pull request, with notes sent back to the agent |
+| Settings | Hand-edited JSON files | One settings dialog with a shortcut recorder and matched light and dark themes |
 
 ## Mod by mod
 
@@ -48,7 +48,7 @@ Herdr runs terminal coding agents well. Moving back to an external IDE every tim
   <img alt="awsome-sidebar spaces, collapsible groups, and live Agents rail" src="docs/assets/sidebar-light.webp">
 </picture>
 
-Spaces sit in collapsible drag-and-drop groups with branch and PR status inline (`pull_request_status: true` by default). Below them, the Agents rail tracks `working`, `needs you`, `done`, and `idle` sessions across every space, and the whole rail folds down to a 44px strip when you want width.
+Spaces sit in collapsible drag-and-drop groups with branch and PR status inline. Below them, the Agents rail shows which agents are `working`, which `need you`, and which are `done`, across every space. Need the width back? The whole rail folds into a narrow strip.
 
 ### awsome-filetree and awsome-icons
 
@@ -58,7 +58,7 @@ Spaces sit in collapsible drag-and-drop groups with branch and PR status inline 
   <img alt="awsome-filetree directory tree with Git status colors, line deltas, and Material icons" src="docs/assets/filetree-light.webp">
 </picture>
 
-Modified and untracked files show by color and `+/-` line counts, while a clean repository collapses into a single status bar. Filter entries as you type, switch to full-text search with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, create/rename/drag-move inline, and undo accidental Trash deletes with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. File and UI icons come from `awsome-icons` (Material file icons plus Phosphor SVGs shared by path across sibling mods).
+Modified and untracked files show by color and `+/-` line counts, while a clean repository collapses into a single status bar. Filter entries as you type, search file contents from the Search view, create/rename/drag-move inline, and undo accidental Trash deletes with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. File and UI icons come from `awsome-icons` (Material file icons plus Phosphor SVGs shared by path across sibling mods).
 
 ### awsome-viewer
 
@@ -209,7 +209,6 @@ Every shortcut below can be recorded in `awsome-config` (<kbd>Alt</kbd>+<kbd>~</
 | Open mod settings | <kbd>Alt</kbd>+<kbd>~</kbd> | <kbd>Alt</kbd>+<kbd>~</kbd> | Global |
 | Parent folder / Enter folder / Follow pane | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> / <kbd>Enter</kbd> / <kbd>Home</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> / <kbd>Enter</kbd> / <kbd>Home</kbd> | File tree |
 | Rename / Move to Trash / Undo file op | <kbd>F2</kbd> / <kbd>Delete</kbd> / <kbd>Ctrl</kbd>+<kbd>Z</kbd> | <kbd>F2</kbd> / <kbd>Cmd</kbd>+<kbd>Backspace</kbd> / <kbd>Cmd</kbd>+<kbd>Z</kbd> | File tree |
-| Search file contents | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | File tree |
 | Commit staged changes | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | <kbd>Cmd</kbd>+<kbd>Enter</kbd> | Changes |
 | Next repository with changes | <kbd>Alt</kbd>+<kbd>N</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Changes |
 | Save / AI edit / Go to line | <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>G</kbd> | <kbd>Cmd</kbd>+<kbd>S</kbd> / <kbd>Cmd</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>G</kbd> | Editor |

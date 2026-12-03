@@ -1,0 +1,32 @@
+---
+import { u } from "../../data/url";
+import { mods } from "../../data/mods";
+import Shot from "./Shot.astro";
+---
+
+<section class="sec gal" id="mods">
+  <div class="wrap">
+    <h2 class="rv">One workspace, one mod per job</h2>
+    <p class="lead rv">Open a card to read its docs.</p>
+    <div class="grid" data-stagger>
+      {
+        mods.map((m) => (
+          <article class="card rv" data-mod={m.id} data-zone={m.zone}>
+            <div class="ch">
+              <span class="ic">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={m.icon} />
+              </span>
+              <h3>
+                <a href={u(`/docs/mods/awsome-${m.id}/`)}>awsome-{m.id}</a>
+              </h3>
+            </div>
+            <p>{m.line}</p>
+            <div class={`shot${m.strip ? " strip" : ""}`}>
+              <Shot name={m.shot} pos={m.pos} />
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
