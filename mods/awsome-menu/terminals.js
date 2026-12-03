@@ -1,5 +1,6 @@
 import { panes, run, openOverlay, window, exec, notify } from "herdr";
 import { keyFor, tidy } from "./menu.js";
+import { filesPlatform, inWsl, wslExplorer } from "./host-os.js";
 
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 const SHELL = "icons/shell.svg";
@@ -59,16 +60,18 @@ async function discoverPosixTerminals(opt) {
 }
 
 export function discoverTerminals(on, cwd) {
-  const platform = window()?.platform;
   const opt = { on, cwd: cwd || undefined, timeout: 10000 };
-  if (!on && platform === "windows") return discoverWindowsTerminals(opt);
+  if (filesPlatform(on) === "windows") return discoverWindowsTerminals(opt);
   return discoverPosixTerminals(opt);
 }
 
 export async function revealFolder(abs) {
   const platform = window()?.platform;
   const opt = { cwd: abs, timeout: 10000 };
-  if (platform === "macos") await exec("open", ["--", abs], opt);
+  if (inWsl()) {
+    const plan = wslExplorer(abs);
+    await exec(plan.program, plan.args, opt);
+  } else if (platform === "macos") await exec("open", ["--", abs], opt);
   else if (platform === "windows") await exec("explorer.exe", [abs.split("/").join(BACKSLASH)], opt);
   else await exec("xdg-open", [abs], opt);
 }

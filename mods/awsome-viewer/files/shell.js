@@ -2,10 +2,14 @@ import { BUSY } from "./shell/posix.js";
 import { macos } from "./shell/macos.js";
 import { windows } from "./shell/windows.js";
 import { linux } from "./shell/linux.js";
+import { wsl } from "./shell/wsl.js";
+import { inWsl } from "../host-os.js";
+import { window } from "herdr";
 
 export { BUSY };
 
-const PLATFORMS = { macos, windows, linux };
+const PLATFORMS = { macos, windows, linux, wsl };
+export const shellPlatform = () => (inWsl() ? "wsl" : window()?.platform);
 const shellFor = (platform) => PLATFORMS[platform] ?? macos;
 
 export const pickCopyImage = (src, cacheDir, start, ext, old, platform, retain = false) => shellFor(platform).copyImage(src, cacheDir, start, ext, old, retain);

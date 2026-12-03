@@ -1,25 +1,12 @@
 import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, window, layout, checking, openOverlay } from "herdr";
-import { findLayoutNode as findNode } from "../layout.js";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, window, checking, openOverlay, layoutOptions } from "herdr";
 import { later } from "../later.js";
 import { loadSettings } from "../settings.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
+import { helpersFolded, sinceOf, untimed } from "../look.js";
+import { narrow, toggleSidebar } from "./sidebar-toggle.js";
 import { TEXT, Icon, IconButton, GroupHeader, Menu, MenuLabel, MenuOption } from "./ui.js";
-
-const narrow = () => (findNode(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
-
-function toggleSidebar() {
-  const width = findNode(layout(), "sidebar")?.size?.px;
-  const wasNarrow = narrow();
-  if (!wasNarrow && shared("sidebar.width") !== width) setShared("sidebar.width", width);
-
-  if (shared("sidebar.collapsed") !== !wasNarrow) setShared("sidebar.collapsed", !wasNarrow);
-  run("layout.resize", {
-    id: "sidebar",
-    px: wasNarrow ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44,
-  });
-}
 
 const clean = (s) =>
   (s ?? "")
@@ -144,6 +131,7 @@ export class Agents {
     this.sortOpen = false;
     this.sortFocus = cx.focus_handle();
     this.folded = new Set();
+    this.helperFolds = new Map();
 
     try {
       this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
@@ -176,7 +164,7 @@ export class Agents {
 
   track(list, now) {
     let dirty = false;
-    for (const a of list) {
+    for (const a of untimed(list)) {
       const s = a.status === "done" ? "idle" : a.status;
       if (this.changed[a.address]?.s === s) continue;
       this.changed[a.address] = { s, at: now };
@@ -190,7 +178,7 @@ export class Agents {
   }
 
   follow(cx, view) {
-    const changed = view.agents.some((a) => this.changed[a.address]?.s !== (a.status === "done" ? "idle" : a.status));
+    const changed = untimed(view.agents).some((a) => this.changed[a.address]?.s !== (a.status === "done" ? "idle" : a.status));
     if (changed) later(this, cx, () => this.track(agents(), Date.now()), "trackPending");
     if (this.pinsDue(view.all)) later(this, cx, () => this.migratePins(terminals()), "pinsPending");
   }
@@ -223,7 +211,7 @@ export class Agents {
   }
 
   since(a) {
-    return this.changed[a.address]?.at ?? 0;
+    return sinceOf(a, this.changed);
   }
 
   rank(a) {
@@ -460,6 +448,20 @@ export class Agents {
     cx.notify();
   }
 
+  needsYou(subs) {
+    return subs.some((s) => kidStatus(s.t, this.listed) === "blocked");
+  }
+
+  helpersShown(a, subs) {
+    return !helpersFolded(this.helperFolds.get(a.address), layoutOptions().helpers, this.needsYou(subs));
+  }
+
+  toggleHelpers(a, subs, cx) {
+    if (this.needsYou(subs)) return;
+    this.helperFolds.set(a.address, this.helpersShown(a, subs));
+    cx.notify();
+  }
+
   heading(sort, t) {
     return h_flex()
       .pl(16)
@@ -526,7 +528,7 @@ export class Agents {
     if (view.collapsed) return [this.railRow(a, i, t)];
     const subs = this.tree(view.kids, a.address);
     const row = this.agentRow(a, subs, view, t);
-    if (this.folded.has(a.address)) return [row];
+    if (!this.helpersShown(a, subs)) return [row];
     return [row, ...subs.map((s) => this.subRow(t, s, view.shown, view.byPriority))];
   }
 
@@ -649,7 +651,7 @@ export class Agents {
       .when(subs.length > 0, (el) =>
         el.on_click((_e, cx) => {
           cx.stop_propagation();
-          this.toggleFold(a.address, cx);
+          this.toggleHelpers(a, subs, cx);
         }),
       )
       .child(pic);
@@ -690,7 +692,8 @@ export class Agents {
   foldButton(a, subs, t) {
     const statuses = subs.map((s) => kidStatus(s.t, this.listed));
     const top = statuses.reduce((m, s) => ((RANK[s] ?? 0) > (RANK[m] ?? 0) ? s : m), null);
-    const open = !this.folded.has(a.address);
+    const open = this.helpersShown(a, subs);
+    const forced = this.needsYou(subs);
     return div()
       .id(`fold-${a.address}`)
       .h(18)
@@ -701,11 +704,10 @@ export class Agents {
       .rounded(4)
       .text_size(TEXT.caption)
       .text_color(open ? t.dim : (t[top] ?? t.dim))
-      .cursor_pointer()
-      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .when(!forced, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)))
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        this.toggleFold(a.address, cx);
+        this.toggleHelpers(a, subs, cx);
       })
       .child(Icon(`chevron-${open ? "down" : "right"}`, 11))
       .when(!open, (el) => el.child(String(subs.length)));

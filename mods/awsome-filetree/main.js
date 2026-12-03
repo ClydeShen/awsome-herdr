@@ -9,6 +9,7 @@ import { collator, dirOf, baseOf, join, ancestors, gitDecorOn, matchIds, hitPath
 import { entryMethods } from "./entries.js";
 import { dataMethods } from "./data.js";
 import { PER_FOLDER, windows, buildIndex } from "./listing.js";
+import { filesPlatform } from "./host-os.js";
 import { dragMethods } from "./drag-move.js";
 import { searchMethods } from "./search-view.js";
 import { loadSettings } from "./settings.js";
@@ -425,7 +426,7 @@ class FileTree extends View {
   }
 
   platform() {
-    return this.on ? "linux" : window()?.platform;
+    return filesPlatform(this.on);
   }
 
   rowDisplayState() {

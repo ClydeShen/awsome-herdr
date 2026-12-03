@@ -1,5 +1,6 @@
 import { div } from "gpui-kit";
 import { setShared, notify, openOverlay, closeOverlay, props, window, exec } from "herdr";
+import { filesPlatform, inWsl, wslExplorer } from "../host-os.js";
 import { menuView, menuHeight, menuWidth, menuKey } from "../menu.js";
 import { sameRenderedProbe } from "./sidebar-shared.js";
 import { psQuote } from "../trash.js";
@@ -13,7 +14,10 @@ export function revealLabel() {
 
 export async function revealExternal(abs) {
   const platform = window()?.platform;
-  if (platform === "macos") await exec("open", ["-R", "--", abs]);
+  if (inWsl()) {
+    const plan = wslExplorer(abs, true);
+    await exec(plan.program, plan.args);
+  } else if (platform === "macos") await exec("open", ["-R", "--", abs]);
   else if (platform === "windows") await exec("explorer.exe", [`/select,${abs.split("/").join(String.fromCharCode(92))}`]);
   else await exec("xdg-open", [abs.replace(/[/][^/]*$/, "") || "/"]);
 }
@@ -146,7 +150,7 @@ export const rowActionMethods = {
     const on = this.on;
     const line = `/${path}`;
 
-    const windows = !on && window()?.platform === "windows";
+    const windows = filesPlatform(on) === "windows";
     const [command, args] = windows
       ? [
           "powershell",

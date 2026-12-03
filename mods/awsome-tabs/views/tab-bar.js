@@ -177,10 +177,18 @@ export const tabBarMethods = {
     return Math.max(10, lights - (sidebar?.hidden ? 0 : (sidebar?.size?.px ?? 0)));
   },
 
+  restoreSidebar(sidebar) {
+    return this.simple("sidebar-show", svg("mods/workspace-chrome/sidebar.svg").size(15), "Show sidebar", () => {
+      run("layout.show", { id: "sidebar" });
+      if ((sidebar.size?.px ?? 0) < 160) run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 268 });
+    });
+  },
+
   render(cx) {
     if (this.config().mode === "overflow") return this.renderOverflow();
     this.follow(cx);
     const t = theme();
+    const sidebar = find(layout(), "sidebar");
     const bar = h_flex()
       .id("awsome-tabs-root")
       .relative()
@@ -214,6 +222,7 @@ export const tabBarMethods = {
       .on_hover((hovered, cx) => {
         if (!hovered) this.cancelDrags(cx);
       })
+      .when(Boolean(sidebar?.hidden), (el) => el.child(this.restoreSidebar(sidebar)))
       .child(this.renderTabList(t))
       .child(this.renderToolbar(t));
     if (window()?.buttons) bar.child(h_flex().h(TAB_HEIGHT).flex_none().gap(TAB_GAP).items_center().children(this.windowButtons()));

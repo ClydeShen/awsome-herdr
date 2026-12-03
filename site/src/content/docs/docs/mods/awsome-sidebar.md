@@ -16,7 +16,8 @@ On the left edge of the `awsome` layout, above the sidebar footer. It owns space
 - Shows spaces in collapsible groups that you can reorder by drag and drop.
 - Shows branch and pull request status next to each space.
 - Lists agents below the spaces with their state: `working`, `needs you`, `done`, or `idle`. A group shows a marker when one of its agents needs you.
-- Folds the whole rail into a narrow strip when you want width.
+- Folds the whole rail into a narrow strip when you want width, or hides it completely; the tab bar brings it back.
+- Follows the `awsome` layout's options in Settings > Look: spaces marked by color or by letter, and an agent's helpers shown or folded at the start.
 - Renames a space or group with `F2`.
 
 ## How do I turn off pull request status?
