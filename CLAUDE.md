@@ -4,6 +4,8 @@ VS Code-inspired workspace setup for [Herdr](https://herdr.dev/): 9 coordinated 
 
 **Language policy**: Keep all tracked documentation, code, comments, UI copy, and commit messages in English (commits are ASCII-only). Reply to the user in the language they use.
 
+**Agent output**: research, reviews, analyses, specs and reports that agents produce while working go in `bot/` (git-ignored; research in `bot/research/`), never in tracked folders.
+
 ## Context Pointers
 
 Load only what the current task requires:
