@@ -7,6 +7,11 @@ config:
       - details
       - summary
       - br
+      - kbd
+      - img
+      - p
+      - a
+      - sub
   MD041: false
 ignores:
   - node_modules/**
