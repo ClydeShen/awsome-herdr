@@ -1,0 +1,25 @@
+---
+import { u } from "../../data/url";
+
+const items = [
+  { q: "Do I still need VS Code?", a: "Usually not for reading files and reviewing diffs. That is the part awsome-herdr covers. It does not replace an editor." },
+  { q: "Will it overwrite my setup?", a: "No. Anything it replaces goes into a timestamped backup folder first, and your own shortcuts and settings stay as they are." },
+  { q: "Does it work on Windows?", a: "Yes. Use the Windows command above. It needs Git for Windows and Python 3. In WSL, use the macOS / Linux command." },
+  { q: "How do I uninstall?", a: "Delete the awsome-* mod folders and the awsome layout from your Herdr config, then restore what you need from the backup." },
+];
+---
+
+<section class="sec faq" id="faq">
+  <div class="wrap narrow">
+    <h2 class="rv">Questions</h2>
+    {
+      items.map((i) => (
+        <details class="rv">
+          <summary>{i.q}</summary>
+          <p>{i.a}</p>
+        </details>
+      ))
+    }
+    <p class="more rv"><a class="lnk" href={u("/docs/faq/")}>More answers in the FAQ</a></p>
+  </div>
+</section>

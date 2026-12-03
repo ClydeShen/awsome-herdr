@@ -1,0 +1,45 @@
+---
+import Landing from "../layouts/Landing.astro";
+import Nav from "../components/landing/Nav.astro";
+import Install from "../components/landing/Install.astro";
+import HeroMedia from "../components/landing/HeroMedia.astro";
+import Why from "../components/landing/Why.astro";
+import Concepts from "../components/landing/Concepts.astro";
+import Gallery from "../components/landing/Gallery.astro";
+import LayoutMap from "../components/landing/LayoutMap.astro";
+import Faq from "../components/landing/Faq.astro";
+import Footer from "../components/landing/Footer.astro";
+import { u } from "../data/url";
+---
+
+<Landing title="awsome-herdr: review agent changes without leaving Herdr" description="Herdr mods that put a file tree, a code viewer and Git review next to your terminals, so you can leave the editor closed. Free and open source.">
+  <Nav />
+  <main id="main">
+    <header class="hero">
+      <div class="wrap">
+        <h1>Your agent edits. You review, <em>without leaving Herdr.</em></h1>
+        <p class="sub">Mods for Herdr that add a file tree, a code viewer and Git review right next to your terminals.</p>
+        <Install id="hero" />
+        <a class="doc" href={u("/docs/")}>
+          Read the docs
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+        </a>
+        <div class="stagewrap"><HeroMedia /></div>
+        <p class="facts"><span><b>9</b> mods</span><span>Free and open source</span><span>Windows, macOS, Linux</span></p>
+      </div>
+    </header>
+    <Why />
+    <Concepts />
+    <Gallery />
+    <LayoutMap />
+    <section class="sec install" id="install">
+      <div class="wrap center">
+        <h2 class="rv">Install in one line</h2>
+        <Install id="foot" />
+        <a class="lnk" href={u("/docs/install/")}>Install guide, update and uninstall</a>
+      </div>
+    </section>
+    <Faq />
+  </main>
+  <Footer />
+</Landing>

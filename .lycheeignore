@@ -2,3 +2,6 @@
 ^http://localhost
 ^http://127\.0\.0\.1
 ^https://github\.com/ClydeShen/awsome-herdr/actions/workflows/ci\.yml$
+# The site serves these only after the first Pages deploy; site docs link by root-relative path
+^https://clydeshen\.github\.io/awsome-herdr
+^file:///awsome-herdr/

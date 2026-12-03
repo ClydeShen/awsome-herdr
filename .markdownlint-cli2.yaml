@@ -18,3 +18,5 @@ config:
 ignores:
   - node_modules/**
   - .claude/**
+  - site/node_modules/**
+  - site/dist/**

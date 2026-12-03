@@ -762,7 +762,7 @@ def c18_one_writer():
 
 # E1: a CR byte in a text file means the file was written with CRLF (Python text mode, a heredoc, or an
 # editor). Read as bytes, so the universal-newline translation of text mode cannot hide it.
-BINARY_EXT = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".pdf", ".zip", ".gz", ".icns", ".bin")
+BINARY_EXT = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".pdf", ".zip", ".gz", ".icns", ".bin", ".mp4", ".webm")
 # oxfmt formats these and owns their line endings (.oxfmtrc.json endOfLine lf, checked by npm run lint).
 OXFMT_EXT = (".js", ".mjs", ".cjs", ".json", ".jsonc")
 
