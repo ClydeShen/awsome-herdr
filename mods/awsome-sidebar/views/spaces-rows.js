@@ -1,7 +1,8 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, shared, setShared } from "herdr";
-import { Icon, Rail } from "./ui.js";
+import { run, shared, setShared, layoutOptions } from "herdr";
+import { Icon, Rail, LetterMark, TEXT } from "./ui.js";
+import { nameBesideMark } from "../look.js";
 import { AVATAR_COLORS } from "./spaces-shared.js";
 
 const rowHeight = () => 28;
@@ -10,6 +11,9 @@ export const LOOKS = "awsome-sidebar.looks";
 
 export const lookKey = (w) => `${w.machine ?? ""}|${w.folder ?? ""}`;
 const lookOf = (w) => (shared(LOOKS) ?? {})[lookKey(w)] ?? {};
+
+const lettersOn = () => layoutOptions().space_marks === "letter";
+const hueOfSpace = (w) => lookOf(w).color ?? (shared("space.colors") ?? {})[w.id];
 
 function tintOf(hex, t) {
   const c = String(t.chrome).slice(1, 7);
@@ -144,7 +148,7 @@ export const rowMethods = {
           .when(w.name.length * 7.8 > 150, (el) => el.tooltip(w.name))
           .font_family("JetBrains Mono")
           .text_color(t.foreground)
-          .child(w.name),
+          .child(!tree && lettersOn() ? nameBesideMark(w.name) : w.name),
       )
       .when(w.status === "blocked", (el) => el.child(div().id(`needs-${w.id}`).size(8).flex_none().rounded_full().bg(t.blocked).tooltip("An agent needs you")))
       .child(this.branchName(g, w.name, t))
@@ -154,6 +158,7 @@ export const rowMethods = {
   avatar(w, t) {
     const icon = lookOf(w).icon;
     if (icon) return svg(`mods/awsome-icons/ui/${icon}.svg`).size(16).flex_none().text_color(t.foreground);
+    if (lettersOn()) return LetterMark(w.name, hueOfSpace(w), 16, TEXT.badge);
     return h_flex().size(16).flex_none().items_center().justify_center().child(div().size(8).rounded_full().bg(t.muted));
   },
 
@@ -170,13 +175,15 @@ export const rowMethods = {
       .when(w.active, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(
-        div()
-          .text_color(w.active ? t.foreground : t.muted)
-          .child(String(i + 1)),
-      )
+      .child(lettersOn() ? LetterMark(w.name, hueOfSpace(w), 18, TEXT.avatar) : this.railNumber(i, w, t))
       .when(Boolean(badge), (el) => el.child(badge))
       .when(!badge, (el) => el.child(div().text_color(tone(t, w.status)).child(glyph(w.status))));
+  },
+
+  railNumber(i, w, t) {
+    return div()
+      .text_color(w.active ? t.foreground : t.muted)
+      .child(String(i + 1));
   },
 
   colorsNext(sp) {

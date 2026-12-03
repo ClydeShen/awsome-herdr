@@ -48,7 +48,7 @@ Herdr runs terminal coding agents well. Moving back to an external IDE every tim
   <img alt="awsome-sidebar spaces, collapsible groups, and live Agents rail" src="docs/assets/sidebar-light.webp">
 </picture>
 
-Spaces sit in collapsible drag-and-drop groups with branch and PR status inline. Below them, the Agents rail shows which agents are `working`, which `need you`, and which are `done`, across every space. Need the width back? The whole rail folds into a narrow strip.
+Spaces sit in collapsible drag-and-drop groups with branch and PR status inline. Below them, the Agents rail shows which agents are `working`, which `need you`, and which are `done`, across every space. Need the width back? The whole rail folds into a narrow strip, or hides entirely if you prefer. Settings > Look also lets you mark spaces with letters and start agents' helpers folded.
 
 ### awsome-filetree and awsome-icons
 

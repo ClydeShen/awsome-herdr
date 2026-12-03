@@ -1,4 +1,5 @@
-import { exec, window } from "herdr";
+import { exec } from "herdr";
+import { filesPlatform } from "../host-os.js";
 import { trashPlan } from "../trash.js";
 import { keepSnapshot } from "./snapshots.js";
 
@@ -15,7 +16,7 @@ export function discardPlan(files) {
 
 export const discardMethods = {
   binName() {
-    return window()?.platform === "macos" ? "Trash" : "Recycle Bin";
+    return filesPlatform(this.on) === "windows" ? "Recycle Bin" : "Trash";
   },
 
   discardText(files) {
@@ -42,7 +43,7 @@ export const discardMethods = {
   async discardFiles(files, root, on) {
     const { restore, trash } = discardPlan(files);
 
-    const platform = on ? "linux" : window()?.platform;
+    const platform = filesPlatform(on);
     const git = (args) => exec("git", args, { cwd: root, on });
     if (restore.length && this.settings.discard?.snapshot !== false) await keepSnapshot(git);
     for (let i = 0; i < restore.length; i += 200) {

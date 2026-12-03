@@ -4,7 +4,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { appHome, exec, theme, window } from "herdr";
 import { baseName, isImage, isMarkdown, REFERENCE, markdownBlocks, parentOf, resolvePath } from "../files/model.js";
 import { WHOLE_FILE_LINES, fenceLanguage, syntaxColors } from "../syntax.js";
-import { BUSY, pickCopyImage, pickFetchImage } from "../files/shell.js";
+import { BUSY, pickCopyImage, pickFetchImage, shellPlatform } from "../files/shell.js";
 import { TEXT, IconButton, Markdown, Message, codeFont, codeSize } from "./ui.js";
 import { maxVisualLength } from "../hscroll.js";
 import { CHAR_WIDTH, rowHeight } from "./viewer-shared.js";
@@ -51,7 +51,7 @@ export const viewerPreviewMethods = {
           this.viewerId,
           extension(file.path),
           absolute(this.imageCopy),
-          window()?.platform,
+          shellPlatform(),
           Boolean(this.imageCopy),
         );
         const result = await exec(program, args, { timeout: 10000 }).catch(() => null);
@@ -134,7 +134,7 @@ export const viewerPreviewMethods = {
       if (url) {
         const base = absolute(`${CACHE}/${webName(url)}`);
         cx.spawn(async (cx) => {
-          const { program, args } = pickFetchImage(url, base, window()?.platform);
+          const { program, args } = pickFetchImage(url, base, shellPlatform());
           const result = await exec(program, args, {}).catch(() => null);
           this.markdownCopying.delete(key);
           const copy = result?.code === 0 ? result.stdout.trim() : "";
@@ -150,7 +150,7 @@ export const viewerPreviewMethods = {
       this.markdownLocalPending.add(path);
       cx.spawn(async (cx) => {
         const old = this.markdownCopies.get(path);
-        const { program, args } = pickCopyImage(path, absolute(CACHE), start, extension(path), absolute(old), window()?.platform);
+        const { program, args } = pickCopyImage(path, absolute(CACHE), start, extension(path), absolute(old), shellPlatform());
         const result = await exec(program, args, { timeout: 10000 }).catch(() => null);
         this.markdownCopying.delete(path);
         this.markdownLocalPending.delete(path);

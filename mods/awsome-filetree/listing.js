@@ -1,4 +1,5 @@
-import { exec, home, window } from "herdr";
+import { exec, home } from "herdr";
+import { filesPlatform } from "./host-os.js";
 import { parsePosixStat, parseNulList, dirsOf, sortEntries, searchIndex } from "./util.js";
 import { psQuote } from "./fileops.js";
 
@@ -12,7 +13,7 @@ export const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", 
 const PRUNE = [".git", "node_modules", "target", ".venv", "__pycache__", "dist", ".next"];
 const HOME_PRUNE = ["Library", "AppData", ".Trash"];
 
-export const windows = (on) => !on && window()?.platform === "windows";
+export const windows = (on) => filesPlatform(on) === "windows";
 
 let shRuns;
 export const hasSh = () =>

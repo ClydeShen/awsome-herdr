@@ -1,6 +1,8 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Popover } from "gpui-base";
 import { theme } from "herdr";
+import { markGlyph } from "../look.js";
+import { AVATAR_COLORS } from "./spaces-shared.js";
 
 export const TEXT = {
   badge: 10,
@@ -15,6 +17,20 @@ const RADIUS = { small: 4, control: 6, row: 7 };
 export const SIZE = { group: 30, menu: 31, row: 28, icon: 26, iconSmall: 20 };
 
 export const Icon = (name, size = 14) => svg(`mods/awsome-sidebar/icons/${name}.svg`).size(size).flex_none();
+
+export function LetterMark(name, color, size, text) {
+  return h_flex()
+    .size(size)
+    .flex_none()
+    .rounded(5)
+    .bg(AVATAR_COLORS[color] ?? AVATAR_COLORS.ansi6)
+    .items_center()
+    .justify_center()
+    .text_size(text)
+    .font_bold()
+    .text_color(theme().ansi0)
+    .child(markGlyph(name));
+}
 
 export function Badge(text) {
   const t = theme();

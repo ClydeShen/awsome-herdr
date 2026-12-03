@@ -107,6 +107,21 @@
       }
     },
     {
+      "id": "sidebar-hide",
+      "mod": "awsome-sidebar",
+      "to": "the sidebar hidden (Settings > Look > Sidebar button: Hide), the tab bar's first button left to bring it back",
+      "forward": {
+        "mouse": "the sidebar button in the top row",
+        "keys": "",
+        "code": ["layout.hide"]
+      },
+      "back": {
+        "mouse": "the Show sidebar button at the start of the tab bar (awsome-tabs)",
+        "keys": "",
+        "code": []
+      }
+    },
+    {
       "id": "agent-focus",
       "mod": "awsome-sidebar",
       "to": "the pane an agent runs in (its space and tab)",

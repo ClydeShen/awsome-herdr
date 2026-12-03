@@ -1,7 +1,8 @@
-import { exec, window, notify, run, shared, setShared, readTextFile, writeTextFile, appHome } from "herdr";
+import { exec, notify, run, shared, setShared, readTextFile, writeTextFile, appHome } from "herdr";
 import { noPrompt, classifyGitError, publishArgs, pullArgs, fetchArgs, resultToast, syncLabel, syncTooltip } from "./ops.js";
 import { editSettings } from "../settings-edit.js";
 import { duration } from "../settings.js";
+import { filesPlatform } from "../host-os.js";
 
 const MINUTE = 60000;
 
@@ -32,7 +33,7 @@ const OP_NAME = { fetch: "Fetch", pull: "Pull", push: "Push", sync: "Sync", publ
 
 export const remoteOpsMethods = {
   gitPlatform(on) {
-    return on ? "linux" : window()?.platform;
+    return filesPlatform(on);
   },
 
   async sshConfigured(root, on) {

@@ -5,6 +5,7 @@ import { MESSAGES, psQuote } from "./fileops.js";
 import { baseOf, join, relTo } from "./util.js";
 import { NAME, UI } from "./look.js";
 import { withRequest } from "./request-queue.js";
+import { filesPlatform, inWsl, wslExplorer, wslOpen } from "./host-os.js";
 
 export const trashBlock = (local) => (local ? null : MESSAGES.remoteDisabled);
 
@@ -15,7 +16,7 @@ export function menuEntries(m, _self) {
   const say = (title) => (e) => notify({ title, body: String(e?.message ?? e), level: "error" });
   const ask = (kind, extra) => setShared(`${NAME}.op`, { kind, root: m.root, n: Date.now(), ...extra });
   const trash = trashBlock(m.local),
-    trashName = platform === "windows" ? "Recycle Bin" : "Trash";
+    trashName = filesPlatform(null) === "windows" ? "Recycle Bin" : "Trash";
 
   const dots = "…";
 
@@ -122,17 +123,19 @@ export function menuEntries(m, _self) {
 
 export async function openExternal(abs) {
   const platform = window()?.platform;
-  const r =
-    platform === "macos"
-      ? await exec("open", ["--", abs], { timeout: 10000 })
-      : platform === "windows"
-        ? await exec("powershell", ["-NoProfile", "-Command", `Invoke-Item -LiteralPath ${psQuote(abs)}`], { timeout: 10000 })
-        : await exec("xdg-open", [abs], { timeout: 10000 });
+  let plan = { program: "xdg-open", args: [abs] };
+  if (inWsl()) plan = wslOpen(abs);
+  else if (platform === "macos") plan = { program: "open", args: ["--", abs] };
+  else if (platform === "windows") plan = { program: "powershell", args: ["-NoProfile", "-Command", `Invoke-Item -LiteralPath ${psQuote(abs)}`] };
+  const r = await exec(plan.program, plan.args, { timeout: 10000 });
   if (r.code !== 0) throw new Error(r.stderr.trim() || "No app opens this file");
 }
 async function revealExternal(abs) {
   const platform = window()?.platform;
-  if (platform === "macos") await exec("open", ["-R", "--", abs], { timeout: 10000 });
+  if (inWsl()) {
+    const plan = wslExplorer(abs, true);
+    await exec(plan.program, plan.args, { timeout: 10000 });
+  } else if (platform === "macos") await exec("open", ["-R", "--", abs], { timeout: 10000 });
   else if (platform === "windows") await exec("explorer.exe", [`/select,${abs.replace(/\//g, "\\")}`], { timeout: 10000 });
   else await exec("xdg-open", [abs.replace(/\/[^/]*$/, "") || "/"], { timeout: 10000 });
 }

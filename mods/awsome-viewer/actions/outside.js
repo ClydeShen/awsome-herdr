@@ -1,6 +1,6 @@
-import { exec, notify, setShared, shared, window } from "herdr";
+import { exec, notify, setShared, shared } from "herdr";
 import { EDITORS } from "../files/model.js";
-import { pickDetectEditors, pickOpenInEditor } from "../files/shell.js";
+import { pickDetectEditors, pickOpenInEditor, shellPlatform } from "../files/shell.js";
 
 const FOUND = "awsome-viewer.editors";
 
@@ -10,7 +10,7 @@ export const editorId = (e) => e.bundle ?? e.exe;
 
 export const outsideMethods = {
   findEditors(cx, extra = []) {
-    const pick = pickDetectEditors(EDITORS, extra, window()?.platform);
+    const pick = pickDetectEditors(EDITORS, extra, shellPlatform());
     cx.spawn(async (cx) => {
       const found = [];
       if (pick.kind === "single") {
@@ -34,6 +34,6 @@ export const outsideMethods = {
   },
 
   openInEditor(editor, path) {
-    return this.outside(pickOpenInEditor(editor, path, window()?.platform), `open it in ${editor.name}`);
+    return this.outside(pickOpenInEditor(editor, path, shellPlatform()), `open it in ${editor.name}`);
   },
 };

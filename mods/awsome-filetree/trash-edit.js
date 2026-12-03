@@ -1,5 +1,6 @@
 import { InputState } from "gpui-base";
-import { readTextFile, writeTextFile, appHome, shared, notify, exec, window, openOverlay } from "herdr";
+import { readTextFile, writeTextFile, appHome, shared, notify, exec, openOverlay } from "herdr";
+import { filesPlatform } from "./host-os.js";
 import { CONFIRM, confirmHeight } from "./confirm.js";
 import { commitEdit } from "./editcommit.js";
 import { trashPlan, MESSAGES, validateName } from "./fileops.js";
@@ -113,7 +114,7 @@ export const trashEditMethods = {
 
   async trashRun(rels, cx, forget = false) {
     const ctx = this.ctx,
-      platform = window()?.platform,
+      platform = filesPlatform(ctx.on),
       done = [];
 
     const gone = (rel) => rels.some((d) => rel === d || rel.startsWith(d + "/"));

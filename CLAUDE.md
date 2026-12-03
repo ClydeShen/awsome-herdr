@@ -15,6 +15,7 @@ Load only what the current task requires:
 | UI changes, tokens, layout alignment, copy, keybindings | [`.agents/rules/ui-design-principles.md`](.agents/rules/ui-design-principles.md) |
 | Mod ownership, layout zones, shortcuts, open decisions | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Quality gates, live-sync, PRs, CI tooling | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| A new herdr-app or herdr-core release | [`.agents/skills/herdr-upgrade/SKILL.md`](.agents/skills/herdr-upgrade/SKILL.md) |
 
 ## Core Workflow
 

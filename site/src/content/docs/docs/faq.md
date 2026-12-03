@@ -40,7 +40,7 @@ Usually not for reading files and reviewing diffs, which is what awsome-herdr is
 
 ## Does it replace Herdr's built-in Files and Changes panels?
 
-In the `awsome` layout, yes: the Files and Changes zones of the side panel are filled by `awsome-filetree` and `awsome-changes`. The layout (`config/layouts/awsome.json`) is cloned from Herdr's own `main` layout, and the terminal panes and the top brand block still use Herdr's own `pane` and `workspace-chrome`. The installer adds the `awsome` layout next to your others and does not delete Herdr's. Switch back with `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS).
+In the `awsome` layout, yes: the Files and Changes zones of the side panel are filled by `awsome-filetree` and `awsome-changes`. The layout (`config/layouts/awsome.json`) is cloned from Herdr's own `main` layout, and the terminal panes still use Herdr's own `pane`. The installer adds the `awsome` layout next to your others and does not delete Herdr's. Switch back with `Ctrl+Shift+L` (`Cmd+Shift+L` on macOS).
 
 ## Why does Changes show at most 200 files?
 
