@@ -37,7 +37,7 @@
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/config-conventional": "^21.3.0",
     "dependency-cruiser": "^18.9.0",
     "eslint-plugin-sonarjs": "^4.2.3",
     "knip": "^6.49.0",
