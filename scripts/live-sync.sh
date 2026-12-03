@@ -48,7 +48,9 @@ for m in "$@"; do
   live="$home/mods/$m"
   backup="$home/backup/$m-$stamp"
   if [ -d "$live" ]; then
-    mkdir -p "$backup" && cp -R "$live/." "$backup/" || die "backup of $live failed"
+    if ! mkdir -p "$backup" || ! cp -R "$live/." "$backup/"; then
+      die "backup of $live failed"
+    fi
     echo "backup: $live -> $backup"
   fi
   mkdir -p "$live" || die "cannot create $live"
@@ -67,7 +69,9 @@ for m in "$@"; do
         fi ;;
     esac
     if ! cmp -s "mods/$m/$f" "$live/$f"; then
-      mkdir -p "$(dirname "$live/$f")" && cp "mods/$m/$f" "$live/$f" || die "copy of $f failed"
+      if ! mkdir -p "$(dirname "$live/$f")" || ! cp "mods/$m/$f" "$live/$f"; then
+        die "copy of $f failed"
+      fi
       echo "copied: mods/$m/$f"
     fi
   done < "$tmp/repo"
@@ -76,7 +80,9 @@ for m in "$@"; do
     (cd "$live" && find . -type f -name '*.js' ! -path './.cache/*' | sed 's|^\./||' | sort) > "$tmp/live-js"
     while IFS= read -r f; do
       if [ ! -f "mods/$m/$f" ]; then
-        mkdir -p "$(dirname "$backup/$f")" && mv "$live/$f" "$backup/$f" || die "cannot move $f to the backup"
+        if ! mkdir -p "$(dirname "$backup/$f")" || ! mv "$live/$f" "$backup/$f"; then
+          die "cannot move $f to the backup"
+        fi
         echo "moved to backup: $live/$f"
       fi
     done < "$tmp/live-js"

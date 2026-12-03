@@ -99,7 +99,7 @@ if command -v herdr-app >/dev/null 2>&1; then
     if herdr-app check "$HOME_DIR/mods/$m" >/dev/null 2>&1; then say "  ok   $m"; else say "  FAIL $m (run: herdr-app check $HOME_DIR/mods/$m)"; fi
   done
   say "Switching to the $LAYOUT layout"
-  herdr-app do layout.switch "{\"name\":\"$LAYOUT\"}" >/dev/null 2>&1 \
+  herdr-app "do" layout.switch "{\"name\":\"$LAYOUT\"}" >/dev/null 2>&1 \
     || say "  Herdr is not running; switch later with ctrl-shift-l (cmd-shift-l on macOS)."
 else
   say "herdr-app is not on PATH; open Herdr and switch layout with ctrl-shift-l (cmd-shift-l on macOS)."

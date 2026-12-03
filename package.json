@@ -28,7 +28,7 @@
     "deps": "depcruise -c .dependency-cruiser.cjs mods tests scripts",
     "unused": "knip --no-progress",
     "ui": "python scripts/ui-check.py",
-    "test": "node --test --test-reporter=dot tests/",
+    "test": "node --test --test-reporter=dot \"tests/**/*.test.mjs\"",
     "mods": "sh scripts/check-mods.sh",
     "check": "npm run lint && npm run deps && npm run unused && npm run ui && npm run test && npm run mods",
     "check:checks": "python scripts/check-checks.py",
