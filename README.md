@@ -98,6 +98,16 @@ Click any changed file to inspect it in Split or Inline diff mode. Hover `+` on 
 
 Press <kbd>Alt</kbd>+<kbd>~</kbd> anywhere to configure all 9 mods and inspect **Installed mods**. Settings write straight to each mod's `mod.json`, the live shortcut recorder writes directly to `keys.json`, and paired `awsome-dark` and `awsome-light` themes ship in `config/themes/`.
 
+### Themes: awsome-dark and awsome-light
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/themes-dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/themes-light.webp">
+  <img alt="Side-by-side diagonal split comparing awsome-dark and awsome-light themes inside Herdr" src="docs/assets/themes-light.webp">
+</picture>
+
+Both `awsome-dark` and `awsome-light` live in `config/themes/` and follow Herdr's light or dark appearance setting automatically.
+
 ### Workspace chrome: awsome-tabs, awsome-statusline, and awsome-menu
 
 | Mod | What it owns |
