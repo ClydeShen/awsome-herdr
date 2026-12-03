@@ -12,6 +12,8 @@ config:
       - p
       - a
       - sub
+      - picture
+      - source
   MD041: false
 ignores:
   - node_modules/**
