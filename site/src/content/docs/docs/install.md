@@ -1,13 +1,13 @@
 ---
 title: Install awsome-herdr
-description: Install awsome-herdr with one command on macOS, Linux, WSL, or Windows. It needs Herdr 0.1.16 or later, git, and python3, and backs up what it replaces.
+description: Install awsome-herdr with one command on macOS, Linux, WSL, or Windows. It needs Herdr 0.1.20 or later, git, and python3, and backs up what it replaces.
 ---
 
-Install awsome-herdr by running its installer, which copies the 9 mods, the `awsome` layout, and two themes into Herdr's config folder. It needs Herdr 0.1.16 or later, `git`, and `python3`.
+Install awsome-herdr by running its installer, which copies the 9 mods, the `awsome` layout, and two themes into Herdr's config folder. It needs Herdr 0.1.20 or later, `git`, and `python3`.
 
 ## What do I need first?
 
-- Herdr 0.1.16 or later. Launch it once so `~/.config/herdr-app` exists. The installer stops with an error if that folder is missing.
+- Herdr 0.1.20 or later. Launch it once so `~/.config/herdr-app` exists. The installer stops with an error if that folder is missing.
 - `git` to clone the repository.
 - `python3` to merge `keys.json` and `settings.json`.
 - On Windows, Git for Windows (Git Bash) and Python 3. The PowerShell command below runs the shell installer through Git Bash.

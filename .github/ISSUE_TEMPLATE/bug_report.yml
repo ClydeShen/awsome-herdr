@@ -25,7 +25,7 @@ body:
     attributes:
       label: Environment
       description: OS, Herdr version, and awsome-herdr commit hash
-      placeholder: "Windows 11 / Herdr 0.1.16 / commit abc1234"
+      placeholder: "Windows 11 / Herdr 0.1.20 / commit abc1234"
     validations:
       required: true
   - type: textarea

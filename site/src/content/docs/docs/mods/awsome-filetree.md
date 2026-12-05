@@ -1,9 +1,9 @@
 ---
 title: awsome-filetree
-description: awsome-filetree is a Herdr mod that adds a file explorer with Git status colors, +/- line counts, content search, and Trash with undo.
+description: awsome-filetree is a Herdr mod that adds a file explorer with Git status colors, +/- line counts, content search, Trash, and undo.
 ---
 
-awsome-filetree is a Herdr mod that adds a file explorer to Herdr's side panel, with Git status colors, `+/-` line deltas, content search, and Trash with undo. If you want more depth in the file panel, it adds Git colors, line deltas, and content search.
+awsome-filetree is a Herdr mod that adds a file explorer to Herdr's side panel, with Git status colors, `+/-` line deltas, content search, Trash, and undo. If you want more depth in the file panel, it adds Git colors, line deltas, and content search.
 
 <p class="shot"><img class="shot-dark" src="/awsome-herdr/media/shots/filetree-dark.webp" width="374" height="924" alt="The file tree with Git colors and change counts" loading="lazy" decoding="async" /><img class="shot-light" src="/awsome-herdr/media/shots/filetree-light.webp" width="374" height="924" alt="The file tree with Git colors and change counts" loading="lazy" decoding="async" /></p>
 
@@ -17,7 +17,7 @@ In the side panel, shown when you click **Files** in the top-right bar. It owns 
 - Filters entries as you type.
 - Has a **Search** view for full-text search across file contents.
 - Creates, renames, and drag-moves files inline.
-- Moves files to the Trash and undoes file operations.
+- Moves files to the Trash, and undoes a create, rename, or move.
 - Follows the focused terminal's folder, with shortcuts to go up or into a folder.
 - Uses file icons from [awsome-icons](/awsome-herdr/docs/mods/awsome-icons/).
 

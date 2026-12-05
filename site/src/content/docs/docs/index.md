@@ -9,7 +9,7 @@ If you keep VS Code open next to Herdr just to read files and review diffs, awso
 
 ## What is Herdr?
 
-[Herdr](https://herdr.dev/) is the terminal workspace that runs your coding agents in spaces and tabs. awsome-herdr is built for it: the mods load into Herdr, use its commands and `gpui-component` UI, and need Herdr 0.1.16 or later. awsome-herdr is a separate project and does not bundle Herdr.
+[Herdr](https://herdr.dev/) is the terminal workspace that runs your coding agents in spaces and tabs. awsome-herdr is built for it: the mods load into Herdr, use its commands and `gpui-component` UI, and need Herdr 0.1.20 or later. awsome-herdr is a separate project and does not bundle Herdr.
 
 ## Why awsome-herdr?
 
@@ -18,7 +18,7 @@ Herdr runs terminal coding agents well, and it already has Files and Changes pan
 - Keeping VS Code open just to read files and review diffs: [awsome-viewer](/awsome-herdr/docs/mods/awsome-viewer/) and [awsome-changes](/awsome-herdr/docs/mods/awsome-changes/) add a viewer, inline agent edits with Keep / Revert, Split and Inline diffs, line comments, and Finish review.
 - A long, flat sidebar once you have many spaces: [awsome-sidebar](/awsome-herdr/docs/mods/awsome-sidebar/) adds collapsible, drag-and-drop groups and a rail that folds narrow.
 - Changing shortcuts and settings by editing JSON: [awsome-config](/awsome-herdr/docs/mods/awsome-config/) opens on `Alt+~` with a live shortcut recorder.
-- A file panel with more depth: [awsome-filetree](/awsome-herdr/docs/mods/awsome-filetree/) adds Git colors, `+/-` line counts, content search, and Trash undo.
+- A file panel with more depth: [awsome-filetree](/awsome-herdr/docs/mods/awsome-filetree/) adds Git colors, `+/-` line counts, content search, and undo.
 - Theme contrast: the `awsome-dark` and `awsome-light` themes are checked against contrast floors of 4.5:1 for normal text, 4.0:1 for hover and selected text, and 3.0:1 for indicator bars.
 - Telemetry on by default: the installer sets `"telemetry": false` in Herdr's `settings.json`, only if you have not set it.
 
@@ -51,7 +51,7 @@ The `awsome` layout places the mods in four zones:
 | --- | --- |
 | [awsome-sidebar](/awsome-herdr/docs/mods/awsome-sidebar/) | Spaces in collapsible groups, branch and PR status, and the live Agents rail |
 | [awsome-tabs](/awsome-herdr/docs/mods/awsome-tabs/) | Draggable wrapping tab strip with Files / Git panel toggles |
-| [awsome-filetree](/awsome-herdr/docs/mods/awsome-filetree/) | File explorer with Git colors, `+/-` line deltas, content search, and Trash undo |
+| [awsome-filetree](/awsome-herdr/docs/mods/awsome-filetree/) | File explorer with Git colors, `+/-` line deltas, content search, and undo |
 | [awsome-icons](/awsome-herdr/docs/mods/awsome-icons/) | Material file icons and Phosphor UI icons shared by the other mods |
 | [awsome-viewer](/awsome-herdr/docs/mods/awsome-viewer/) | Code editor, Preview column, Markdown preview, and inline agent edits |
 | [awsome-changes](/awsome-herdr/docs/mods/awsome-changes/) | Git staging, commit history, diff review, and conflict resolution |

@@ -7,7 +7,7 @@ Short answers to the questions people ask before installing awsome-herdr.
 
 ## Do I need Herdr to use awsome-herdr?
 
-Yes. awsome-herdr is a set of Herdr mods and needs Herdr 0.1.16 or later. Launch Herdr once before installing so `~/.config/herdr-app` exists.
+Yes. awsome-herdr is a set of Herdr mods and needs Herdr 0.1.20 or later. Launch Herdr once before installing so `~/.config/herdr-app` exists.
 
 ## Will awsome-herdr overwrite my Herdr setup?
 
@@ -15,7 +15,7 @@ No. Replaced mod, layout, and theme files move into `~/.config/herdr-app/.awsome
 
 ## Does awsome-herdr send data anywhere?
 
-No. The mods run locally with no background telemetry or external API calls. The only network request is `curl` fetching a remote image URL inside a Markdown preview in [awsome-viewer](/awsome-herdr/docs/mods/awsome-viewer/). Clicked links open in your default browser. The mods call `git`, `hc`, a shell, and your OS file manager.
+No. The mods run locally with no background telemetry. Clicked links open in your default browser. The mods call `git`, `hc`, a shell, and your OS file manager.
 
 ## Does awsome-herdr work on Windows?
 

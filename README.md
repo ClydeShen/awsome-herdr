@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0F172A.svg?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/ClydeShen/awsome-herdr/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/ClydeShen/awsome-herdr/actions/workflows/ci.yml)
-[![Herdr](https://img.shields.io/badge/Herdr-0.1.16%2B-1E293B.svg?style=flat-square)](https://herdr.dev/)
+[![Herdr](https://img.shields.io/badge/Herdr-0.1.20%2B-1E293B.svg?style=flat-square)](https://herdr.dev/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-334155.svg?style=flat-square)](#install)
 [![Mods](https://img.shields.io/badge/Mods-9%20Coordinated-A16207.svg?style=flat-square)](#layout)
 
@@ -58,7 +58,7 @@ Spaces sit in collapsible drag-and-drop groups with branch and PR status inline.
   <img alt="awsome-filetree directory tree with Git status colors, line deltas, and Material icons" src="docs/assets/filetree-light.webp">
 </picture>
 
-Modified and untracked files show by color and `+/-` line counts, while a clean repository collapses into a single status bar. Filter entries as you type, search file contents from the Search view, create/rename/drag-move inline, and undo accidental Trash deletes with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. File and UI icons come from `awsome-icons` (Material file icons plus Phosphor SVGs shared by path across sibling mods).
+Modified and untracked files show by color and `+/-` line counts, while a clean repository collapses into a single status bar. Filter entries as you type, search file contents from the Search view, create/rename/drag-move inline, and undo a create, rename, or move with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. File and UI icons come from `awsome-icons` (Material file icons plus Phosphor SVGs shared by path across sibling mods).
 
 ### awsome-viewer
 
@@ -118,7 +118,7 @@ Both `awsome-dark` and `awsome-light` live in `config/themes/` and follow Herdr'
 
 ## Install
 
-Requires **Herdr 0.1.16+** (launch it once so `~/.config/herdr-app` exists), `git`, and `python3`. On Windows, run the shell script from **Git Bash** with `python3` on `PATH`.
+Requires **Herdr 0.1.20+** (launch it once so `~/.config/herdr-app` exists), `git`, and `python3`. On Windows, run the shell script from **Git Bash** with `python3` on `PATH`.
 
 ### Ask your coding agent
 
@@ -173,13 +173,15 @@ cd awsome-herdr
 The `awsome` layout coordinates 9 modular `awsome-*` mods across four zones:
 
 ```text
-+------------------+-----------------------+------------------------------------------+
-|                  |  Files / Changes      |  awsome-tabs (bar + Files/Git toggle)    |
-|  awsome-sidebar  |  (awsome-filetree /   +----------------------+-------------------+
-|  Spaces, Groups  |   awsome-changes)     |  Terminals / Editor  |  Preview Column   |
-|  & Agents        |                       |  (awsome-viewer)     |  (awsome-viewer)  |
-+------------------+-----------------------+----------------------+-------------------+
-|  Sidebar Footer  |  awsome-statusline (Machine, Branch, Agent, Editor, Settings)    |
++------------------+------------------------------------------------------------------+
+|  Brand           |  awsome-tabs (tab strip + Files/Git toggle)                      |
++------------------+-----------------------+-------------------+----------------------+
+|  awsome-sidebar  |  Files / Changes      |  Preview Column   |  Terminals / Editor  |
+|  Spaces, Groups  |  (awsome-filetree /   |  (awsome-viewer,  |  (active tab panes,  |
+|  & Agents        |   awsome-changes)     |   hidden until    |   awsome-viewer)     |
+|                  |                       |   opened)         |                      |
++------------------+-----------------------+-------------------+----------------------+
+|  Sidebar Footer  |  awsome-statusline (Machine, Branch, Agents, Editor, Settings)   |
 +------------------+------------------------------------------------------------------+
 ```
 
@@ -220,7 +222,7 @@ Every shortcut below can be recorded in `awsome-config` (<kbd>Alt</kbd>+<kbd>~</
 
 ## Constraints and security
 
-These mods run locally with no background telemetry or external API calls. The only network request happens when `awsome-viewer` fetches a remote image URL inside a Markdown preview via `curl`, and clicked links open in your default browser.
+These mods run locally with no background telemetry.
 
 Background Git polling uses read-only commands with `--no-optional-locks`. Write operations run only on explicit actions, with confirmation prompts on destructive steps. Mods invoke `git`, `sh`/`cmd`, `hc` (to send file paths or diff reviews to agents), and your OS file manager. `config/settings.merge.json` sets `"telemetry": false` if unset; delete that file before running `./install.sh` if you prefer Herdr's default.
 
