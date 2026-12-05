@@ -30,7 +30,8 @@
     "ui": "python scripts/ui-check.py",
     "test": "node --test --test-reporter=dot \"tests/**/*.test.mjs\"",
     "mods": "sh scripts/check-mods.sh",
-    "check": "npm run lint && npm run deps && npm run unused && npm run ui && npm run test && npm run mods",
+    "gallery": "node scripts/gallery.mjs",
+    "check": "npm run lint && npm run deps && npm run unused && npm run ui && npm run test && node scripts/gallery.mjs --check && npm run mods",
     "check:checks": "python scripts/check-checks.py",
     "commitmsg": "commitlint --config commitlint.config.mjs --edit",
     "sync": "sh scripts/live-sync.sh"

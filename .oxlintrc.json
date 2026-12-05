@@ -29,7 +29,8 @@
     "**/node_modules/**",
     "mods/awsome-viewer/files/detect-indent.js",
     "mods/awsome-tabs/123/**",
-    "site/**"
+    "site/**",
+    "gallery/**"
   ],
   "rules": {
     "no-undef": "error",

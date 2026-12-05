@@ -8,6 +8,9 @@ if [ ! -d node_modules ]; then
   echo "pre-commit: node_modules is missing. run: npm install" >&2
   exit 1
 fi
+# gallery/ is build output (scripts/gallery.mjs): regenerate it from mods/ and config/ and stage it, so nobody edits it by hand.
+node scripts/gallery.mjs >/dev/null || exit 1
+git add -A gallery || exit 1
 if ! npm run --silent check; then
   echo "pre-commit: a check failed; commit refused. Fix it, then commit again (see the scripts in package.json)." >&2
   exit 1
