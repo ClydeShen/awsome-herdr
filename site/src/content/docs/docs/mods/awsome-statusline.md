@@ -13,7 +13,7 @@ Along the bottom edge, to the right of the sidebar footer. It combines Herdr hos
 
 ## What does awsome-statusline show?
 
-- Machine info.
+- A machine chip. Clicking it lists the address, user, and password hint the Herdr phone app needs to connect to this computer.
 - The current branch.
 - Agent status counts.
 - The Git sync state, published by awsome-changes.

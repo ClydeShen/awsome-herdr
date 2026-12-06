@@ -51,8 +51,10 @@ export function tidy(entries) {
 
 export { keyFor };
 
+const pickable = (e) => Boolean(e) && e !== "-" && !e.title && !e.disabled && !e.static;
+
 function liveIndices(list) {
-  return list.map((e, i) => (e !== "-" && !e.title && !e.disabled ? i : -1)).filter((i) => i >= 0);
+  return list.map((e, i) => (pickable(e) ? i : -1)).filter((i) => i >= 0);
 }
 
 function stepIndex(list, at, down) {
@@ -70,7 +72,7 @@ export function menuKey(entries, at, key, run, close) {
   }
   if (key === "enter") {
     const e = entries[at];
-    if (e && e !== "-" && !e.title && !e.disabled) run(e);
+    if (pickable(e)) run(e);
     return at;
   }
   if (key !== "up" && key !== "down") return null;
@@ -100,7 +102,7 @@ export function menuNav(state, entries, key, run, close) {
     }
     if (key === "enter" || key === "right") {
       const e = sub[state.subAt];
-      if (e && e !== "-" && !e.title && !e.disabled) run(e);
+      if (pickable(e)) run(e);
       return true;
     }
     return false;
@@ -119,14 +121,14 @@ export function menuNav(state, entries, key, run, close) {
     state.subAt = liveIndices(e.submenu)[0] ?? -1;
     return true;
   }
-  if (key === "enter" && e && e !== "-" && !e.title && !e.disabled) {
+  if (key === "enter" && pickable(e)) {
     run(e);
     return true;
   }
   return false;
 }
 
-export function menuView({ id, entries, at, run, t: given, open = null, subAt = -1, onOpen, onDismiss, onSize }) {
+export function menuView({ id, entries, at, run, t: given, open = null, subAt = -1, onOpen, onHover, hovered = null, onDismiss, onSize, bottom = 0 }) {
   const t = given ?? theme();
   const dangerBg = alpha(t.blocked, darkTheme(t) ? 0.2 : 0.1);
   const box = (bid, list, cursor, inner) =>
@@ -153,7 +155,8 @@ export function menuView({ id, entries, at, run, t: given, open = null, subAt = 
               if (e.title)
                 return div().h(MENU.title).flex_none().flex().items_center().px(MENU.px).text_size(11).font_medium().text_color(t.muted).child(e.title);
               const hot = e.danger ? dangerBg : t.hover;
-              const lit = (i === cursor && !e.disabled) || (inner && e.submenu && e.id === open);
+              const lit = !e.static && ((i === cursor && !e.disabled) || (inner && e.submenu && e.id === open));
+              const keys = e.hoverKeys && (lit || e.id === hovered) ? e.hoverKeys : e.keys;
               return h_flex()
                 .id(`${bid}-${e.id}`)
                 .h(MENU.row)
@@ -162,17 +165,18 @@ export function menuView({ id, entries, at, run, t: given, open = null, subAt = 
                 .gap(MENU.gap)
                 .items_center()
                 .rounded(MENU.itemRadius)
-                .text_color(e.danger ? t.blocked : t.foreground)
+                .text_color(e.static ? t.muted : e.danger ? t.blocked : t.foreground)
                 .when(Boolean(e.disabled), (el) => el.opacity(0.5))
-                .when(!e.disabled, (el) =>
+                .when(!e.disabled && !e.static, (el) =>
                   el
                     .cursor_pointer()
                     .hover((s) => s.bg(hot))
                     .on_click((_ev, cx) => (e.submenu ? onOpen?.(e.id, cx) : run(e, cx))),
                 )
-                .when(Boolean(inner && onOpen), (el) =>
+                .when(Boolean(!e.static && ((inner && onOpen) || (e.hoverKeys && onHover))), (el) =>
                   el.on_hover((h, cx) => {
-                    if (h && !e.disabled) onOpen(e.submenu ? e.id : null, cx);
+                    if (inner && h && !e.disabled) onOpen?.(e.submenu ? e.id : null, cx);
+                    if (e.hoverKeys) onHover?.(e.id, h, cx);
                   }),
                 )
                 .when(lit, (el) => el.bg(hot))
@@ -187,9 +191,16 @@ export function menuView({ id, entries, at, run, t: given, open = null, subAt = 
                           .text_color(e.danger ? t.blocked : t.muted)
                       : div().w(MENU.icon).flex_none(),
                 )
-                .child(div().flex_1().min_w(0).truncate().child(e.label))
+                .child(
+                  div()
+                    .flex_1()
+                    .min_w(0)
+                    .truncate()
+                    .when(Boolean(e.mono), (el) => el.font_family("JetBrains Mono"))
+                    .child(e.label),
+                )
                 .when(Boolean(e.submenu), (el) => el.child(svg("mods/awsome-icons/ui/caret-right.svg").size(14).flex_none().text_color(t.muted)))
-                .when(Boolean(e.keys && !e.submenu), (el) => el.child(div().flex_none().ml(16).text_size(MENU.keys).text_color(t.dim).child(e.keys)));
+                .when(Boolean(keys && !e.submenu), (el) => el.child(div().flex_none().ml(16).text_size(MENU.keys).text_color(t.dim).child(keys)));
             }),
           ),
       );
@@ -201,7 +212,7 @@ export function menuView({ id, entries, at, run, t: given, open = null, subAt = 
   return div()
     .id(id)
     .w(frame.width)
-    .h(frame.height)
+    .h(bottom || frame.height)
     .relative()
     .when(Boolean(onSize), (el) => el.on_size_change((size, cx) => onSize(size, cx)))
     .on_mouse_down("left", (_e, cx) => onDismiss?.(cx))
@@ -209,7 +220,8 @@ export function menuView({ id, entries, at, run, t: given, open = null, subAt = 
       div()
         .absolute()
         .left(0)
-        .top(0)
+        .when(bottom, (el) => el.bottom(0))
+        .when(!bottom, (el) => el.top(0))
         .child(box(`${id}-main`, entries, at, true)),
     )
     .when(Boolean(sub), (el) =>

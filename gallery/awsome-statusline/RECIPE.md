@@ -32,11 +32,12 @@ Statuses
 Clicks
 
 - A chip with no `choices`: writes `{item:"<mod>.<id>", at: now}` to the shared key `awsome-statusline.click`; the mod that owns the item decides what that means (for example `awsome-changes.sync` opens its sync or publish prompt).
-- A chip with `choices` (for example Indentation, Line endings): opens an `awsome-menu` popup, scope `statusline`, at the pointer, listing the choices under the item's tooltip as title, with a check icon on the checked one. Picking one comes back to this mod as a request in `awsome-statusline.requests` and is re-published as `{item, choice, at}` on `awsome-statusline.click`.
+- A chip with `choices` (for example Indentation, Line endings): opens an `awsome-menu` popup, scope `statusline`, above the bar (its bottom edge on the bar's top edge, left edge at the pointer, menu aligned to the bottom of its frame), listing the choices under the item's tooltip as title, with a check icon on the checked one. Picking one comes back to this mod as a request in `awsome-statusline.requests` and is re-published as `{item, choice, at}` on `awsome-statusline.click`.
 - Branch (only when `awsome-changes` is installed): writes `{kind:"checkout"}` into `awsome-changes.requests`; the `awsome-changes` panel view reads it while it is drawn and opens its branch picker.
 - Command hint: `app.palette`.
-- Machine and Agents are not clickable (they only show a tooltip).
-- Right-click anywhere on the bar: opens a menu titled "Status bar" listing every item (Machine, Branch, Agents, every chip, Command hint) with a check icon on the visible ones. Choosing one toggles it; the list of hidden item keys is the shared key `awsome-statusline.hidden`.
+- Machine: always a button (hover `hover` background and `foreground` text, tooltip `<machine or This computer · folder>, Connect a phone…`). It opens an `awsome-menu` popup, scope `machine`, above the bar like every statusline popup, about THIS computer even when the active space is remote: the title "Connect the Herdr phone app", then rows that share one icon column, one value column and one right caption column: one row per address (Tailscale first with a globe, then Local network with a wifi icon), the login user, and a static password row (lock icon, caption "Password"); only when the SSH server is off a separator, a static "SSH server is off" row with a red warning icon, and a row that copies the command to turn it on (caption "PowerShell (admin)" or "Terminal (sudo)"; on macOS a static "Settings > Sharing > Remote Login" row instead). Addresses and the user are in the mono font. Clicking a row copies its value; hovering it (or the keyboard cursor) changes its caption to "Copy". Static rows are muted, not clickable and skipped by the arrow keys. The lookup is one `exec` per open.
+- Agents is not clickable (it only shows a tooltip).
+- Right-click anywhere on the bar: opens a menu titled "Status bar" listing every item (Machine, Branch, Agents, every chip, Command hint) with a check icon on the visible ones. Choosing one toggles it. Like the other statusline popups, it opens above the bar; the list of hidden item keys is the shared key `awsome-statusline.hidden`.
 
 Narrow window
 
@@ -61,7 +62,7 @@ Updates
 
 ## Watch out
 
-- **No programs are run and no network is used.** One file outside its folder is read: `<appHome>/mods/awsome-changes/mod.json`, to decide whether the Branch chip is a button.
+- **Each Machine menu open runs one program.** It runs `powershell.exe` on Windows and `sh` on macOS and Linux to read this computer's addresses, login user and SSH server state; no network is used. One file outside its folder is read: `<appHome>/mods/awsome-changes/mod.json`, to decide whether the Branch chip is a button.
 - **Hard dependency on `awsome-menu` for menus.** Chips with `choices` and the right-click "Status bar" menu both call `openOverlay({mod:"awsome-menu", ...})`. Without that mod Herdr cannot load the overlay's mod (its load error is `no mod folder ~/.config/herdr-app/mods/awsome-menu`), so no menu appears for these two; the bar itself, plain chips and the hint still work. Because hiding items is only possible through that menu, a bar without `awsome-menu` cannot hide items.
 - **Without `awsome-changes`:** no Sync chip, and the Branch chip is plain text with no click. Nothing breaks.
 - **Without `awsome-viewer`:** no editor chips; the bar shows Machine, Branch, Agents and the hint.
