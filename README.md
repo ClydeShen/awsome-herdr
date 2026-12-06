@@ -113,7 +113,7 @@ Both `awsome-dark` and `awsome-light` live in `config/themes/` and follow Herdr'
 | Mod | What it owns |
 | :--- | :--- |
 | `awsome-tabs` | Draggable wrapping tab strip, auto-named tabs, and the top-right **Files** / **Git** panel toggles with per-space panel memory. |
-| `awsome-statusline` | Bottom bar combining machine info, a clickable branch picker, agent status counts, Git sync state, and active editor indicators (line:col, indent, encoding, EOL, wrap). |
+| `awsome-statusline` | Bottom bar combining machine info, the current branch, agent status counts, Git sync state, and active editor indicators (line:col, indent, encoding, EOL, wrap). |
 | `awsome-menu` | Workspace overlay host for the `+` terminal/agent/worktree launcher, space/group/agent/statusline menus, appearance color/icon picker, and shared confirm dialogs. |
 
 ## Install
@@ -192,7 +192,7 @@ The `awsome` layout coordinates 9 modular `awsome-*` mods across four zones:
 | `awsome-menu` | Workspace overlay host for the `+` terminal/agent/worktree launcher, space/group/agent/statusline menus, appearance picker, and confirm dialogs | New |
 | `awsome-changes` | Git staging, commit history lane graph, branch/stash/remote/conflict ops, AI commit messages, and inline diff review (`limits.files: 200`) | `better-changes` (`munza/herdr-mods`) |
 | `awsome-viewer` | Code editor, diff and file tabs, inline AI edit (<kbd>Ctrl</kbd>+<kbd>K</kbd>), Markdown preview, and Preview column with hot-exit drafts | `better-files` (`munza/herdr-mods`) |
-| `awsome-statusline` | Bottom bar combining machine info, clickable branch picker, agent counts, Git sync state, and editor indicators | New, from Herdr `workspace-status` |
+| `awsome-statusline` | Bottom bar combining machine info, current branch, agent counts, Git sync state, and editor indicators | New, from Herdr `workspace-status` |
 | `awsome-filetree` | File explorer with Git status colors, `+/-` line deltas, content search, trash/undo, and viewer integration | `filetree` ([`cybertron288/herdr-mods`](https://github.com/cybertron288/herdr-mods)) |
 | `awsome-config` | Unified settings dialog (<kbd>Alt</kbd>+<kbd>~</kbd>) writing mod settings to `mod.json` and shortcuts directly to `keys.json` | `better-config` (`munza/herdr-mods`) |
 | `awsome-icons` | Material file icon pack and Phosphor UI SVGs shared by path across sibling mods | `better-icons` (`munza/herdr-mods`) |

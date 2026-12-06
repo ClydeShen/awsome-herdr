@@ -14,7 +14,7 @@ Along the bottom edge, to the right of the sidebar footer. It combines Herdr hos
 ## What does awsome-statusline show?
 
 - Machine info.
-- A clickable branch picker. Clicking it asks [awsome-changes](/awsome-herdr/docs/mods/awsome-changes/) to open the checkout picker.
+- The current branch.
 - Agent status counts.
 - The Git sync state, published by awsome-changes.
 - Editor indicators from [awsome-viewer](/awsome-herdr/docs/mods/awsome-viewer/): line and column, indent, encoding, EOL, and wrap.
