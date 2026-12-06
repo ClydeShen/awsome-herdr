@@ -1,0 +1,5 @@
+# RECIPE.md is a Herdr brief (herdr-app defaults/AGENTS.md): exact UI text,
+# so a code span may start or end with a space. No HTML in a brief.
+default: true
+MD013: false
+MD038: false

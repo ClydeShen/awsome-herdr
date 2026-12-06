@@ -31,6 +31,7 @@ Folded rail (sidebar narrower than 160px): the brand row drops the logo, name an
 ## How it behaves
 
 Statuses
+
 - working: dot pulses between opacity 0.35 and 1 over 1200ms, elapsed time on the right. Counts as urgency 2.
 - blocked: red dot and `needs you`. A blocked agent also puts an 8px dot (tooltip "An agent needs you") on its space row and its group header. Urgency 4, listed first in Priority sort. A space is marked blocked when Herdr reports its status as blocked.
 - done: green dot, `done`. Urgency 3.
@@ -38,9 +39,11 @@ Statuses
 - The elapsed time counts from the agent's own `since`, otherwise from when this mod first saw its current status (kept in `localStorage`, entries older than 30 days dropped). The list redraws every 30s while the window is active.
 
 Brand row
+
 - Search button: `mod.open` the shipped `picker` mod. Toggle button: if the sidebar is wide, it remembers the width in the shared key `sidebar.width`, then either folds to a rail (`layout.resize` `sidebar` to 44px, 76px on macOS) or, when the layout option `sidebar_button` is `hide`, runs `layout.hide` on `sidebar`. If already narrow it resizes back to the remembered width (268 if none). On macOS the toggle is not drawn in the rail.
 
 Spaces
+
 - Click: `space.select`. Right-click: opens the `awsome-menu` popup (scope `space`, or scope `spaces` for a multi selection) at the size `awsome-menu` last published.
 - Multi select: Ctrl-click (Cmd on macOS) toggles a space; Shift-click selects the range from the anchor, only among spaces on the same machine. Esc clears. Selected rows (two or more) get the `selected` background.
 - Drag and drop (only when sort is Manual): press and move 6px to start. A 2px `accent` line shows the drop position; dropping on a group header, or between rows of a group, joins that group; dropping between top-level rows removes the space from its group. Linked worktrees nested under a main space are not draggable on their own. Esc cancels. Dragging a group header moves the whole group. Moves are applied with `space.move {id,index}`. Drops across machines are refused.
@@ -53,6 +56,7 @@ Spaces
 - Remote machines: shown when `hc machine ls --json` lists non temporary machines (refreshed every 15s while the window is in front). A header click folds that machine (remembered in `localStorage`). The header "+" runs `space.new {machine}`. Not-connected machines show their state in words; `needs_login` shows `needs a login: run hc machine login <name>` with a Copy button; a machine whose core was replaced shows "Connect", which runs `hc machine rm <name>` then `hc machine add ... --name <name>`; a machine that stops agents on logout shows a `⚠` that opens the `machine-add` dialog (560px). An empty machine shows "New space there". In the rail, clicking a header of a machine that needs login opens `app.settings` at section `machines`.
 
 Agents
+
 - Click a row: `pane.focus {pane}`. Right-click: `awsome-menu` popup (scope `agent`). Hover shows a pin button (tooltip "Pin to the top" or "Unpin") that runs `terminal.pin {terminal, pinned}`; pinned agents form a "Pinned" group at the top in every sort.
 - Sort menu: Priority, Grouped by space (default), Grouped by main space (uses the shared key `awsome-sidebar.space-parents`, which the Spaces list writes), Grouped by prefix (prefix like `ABC-123` or `ABC-fix` found in the space or tab name, shown as `ABC-`; others under "No prefix"). Saved in `agents.sort`. The order shown is also passed to Herdr with `setAgentOrder`.
 - Group header click folds. A folded group shows a dot for its most urgent status (not in Priority sort) and a tooltip such as `2 working · 1 needs you`.
@@ -61,16 +65,19 @@ Agents
 - Rail: click `pane.focus`, tooltip `<name> · <status>`, right-click agent menu.
 
 Footer
+
 - Settings: `app.settings`. Mod settings: `mod.open awsome-config`, shown only when `mods/awsome-config/mod.json` exists. Add machine: `mod.open machine-add`. Tooltips append the bound key when one is bound (for example `Mod settings (Alt+~)`), and `· Update ready` on Settings when an update is ready.
 
 ## Built from
 
 Layout (the sidebar expects these node ids):
+
 - `sidebar`: a `column`, `size.px` 268, `min` 44, `max` 480, `background: "chrome"`, `resizable: false`. The mod reads its `size.px` to decide folded (< 160).
 - Children: `brand` (block, mod `awsome-sidebar`, props `{view:"brand"}`, `size.px` 46, `window_drag: true`), `sidebar-lists` (column) holding `spaces` (block, mod `awsome-sidebar`, no props, weight 1, min 90) and `agents` (block, props `{view:"agents"}`, weight 1, min 90), and `sidebar-footer` (block, props `{view:"footer"}`, `size.px` 32).
 - Layout options read through `layoutOptions()`: `sidebar_button` (`rail` | `hide`, default `rail`), `space_marks` (`color` | `letter`, default `color`), `helpers` (`show` | `folded`, default `show`). `layoutOptions()` always returns an object (empty when the layout declares none, and only declared keys otherwise), so an undeclared option reads as `undefined` and the mod behaves as the default: `undefined` is not `hide`, `letter` or `folded`.
 
 Mod `awsome-sidebar` (`mod.json`: `place: "none"`, no overlay; one `View` class, `props.view` selects `brand`, `agents`, `footer`, anything else is the Spaces list).
+
 - Settings in `mod.json` under `settings`: `pull_request_status` (boolean, default `true`, needs GitHub CLI `gh`), `agent_name` (`tab` | `title`, default `tab`). Read with `readTextFile` from `<appHome>/mods/awsome-sidebar/mod.json`; unknown keys or wrong types are logged with `console.warn` and ignored. If `awsome-config` is installed it edits these through the schema in `mod.schema.json`.
 - Shipped Herdr mods and assets used: `picker` (search), `machine-add` (Add machine and the logout warning), `workspace-chrome` icons `search.svg` and `sidebar.svg`, the image `frame/welcome/herdr.png`. Other mods: `awsome-menu` (popups), `awsome-config` (Mod settings button), `awsome-icons` (`mods/awsome-icons/ui/<icon>.svg` for custom space icons).
 - Own art in `mods/awsome-sidebar/icons/`: arrow-down-a-z, branch, check, chevron-down, chevron-right, clock, closed, draft, git-branch, grip-vertical, layers, merged, monitor, panel-right, pin-off, pin, plus, pull-request, server, settings, sliders, spinner, tag (23 monochrome SVGs, tinted by `text_color`).

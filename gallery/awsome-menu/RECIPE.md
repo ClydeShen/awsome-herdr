@@ -16,43 +16,49 @@ Everything is drawn with the active theme tokens: `popover` background, `border`
 - **Space menu** (right-click a space): the same list as the "+" menu, followed by Rename (with its bound key as hint), Appearance…, Group (submenu), "Reveal in File Explorer" / "Reveal in Finder" / "Open in file manager", Copy path, and a red "Close space…".
 - **Several spaces:** Appearance…, Group, Copy path, red "Close N spaces…".
 - **Group menu:** Rename, Appearance…, Collapse or Expand, separator, Ungroup.
-- **Agent menu:** Focus, optionally "Open in its own tab", Rename pane, Pin or Unpin, optionally "Send back to <parent>", "Copy working directory", red "Close agent…".
+- **Agent menu:** Focus, optionally "Open in its own tab", Rename pane, Pin or Unpin, optionally "Send back to `<parent>`", "Copy working directory", red "Close agent…".
 - **Status bar item menu:** a title row and the item's choices, with a check icon on checked ones.
 - **Appearance picker:** a 7 column grid of 31px cells (rounded 7). First row: a "Default (no color)" cell (14px hollow circle with a `border` outline) and the six hue swatches (14px filled circles: teal `#22a99a`, orange `#e3814f`, blue `#5b8def`, purple `#8b7cf6`, green `#3fae6a`, pink `#d9649a`; the current one has a 2px `foreground` ring). A separator, then four rows holding 28 icons (14px): folder, code, terminal window, globe, database, server, cloud, rocket, flask, bug, book, shield, CPU, robot, cube, package, wrench, settings, chart, lightning, star, house, briefcase, paint brush, game controller, git branch, lock, chat. The current icon cell has `selected` background. Tooltips name each cell. For a group, only the color row is shown; for spaces that belong to a group, the color row is hidden and only icons show.
-- **Confirm dialog:** 420px wide, 18px padding, 8px radius. A 15px semibold title ("Close 3 spaces?" or "Close <agent>?"), an optional bordered list of up to 8 names in mono (then "+N more" with the rest as tooltip), an optional note in `muted`, and a bottom row: flexible gap, "Cancel" (`raised`), and the action button ("Close spaces" or "Close agent") filled with `blocked`, 32px high.
+- **Confirm dialog:** 420px wide, 18px padding, 8px radius. A 15px semibold title ("Close 3 spaces?" or "Close `<agent>`?"), an optional bordered list of up to 8 names in mono (then "+N more" with the rest as tooltip), an optional note in `muted`, and a bottom row: flexible gap, "Cancel" (`raised`), and the action button ("Close spaces" or "Close agent") filled with `blocked`, 32px high.
 
 ## How it behaves
 
 Opening and closing
+
 - Opened by other mods with `openOverlay({mod:"awsome-menu", kind:"popup", frame:"none", ...})`; the confirm dialogs are `kind:"dialog"`. `props.scope` picks the content: `plus` (default when unknown), `space`, `spaces`, `group`, `agent`, `statusline`, `looks`, `close`, `killagent`. Herdr's `mod.open {name}` takes no props, so `mod.open:awsome-menu` would only show the `plus` scope at the `mod.json` size (300x620).
 - Esc closes. A click outside the card closes (the root swallows left mouse down and dismisses; the card stops propagation).
 - Choosing a row first closes the popup, then runs its action.
 - The mod measures its content and publishes the size per scope in the shared key `awsome-menu.size`; callers read that to size the next popup. Measured size is also written to `awsome-menu.rendered`. Without a previous measurement callers fall back to their defaults (`plus` 300x480, `space` 300x620, `spaces` 220x140, `group` 200x160, `agent` 260x300).
 
 Keyboard
+
 - Up/Down move the highlight over live rows (skipping titles, separators and disabled rows, wrapping). Enter runs the row. Right or Enter on a submenu row opens it and puts the highlight on its first live row; Left or Esc closes the submenu; Esc again closes the popup.
 - In the "+" and space menus, digits `1` to `9` run the installed agent that carries that digit (the digit is shown as the hint).
 - Picker: arrow keys move over the grid (left/right by one, up/down by 7), Enter picks, Esc closes. Confirm dialogs: Enter confirms, Esc cancels.
 - Hovering a submenu row opens its submenu; hovering an enabled plain row closes the open submenu. Hover only tints the row under the pointer; it does not move the keyboard highlight.
 
 "+" and space menus
+
 - Terminals: the shells found on the machine of the space. A terminal row runs `tab.new` with `{name, space, argv}`; the default shell (hint "Default") runs `tab.new {space}`. While discovery runs, a disabled "Looking for shells…" row shows.
   - Windows: `PowerShell 7` (`pwsh`), `Windows PowerShell`, `Command Prompt`, `Git Bash` (`bash.exe --login -i` from a `git` path), and each WSL distro (hint "WSL", docker-desktop distros skipped). The first found is the default.
   - Linux, macOS, WSL and remote machines: each shell from `/etc/shells`, de-duplicated by name, the one equal to `$SHELL` first and marked "Default". If none is found, a single "Default terminal".
-- Agents: the agents Herdr knows (`knownAgents`) that are installed, each with its logo, run as `tab.new {name, space, argv}`. Not installed agents sit in "More agents" as disabled rows with the reason "<name> is not installed" and hint "Not installed". While loading: "Checking installed agents…".
+- Agents: the agents Herdr knows (`knownAgents`) that are installed, each with its logo, run as `tab.new {name, space, argv}`. Not installed agents sit in "More agents" as disabled rows with the reason "`<name>` is not installed" and hint "Not installed". While loading: "Checking installed agents…".
 - "New worktree…" opens the shipped `worktree` mod as a 460x280 dialog with props `{space, folder, action:"new"}`; "Open worktree…" opens it at 560x480 with `action:"open"`. Both are disabled with the reason "Not a Git repository" (or "Checking Git…") unless `git rev-parse --is-inside-work-tree` succeeds in the space's folder.
 - Space scope extras: Rename runs `space.rename`; Appearance… opens the picker next to the pointer; Group submenu lists the groups of the same machine (check icon on the current one), "New group…", and "Remove from group" when applicable, and is disabled with "The spaces are on different machines" for a mixed selection; Reveal runs the OS file manager (`explorer.exe`, `open`, `xdg-open`, or `explorer.exe` through `wslpath` under WSL) and is disabled for remote spaces or spaces without a folder; Copy path writes the folder to the clipboard and shows a 2s "Copied" toast; Close space… runs `space.close {id}`.
 - Which folder: the cwd of the first pane of the space that has one, else the space folder.
 
 Spaces, groups, looks, close
+
 - Group, Rename, Appearance on a group, Collapse/Expand, Ungroup, and every Appearance pick do not change state here; they write a request to `awsome-sidebar.requests` (`join`, `newGroup`, `rename`, `fold`, `ungroup`, `groupColor`, `look`) which the sidebar acts on. Picking an icon that every selected space already has clears it.
 - "Close N spaces…" opens the confirm dialog; its note, when any tab of the chosen spaces is working or blocked, reads "N agents are still working." ("1 agent is still working."). Confirming runs `space.close {id, confirmed:true}` for each space.
 - Copy path for several spaces copies one path per line and toasts "N paths".
 
 Agent menu
-- Focus: `agent.focus {terminal}`. Open in its own tab (only for a helper that has no pane): `terminal.keep {terminal, place:"tab"}`. Rename pane: `pane.rename {pane}` (disabled with "It has no pane to rename" without a pane). Pin/Unpin: `terminal.pin {terminal, pinned}`. Send back to <parent> (helper with a pane): `terminal.park {terminal}`. Copy working directory: clipboard plus toast. Close agent…: `terminal.kill {terminal}` directly when idle or done; when working or blocked a confirm dialog first says "It is working. Closing stops it." or "It needs you. Closing stops it.".
+
+- Focus: `agent.focus {terminal}`. Open in its own tab (only for a helper that has no pane): `terminal.keep {terminal, place:"tab"}`. Rename pane: `pane.rename {pane}` (disabled with "It has no pane to rename" without a pane). Pin/Unpin: `terminal.pin {terminal, pinned}`. Send back to `<parent>` (helper with a pane): `terminal.park {terminal}`. Copy working directory: clipboard plus toast. Close agent…: `terminal.kill {terminal}` directly when idle or done; when working or blocked a confirm dialog first says "It is working. Closing stops it." or "It needs you. Closing stops it.".
 
 Status bar item menu
+
 - Each choice writes a request to `awsome-statusline.requests` `{kind:"click", item, choice}`.
 
 ## Built from

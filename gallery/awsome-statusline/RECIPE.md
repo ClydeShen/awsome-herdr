@@ -9,11 +9,13 @@ A 32px status bar along the bottom of the work area. On the left it shows where 
 One bar: full width, 32px high (set by the layout node), background `chrome`, a 1px `border` line along the top, 14px padding left and right, text 11.8px in `muted`. Left group, a flexible gap, right group.
 
 Built-in items (left, in this order):
+
 1. **Machine:** a 13px icon (monitor for this computer, server for a remote) and the text `This computer` or the machine name. Tooltip: `<machine or This computer> · <space folder>`.
 2. **Branch:** shown only when the active space has a branch. A 13px branch icon and the branch name. With `awsome-changes` installed it is a button: hover `hover` background and `foreground` text, tooltip `<branch>, Checkout branch…`.
 3. **Agents:** a 6px `dim` dot, `N agents` (`1 agent` for one), and when any agent is blocked ` · N needs you` (`1 needs you`, then `N need you`) in `blocked` (`#ff6165` dark, `#e9152d` light). Tooltip: counts such as `2 working · 1 needs you · 1 done · 3 idle` (only non-zero parts).
 
 Items added by other mods ("chips"): 6px horizontal and 2px vertical padding, rounded 5, 6px between icon and text, a 13px icon (`foreground` when the item is marked active, otherwise `dim`) and text. Hover gives `hover` background. A tooltip is shown when the item provides one. In this workspace they are:
+
 - from `awsome-viewer` (left, orders 30 to 80, shown while an editor is focused): Cursor position (text `line:col`, plus ` (n)` with the number of selected characters, for example `12:3` or `12:3 (40)`; tooltip `Line X of Y, Col Z · Go to line`), Indentation (an indentation icon and the text `2`, `4` or `8` for spaces, `Tab 4` for tabs; tooltip `Spaces: 2 · Change indentation`, with choices), Encoding (text `UTF-8` or `UTF-8 BOM`, no tooltip), Line endings (text `LF` or `CRLF`; tooltip `LF (Unix) · Switch to CRLF` or `CRLF (Windows) · Switch to LF`, with choices), Wrap lines (icon only, tooltip `Word wrap: On` or `Word wrap: Off`, active when wrapping), Read-only (icon only, tooltip gives the reason, only for files that cannot be edited).
 - from `awsome-changes` (left, order 25, between Branch and Agents): Sync. Text is `<behind>↓ <ahead>↑` (for example `2↓ 1↑`), empty when both are 0, with ` !` appended while automatic fetch is paused after a sign-in failure. Icons: `arrows-down-up` when there is an upstream, `cloud-arrow-up` (text empty, tooltip `Publish branch`) when the branch has no upstream but a remote exists, `arrows-clockwise` (static, text empty, tooltip `Synchronizing changes…`) while a fetch, pull, push, sync or publish runs. No chip when the branch has neither upstream nor remote.
 
@@ -24,9 +26,11 @@ Spacing: between two built-in items 16px; between a built-in item and a chip 10p
 ## How it behaves
 
 Statuses
+
 - The mod itself shows agent state only as counts. `working`, `blocked`, `done` and `idle` are counted from the Herdr agent list: blocked drives the red ` · N needs you` text; working, done and idle appear only in the tooltip. There is no per-agent dot here.
 
 Clicks
+
 - A chip with no `choices`: writes `{item:"<mod>.<id>", at: now}` to the shared key `awsome-statusline.click`; the mod that owns the item decides what that means (for example `awsome-changes.sync` opens its sync or publish prompt).
 - A chip with `choices` (for example Indentation, Line endings): opens an `awsome-menu` popup, scope `statusline`, at the pointer, listing the choices under the item's tooltip as title, with a check icon on the checked one. Picking one comes back to this mod as a request in `awsome-statusline.requests` and is re-published as `{item, choice, at}` on `awsome-statusline.click`.
 - Branch (only when `awsome-changes` is installed): writes `{kind:"checkout"}` into `awsome-changes.requests`; the `awsome-changes` panel view reads it while it is drawn and opens its branch picker.
@@ -35,10 +39,12 @@ Clicks
 - Right-click anywhere on the bar: opens a menu titled "Status bar" listing every item (Machine, Branch, Agents, every chip, Command hint) with a check icon on the visible ones. Choosing one toggles it; the list of hidden item keys is the shared key `awsome-statusline.hidden`.
 
 Narrow window
+
 - Available width = bar width / zoom - 28. Item widths are estimated (6.6px per character, 13px icon, 6px dot, chip padding 12px). While the total does not fit, steps are tried in this order until it fits: chips on the right, then chips on the left, each in ascending `keep` order (default 50), are turned into icon only (chips without an icon are hidden); then any remaining icon-only chips are hidden. The first time a chip with `keep` 90 or more is hidden, Machine is turned into icon only first. Built-in items are never hidden by shrinking.
 - The last measured width is saved in `localStorage` (`width`) and used at the next start before the first measurement.
 
 Updates
+
 - Chips are re-read every render from the shared key `awsome-statusline.items` (`{"<mod name>": [item, ...]}`), so a mod updates its chips by writing its own entry. An empty list removes them.
 
 ## Built from

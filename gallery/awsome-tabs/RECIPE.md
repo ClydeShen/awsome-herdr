@@ -22,9 +22,11 @@ The bar uses theme tokens: background `chrome`, a 1px `border` line along the bo
 ## How it behaves
 
 Statuses (per tab, from Herdr's tab status)
+
 - working: spinner. blocked: red dot. done: green dot. idle: no cue.
 
 Tabs
+
 - Click a tab: `tab.select` (fires on mouse up when the press did not become a drag). Double-click: `tab.rename {id}`. Middle-click: `tab.close {id}` (setting `tabs.middle_click_close`). Close button on the active tab: `tab.close {id}`.
 - Right-click a tab: opens the shipped `menu` mod as a popup (width 200) with props `{tab:"tab", target:{id, space}}`.
 - Mouse wheel over the bar: a step with `delta_lines.y > 0` runs `tab.prev`, any other step `tab.next`. Touchpad swipes (`delta.y > 0` runs `tab.prev`) are accumulated (first step at 20 units, later steps at 60, at least 100ms apart).
@@ -33,10 +35,12 @@ Tabs
 - Wrapping: the bar measures its tab list and asks Herdr to resize the layout node `tabs-row` if it exists, otherwise `tabs`, with `layout.resize {id, px}`.
 
 Auto naming (setting `tabs.auto_name`, default on)
+
 - A tab's name is set with `tab.rename` from its panes: a shell pane gives its folder name (`~` for the home folder, `/` for root); another program gives its program name; an agent gives its terminal title when that title tells a topic (not empty, not the terminal id, not a path, not `user@host`, not the program key, not just the folder), else the program name. The strongest pane in the tab wins (agent over program over shell).
 - A name the person typed is kept: if the tab's name is not the last name this mod set, it is marked manual and never changed again. After a rename the mod waits 2s for Herdr to confirm before trying again. Names are cut at 80 characters with `…`.
 
 Toolbar
+
 - Click Files or Git: if that panel is already showing, `layout.hide {id:"panel"}`; otherwise `layout.select {stack:"panel-body", child}` then `layout.show {id:"panel"}`. Tooltips read `Show Files panel` or `Hide Files panel` (same for Git).
 - Files shows only when the layout has a node `files` that is not hidden and `awsome-filetree` is installed; Git only when node `changes` exists and `awsome-changes` is installed.
 - Drag a toolbar button to reorder it (a drop line shows at its left or right half). Drag it onto the "more" button (it gets `selected` background and an `accent` border) to hide it. In the more menu, the pin button, or dragging a row out of the menu and onto the toolbar, puts it back. Preferences are kept per layout in the shared key `awsome-tabs.toolbar`.
@@ -45,6 +49,7 @@ Toolbar
 - The window buttons run `window.minimize`, `window.maximize`, `window.close`. The show sidebar button runs `layout.show {id:"sidebar"}` and, if the sidebar is narrower than 160px, `layout.resize {id:"sidebar", px: shared "sidebar.width" or 268}`.
 
 Commands and keys
+
 - A key action written `awsome-tabs.<command>` in `keys.json` is delivered by Herdr to this mod's `nextCommand()` as the text after the first dot. The mod handles `space-menu` (opens the `awsome-menu` popup with scope `space` for the active space, default size 300x620), `button:<id>` (runs a toolbar button) and `overflow` (opens the more menu). So the action `awsome-tabs.space-menu` runs the space menu. The setting `keys.space_menu` (action `awsome-tabs.space-menu`, section `global`) lets `awsome-config` bind a key to it; it ships empty and `config/keys.merge.json` binds nothing for it, so no key opens the space menu by default. The mod listens only in the bar copy, not in the more menu copy.
 - `check-open:<scope>` opens an `awsome-menu` popup for screenshots (a verification hook, not a user feature).
 
