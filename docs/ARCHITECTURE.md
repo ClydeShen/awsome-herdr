@@ -70,6 +70,7 @@ All shortcuts are user-configurable in `awsome-config` (`Alt+~`). `config/keys.m
 | File tree: enter folder | `Ctrl+Alt+Enter` | `Ctrl+Alt+Enter` | File tree |
 | File tree: follow active pane | `Ctrl+Alt+Home` | `Ctrl+Alt+Home` | File tree |
 | File tree: undo file op | `Ctrl+Z` | `Cmd+Z` | File tree |
+| File tree: copy / paste files (system clipboard) | `Ctrl+C` / `Ctrl+V` | `Cmd+C` / `Cmd+V` | File tree |
 | File tree: move to Trash | `Delete` | `Cmd+Backspace` | File tree |
 | Rename (file, space, group) | `F2` | `F2` | File tree / Sidebar |
 | Changes: commit | `Ctrl+Enter` | `Cmd+Enter` | Commit input |

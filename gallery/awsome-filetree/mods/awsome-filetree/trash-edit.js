@@ -11,6 +11,8 @@ import { NAME } from "./look.js";
 export const trashEditMethods = {
   handOff(op, cx) {
     if (op.kind === "trash") this.trashRequest(op.paths, cx);
+    else if (op.kind === "copy") this.copyFilesRequest(op.paths, cx);
+    else if (op.kind === "paste") this.pasteFilesRequest(op.rel, cx);
     else if (op.kind === "trashNow") this.trashRun(op.paths, cx, op.forget);
     else this.startEdit(op.kind, op.rel, cx);
   },

@@ -86,7 +86,7 @@ Mods and roles:
 Herdr pieces used: the shipped `pane` mod, `tab: "active"` content, and Herdr commands such as `mod.open:awsome-config` plus the tab, space and pane commands the mods call. `keys.json` defines these sections:
 
 - `global`: `alt-~` runs `mod.open:awsome-config`.
-- `mod:awsome-filetree`: ctrl-alt-backspace (`awsome-filetree.up`), ctrl-alt-enter (`.into`), ctrl-alt-home (`.follow`), shift-f10 (`.menu`), f2 (`.rename`), delete (`.trash`), ctrl-z (`.undo`).
+- `mod:awsome-filetree`: ctrl-alt-backspace (`awsome-filetree.up`), ctrl-alt-enter (`.into`), ctrl-alt-home (`.follow`), shift-f10 (`.menu`), f2 (`.rename`), delete (`.trash`), ctrl-z (`.undo`), ctrl-c (`.copy`), ctrl-v (`.paste`).
 - `mod:awsome-viewer`: ctrl-s (`.save`), ctrl-k (`.aiEdit`), ctrl-g (`.goto`), ctrl-/ (`.comment`), ctrl-shift-up and ctrl-shift-down (`.moveUp` and `.moveDown`), ctrl-shift-d (`.duplicate`), ctrl-enter (`.insertBelow`), ctrl-shift-enter (`.insertAbove`), ctrl-l (`.selectLine`), ctrl-] and ctrl-[ (`.indent` and `.outdent`), alt-shift-a (`.blockComment`), ctrl-shift-m (`.matchBracket`), ctrl-j (`.joinLines`), alt-z (`.wrap`).
 - `mod:awsome-changes`: alt-n (`awsome-changes.nextRepo`).
 

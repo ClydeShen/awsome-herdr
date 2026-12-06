@@ -18,6 +18,7 @@ import { copy, sendToAgent, openExternal } from "./menu-entries.js";
 import { selectionMethods } from "./selection.js";
 import { previewMethods } from "./preview.js";
 import { trashEditMethods } from "./trash-edit.js";
+import { clipboardMethods } from "./clipboard-ops.js";
 import { keyMethods } from "./keys.js";
 import { drawMethods } from "./draw.js";
 
@@ -55,6 +56,8 @@ class FileTree extends View {
     this.anchor = "";
     this.lastDown = null;
     this.drag = null;
+    this.dropIn = null;
+    this.pressedHere = false;
     this.lastRows = [];
     this.listBox = null;
     this.suppressClick = false;
@@ -738,6 +741,7 @@ class FileTree extends View {
 
           .on_mouse_move((e, cx) => this.dragMove(e, cx, ROW))
           .on_mouse_up("left", (_e, cx) => this.dragUp(cx))
+          .on_drop((e, cx) => this.dropFiles(e, cx))
           .on_hover((hovered, cx) => {
             if (!hovered) this.dragLeave(cx);
           })
@@ -800,6 +804,7 @@ Object.assign(
   selectionMethods,
   previewMethods,
   trashEditMethods,
+  clipboardMethods,
   keyMethods,
   drawMethods,
 );

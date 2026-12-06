@@ -9,7 +9,7 @@ awsome-filetree is a Herdr mod that adds a file explorer to Herdr's side panel, 
 
 ## Where does awsome-filetree live?
 
-In the side panel, shown when you click **Files** in the top-right bar. It owns the directory tree, content search, and file operations (create, rename, move, Trash). It reads Git status but never writes to Git. Files open in [awsome-viewer](/awsome-herdr/docs/mods/awsome-viewer/), and diffs open in [awsome-changes](/awsome-herdr/docs/mods/awsome-changes/).
+In the side panel, shown when you click **Files** in the top-right bar. It owns the directory tree, content search, and file operations (create, rename, move, copy, Trash). It reads Git status but never writes to Git. Files open in [awsome-viewer](/awsome-herdr/docs/mods/awsome-viewer/), and diffs open in [awsome-changes](/awsome-herdr/docs/mods/awsome-changes/).
 
 ## What does awsome-filetree do?
 
@@ -17,7 +17,8 @@ In the side panel, shown when you click **Files** in the top-right bar. It owns 
 - Filters entries as you type.
 - Has a **Search** view for full-text search across file contents.
 - Creates, renames, and drag-moves files inline.
-- Moves files to the Trash, and undoes a create, rename, or move.
+- Copies files in when you drop them from your file manager, and copies and pastes files with the system clipboard.
+- Moves files to the Trash, and undoes a create, rename, move, drop, or paste.
 - Follows the focused terminal's folder, with shortcuts to go up or into a folder.
 - Uses file icons from [awsome-icons](/awsome-herdr/docs/mods/awsome-icons/).
 
@@ -35,6 +36,8 @@ Single-click a file to inspect it in the Preview column. Double-click it, or pre
 | Open the menu | `Shift+F10` | `Shift+F10` |
 | Rename | `F2` | `F2` |
 | Move to Trash | `Delete` | `Cmd+Backspace` |
+| Copy files | `Ctrl+C` | `Cmd+C` |
+| Paste files | `Ctrl+V` | `Cmd+V` |
 | Undo file operation | `Ctrl+Z` | `Cmd+Z` |
 
 ## Settings
@@ -49,7 +52,7 @@ Single-click a file to inspect it in the Preview column. Double-click it, or pre
 | `row.lineDelta` | `true` | `+/-` counts in detailed rows |
 | `row.column` | `time` | `time`, `size`, or `none` |
 
-The key settings (`keys.up`, `keys.into`, `keys.follow`, `keys.menu`, `keys.rename`, `keys.trash`, `keys.undo`) can be changed in [awsome-config](/awsome-herdr/docs/mods/awsome-config/).
+The key settings (`keys.up`, `keys.into`, `keys.follow`, `keys.menu`, `keys.rename`, `keys.trash`, `keys.undo`, `keys.copy`, `keys.paste`) can be changed in [awsome-config](/awsome-herdr/docs/mods/awsome-config/).
 
 ## Works with
 

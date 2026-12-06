@@ -1,9 +1,10 @@
 import { exec, notify, settings } from "herdr";
 import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { movePlan } from "./fileops.js";
+import { movePlan, copyPlan, casePolicy, MESSAGES } from "./fileops.js";
+import { freeName } from "./clipboard-files.js";
 import { baseOf, dirOf, join } from "./util.js";
-import { START_PX, EXPAND_MS, CHIP_OFFSET, rowAt, dropTarget, hoverFolder, topItems, canDrop, destOf, chipLabel } from "./drag-rules.js";
+import { START_PX, EXPAND_MS, CHIP_OFFSET, rowAt, dropTarget, hoverFolder, topItems, canDrop, destOf, chipLabel, coversTarget } from "./drag-rules.js";
 
 const zoom = () => settings().zoom ?? 1;
 const inside = (box, p) => Boolean(box) && p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height;
@@ -13,6 +14,11 @@ const firstLine = (r) =>
     .map((l) => l.trim())
     .find(Boolean)
     ?.slice(0, 60);
+
+function clashLeaf(name, names, { clash, fold, dir }) {
+  if (!names.has(fold ? name.toLowerCase() : name)) return name;
+  return clash === "rename" ? freeName(name, names, { fold, dir }) : null;
+}
 
 async function runPlan(tree, plans) {
   let r = { code: 0, stdout: "", stderr: "" };
@@ -30,7 +36,9 @@ async function runPlan(tree, plans) {
 export const dragMethods = {
   dragDown(e, row) {
     this.suppressClick = false;
+    this.pressedHere = true;
     this.dropDragState();
+    this.dropInClear(null);
     if (!this.root || this.on || this.edit || this.view === "search" || this.file || !e.local_position) return;
     const z = zoom();
     const at = rowAt(e.local_position.y / z, this.scroll.offset().y, row, this.lastRows.length);
@@ -42,7 +50,8 @@ export const dragMethods = {
 
   dragMove(e, cx, row) {
     const d = this.drag;
-    if (!d || !e.local_position) return;
+    if (!e.local_position) return;
+    if (!d) return this.dropInMove(e, cx, row);
     if (e.pressed_button !== "left") {
       if (d.active) this.cancelDrag(cx);
       else this.dropDragState();
@@ -62,24 +71,116 @@ export const dragMethods = {
     d.target = dropTarget(under);
     d.ok = canDrop(d.items, d.target);
 
-    const hover = hoverFolder(under);
-    if (hover !== d.hover) {
-      d.timer?.cancel();
-      d.timer = null;
-      d.hover = hover;
-      if (hover) d.timer = cx.timer.after(EXPAND_MS, (cx) => this.dragExpand(d, hover, cx));
-    }
+    this.trackHover(d, under, cx);
     cx.notify();
   },
 
+  trackHover(d, under, cx) {
+    const hover = hoverFolder(under);
+    if (hover === d.hover) return;
+    d.timer?.cancel();
+    d.timer = null;
+    d.hover = hover;
+    if (hover) d.timer = cx.timer.after(EXPAND_MS, (cx) => this.dragExpand(d, hover, cx));
+  },
+
+  dropInMove(e, cx, row) {
+    if (e.pressed_button !== "left" || this.pressedHere || !this.root || this.on || this.edit || this.view === "search" || this.file) {
+      this.dropInClear(cx);
+      return;
+    }
+    this.listBox = e.bounds ?? this.listBox;
+    const z = zoom();
+    const d = (this.dropIn ??= { active: true, ok: true, local: null, target: "", hover: null, timer: null });
+    d.local = { x: e.local_position.x / z, y: e.local_position.y / z };
+    const idx = rowAt(d.local.y, this.scroll.offset().y, row, this.lastRows.length);
+    const under = idx >= 0 ? this.lastRows[idx] : null;
+    d.target = dropTarget(under);
+    this.trackHover(d, under, cx);
+    cx.notify();
+  },
+
+  dropInClear(cx) {
+    const d = this.dropIn;
+    if (!d) return;
+    this.dropIn = null;
+    d.timer?.cancel();
+    cx?.notify();
+  },
+
+  dropFiles(e, cx) {
+    const target = this.dropIn?.target ?? "";
+    this.dropInClear(cx);
+    if (!this.root || this.edit || this.view === "search" || this.file) return;
+    if (this.on) {
+      notify({ title: MESSAGES.remoteDisabled, level: "info", timeout: 3000 });
+      return;
+    }
+    cx.spawn(async (cx) => {
+      try {
+        await this.copyNow(cx, e.paths, target);
+      } catch (err) {
+        notify({ title: "Could not copy the items", body: String(err?.message ?? err), level: "error" });
+      }
+      cx.notify();
+    });
+  },
+
+  async copyNow(cx, paths, target, { clash = "skip", dirs = new Set() } = {}) {
+    const ctx = this.ctx,
+      platform = this.platform(),
+      fold = casePolicy(platform),
+      key = (n) => (fold ? n.toLowerCase() : n),
+      targetAbs = join(this.root, target),
+      copied = [];
+    const targetName = target ? baseOf(target) : baseOf(this.root);
+    if (target && !this.entries.has(target)) await this.loadFolder(target, ctx);
+    if (!this.current(ctx)) return;
+    const names = new Set((this.entries.get(target) ?? []).map((en) => key(en.name)));
+    for (const from of paths) {
+      const name = baseOf(from);
+      if (coversTarget(fold, from, targetAbs)) continue;
+      const leaf = clashLeaf(name, names, { clash, fold, dir: dirs.has(from) });
+      if (leaf === null) {
+        notify({ title: `“${name}” is already in “${targetName}”`, level: "warning", timeout: 3000 });
+        continue;
+      }
+      const to = join(targetAbs, leaf);
+      const r = await runPlan(this, copyPlan(platform, from, to));
+      if (r.code !== 0) {
+        notify({ title: `Could not copy “${name}”`, body: firstLine(r) || "", level: "error" });
+        break;
+      }
+      names.add(key(leaf));
+      copied.push(to);
+    }
+    if (!copied.length) return;
+    if (this.current(ctx)) this.selectCopied(cx, copied, target);
+    cx.notify();
+  },
+
+  selectCopied(cx, copied, target) {
+    this.undo.push({ kind: "copy", items: copied });
+    if (this.undo.length > 20) this.undo.shift();
+    this.index = null;
+    this.refresh(cx, [target]);
+    const first = destOf(baseOf(copied[0]), target);
+    this.cursor = first;
+    this.anchor = first;
+    this.sel = new Set(copied.map((p) => destOf(baseOf(p), target)));
+    this.scrollTo = first;
+  },
+
   dragExpand(d, rel, cx) {
-    if (this.drag !== d || !d.active || d.hover !== rel) return;
+    if ((this.drag !== d && this.dropIn !== d) || !d.active || d.hover !== rel) return;
     d.timer = null;
     if (!this.folders.has(rel)) this.open([rel], cx);
     cx.notify();
   },
 
   dragLeave(cx) {
+    this.pressedHere = false;
+    this.dropInClear(cx);
     const d = this.drag;
     if (!d?.active) return;
     d.target = null;
@@ -92,6 +193,7 @@ export const dragMethods = {
   },
 
   dragUp(cx) {
+    this.pressedHere = false;
     const d = this.drag;
     if (!d) return;
     if (d.active && d.ok) this.dragDrop(cx, d.items, d.target);
@@ -124,15 +226,16 @@ export const dragMethods = {
   },
 
   isDragTarget(rel) {
-    const d = this.drag;
+    const d = this.drag?.active ? this.drag : this.dropIn;
     return Boolean(d?.active && d.ok && d.local && d.target === rel && rel !== "");
   },
 
   dragOverlays(t, R, icon) {
-    const d = this.drag;
+    const d = this.drag?.active ? this.drag : this.dropIn;
     if (!d?.active || !d.local) return [];
     const out = [];
     if (d.ok && d.target === "") out.push(div().absolute().top(4).left(4).right(4).bottom(4).rounded(R).border_1().border_color(t.accent));
+    if (d === this.dropIn) return out;
     const first = d.items[0],
       dir = Boolean(this.lastRows.find((r) => r.rel === first)?.e?.dir);
     out.push(

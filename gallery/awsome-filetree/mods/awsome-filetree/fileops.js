@@ -77,6 +77,9 @@ const splitLeaf = (platform, abs) => {
 const POSIX_FILE = 'mkdir -p -- "$(dirname -- "$1")" && { set -C; : > "$1"; }';
 const POSIX_FOLDER = 'mkdir -p -- "$(dirname -- "$1")" && mkdir -- "$1"';
 
+const POSIX_COPY = '[ ! -e "$2" ] && [ ! -L "$2" ] && cp -R -- "$1" "$2"';
+const WSL_COPY_FROM_WINDOWS = 'f=$(wslpath -u -- "$1") && [ ! -e "$2" ] && [ ! -L "$2" ] && cp -R -- "$f" "$2"';
+const windowsPath = (p) => /^([A-Za-z]:|[/\\]{2})/.test(p);
 const POSIX_RENAME = '[ ! -e "$2" ] && [ ! -L "$2" ] && mv -n -- "$1" "$2" && { [ ! -e "$1" ] && [ ! -L "$1" ] && { [ -e "$2" ] || [ -L "$2" ]; }; }';
 
 const POSIX_REMOVE_EMPTY_FILE = '[ -f "$1" ] && [ ! -L "$1" ] && [ ! -s "$1" ] && rm -- "$1"';
@@ -125,6 +128,17 @@ export function movePlan(platform, from, to) {
     ];
   }
   return [posix(POSIX_RENAME, from, to)];
+}
+
+export function copyPlan(platform, from, to) {
+  if (platform === "windows") {
+    return [
+      powershell(
+        `if (Test-Path -LiteralPath ${psQuote(to)}) { exit 1 }; Copy-Item -LiteralPath ${psQuote(from)} -Destination ${psQuote(to)} -Recurse -ErrorAction Stop`,
+      ),
+    ];
+  }
+  return [posix(windowsPath(from) ? WSL_COPY_FROM_WINDOWS : POSIX_COPY, from, to)];
 }
 
 export function removeEmptyPlan(platform, kind, abs) {

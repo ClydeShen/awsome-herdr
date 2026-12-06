@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rowAt, dropTarget, hoverFolder, topItems, canDrop, destOf, chipLabel } from "../../mods/awsome-filetree/drag-rules.js";
+import { rowAt, dropTarget, hoverFolder, topItems, canDrop, destOf, chipLabel, coversTarget } from "../../mods/awsome-filetree/drag-rules.js";
 
 const dir = (rel, open = false) => ({ rel, e: { dir: true }, open });
 const file = (rel) => ({ rel, e: { dir: false }, open: false });
@@ -57,4 +57,26 @@ test("destOf joins the target and the item's name; the root is no prefix", () =>
 test("chipLabel shows the name for one item and a count for several", () => {
   assert.equal(chipLabel(["src/a.js"]), "a.js");
   assert.equal(chipLabel(["a", "b", "c"]), "3 items");
+});
+
+test("coversTarget skips a dropped folder that is the target or an ancestor of it", () => {
+  assert.equal(coversTarget(false, "/r/a", "/r/a"), true);
+  assert.equal(coversTarget(false, "/r/a", "/r/a/b"), true);
+  assert.equal(coversTarget(false, "/r/a", "/r/ab"), false);
+  assert.equal(coversTarget(false, "/r/a/", "/r/a/b"), true);
+  assert.equal(coversTarget(false, "/r/A", "/r/a/b"), false);
+});
+
+test("coversTarget handles Windows separators and ignores case when asked", () => {
+  const bs = String.fromCharCode(92);
+  assert.equal(coversTarget(true, `D:${bs}R${bs}Src`, "d:/r/src/lib"), true);
+  assert.equal(coversTarget(true, `D:${bs}R${bs}Src`, "d:/r/srcx"), false);
+});
+
+test("a dropped Windows path keeps its last name whichever separator it uses", async () => {
+  const { baseOf } = await import("../../mods/awsome-filetree/util.js");
+  const bs = String.fromCharCode(92);
+  assert.equal(baseOf(`D:${bs}in${bs}a.txt`), "a.txt");
+  assert.equal(baseOf("D:/in/a.txt"), "a.txt");
+  assert.equal(baseOf(`D:${bs}in${bs}dir${bs}`), "dir");
 });

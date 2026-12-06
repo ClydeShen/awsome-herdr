@@ -58,7 +58,7 @@ Spaces sit in collapsible drag-and-drop groups with branch and PR status inline.
   <img alt="awsome-filetree directory tree with Git status colors, line deltas, and Material icons" src="docs/assets/filetree-light.webp">
 </picture>
 
-Modified and untracked files show by color and `+/-` line counts, while a clean repository collapses into a single status bar. Filter entries as you type, search file contents from the Search view, create/rename/drag-move inline, and undo a create, rename, or move with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. File and UI icons come from `awsome-icons` (Material file icons plus Phosphor SVGs shared by path across sibling mods).
+Modified and untracked files show by color and `+/-` line counts, while a clean repository collapses into a single status bar. Filter entries as you type, search file contents from the Search view, create/rename/drag-move inline, drop files in from your file manager, copy and paste files with the system clipboard, and undo these with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. File and UI icons come from `awsome-icons` (Material file icons plus Phosphor SVGs shared by path across sibling mods).
 
 ### awsome-viewer
 
@@ -211,6 +211,7 @@ Every shortcut below can be recorded in `awsome-config` (<kbd>Alt</kbd>+<kbd>~</
 | Open mod settings | <kbd>Alt</kbd>+<kbd>~</kbd> | <kbd>Alt</kbd>+<kbd>~</kbd> | Global |
 | Parent folder / Enter folder / Follow pane | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> / <kbd>Enter</kbd> / <kbd>Home</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Backspace</kbd> / <kbd>Enter</kbd> / <kbd>Home</kbd> | File tree |
 | Rename / Move to Trash / Undo file op | <kbd>F2</kbd> / <kbd>Delete</kbd> / <kbd>Ctrl</kbd>+<kbd>Z</kbd> | <kbd>F2</kbd> / <kbd>Cmd</kbd>+<kbd>Backspace</kbd> / <kbd>Cmd</kbd>+<kbd>Z</kbd> | File tree |
+| Copy / Paste files | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> | <kbd>Cmd</kbd>+<kbd>C</kbd> / <kbd>Cmd</kbd>+<kbd>V</kbd> | File tree |
 | Commit staged changes | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | <kbd>Cmd</kbd>+<kbd>Enter</kbd> | Changes |
 | Next repository with changes | <kbd>Alt</kbd>+<kbd>N</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Changes |
 | Save / AI edit / Go to line | <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>G</kbd> | <kbd>Cmd</kbd>+<kbd>S</kbd> / <kbd>Cmd</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>G</kbd> | Editor |

@@ -36,6 +36,17 @@ export function destOf(itemRel, targetRel) {
   return targetRel ? `${targetRel}/${baseOf(itemRel)}` : baseOf(itemRel);
 }
 
+export function coversTarget(fold, path, targetAbs) {
+  const norm = (s) => {
+    const n = s.replaceAll("\\", "/");
+    const cut = n.endsWith("/") ? n.slice(0, -1) : n;
+    return fold ? cut.toLowerCase() : cut;
+  };
+  const p = norm(path),
+    t = norm(targetAbs);
+  return t === p || t.startsWith(p + "/");
+}
+
 export function chipLabel(items) {
   return items.length > 1 ? `${items.length} items` : baseOf(items[0]);
 }
