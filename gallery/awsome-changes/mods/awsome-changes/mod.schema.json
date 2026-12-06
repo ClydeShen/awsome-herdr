@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Awsome Changes mod.json",
+  "description": "What Herdr reads from Awsome Changes's mod.json, and the settings it takes.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This file's schema, for editors."
+    },
+    "version": {
+      "type": "string",
+      "description": "The mod's version."
+    },
+    "title": {
+      "type": "string",
+      "description": "The mod's name, as Herdr shows it."
+    },
+    "place": {
+      "enum": ["left", "right", "top", "bottom", "none"],
+      "description": "Where Herdr first docks the mod. \"none\": only where a layout or another mod puts it."
+    },
+    "size": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Its first size, in pixels."
+    },
+    "focusable": {
+      "type": "boolean",
+      "description": "Lets pane.go give a shown copy the keyboard."
+    },
+    "overlay": {
+      "type": "object",
+      "description": "How mod.open shows it.",
+      "properties": {
+        "kind": {
+          "enum": ["dialog", "popup", "window"]
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "frame": {
+          "enum": ["none"],
+          "description": "\"none\": no frame around it."
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "description": "Your changes. A setting left out uses its default.",
+      "additionalProperties": false,
+      "properties": {
+        "keys": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Shortcuts",
+          "properties": {
+            "nextRepo": {
+              "title": "Next repository with changes",
+              "type": "string",
+              "format": "key",
+              "x-action": "awsome-changes.nextRepo",
+              "x-section": "mod:awsome-changes",
+              "default": "alt-n",
+              "x-default-macos": "ctrl-alt-n"
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "files": {
+              "title": "Max files listed",
+              "type": "integer",
+              "minimum": 1,
+              "x-step": 100,
+              "default": 200
+            }
+          },
+          "title": "Limits"
+        },
+        "confirm": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "discard": {
+              "title": "Ask before discarding",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "title": "Confirmations"
+        },
+        "discard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "snapshot": {
+              "title": "Keep a snapshot before discarding",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "title": "Discard"
+        },
+        "sync": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Sync",
+          "properties": {
+            "confirm": {
+              "title": "Ask before syncing",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "push": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Push",
+          "properties": {
+            "confirmPublish": {
+              "title": "Ask before publishing a branch",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "fetch": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Fetch",
+          "properties": {
+            "auto": {
+              "title": "Fetch automatically",
+              "description": "Active window only; never pulls or pushes.",
+              "type": "boolean",
+              "default": true
+            },
+            "period": {
+              "title": "Every",
+              "type": "string",
+              "format": "duration",
+              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
+              "x-when": { "fetch.auto": true },
+              "default": "3m"
+            }
+          }
+        },
+        "commit": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Commit",
+          "properties": {
+            "stageAll": {
+              "title": "Commit with nothing staged",
+              "type": "string",
+              "enum": ["ask", "always", "never"],
+              "x-labels": {
+                "ask": "Ask",
+                "always": "Stage all",
+                "never": "Don't commit"
+              },
+              "default": "ask"
+            },
+            "instructionText": {
+              "title": "Instruction text",
+              "description": "How the agent writes commit messages.",
+              "type": "string",
+              "x-editor": "multiline",
+              "x-placeholder": "e.g. Conventional Commits, imperative mood, under 72 characters",
+              "default": ""
+            },
+            "instructionFiles": {
+              "title": "Instruction files",
+              "description": "Repo-relative or absolute paths, read before instruction text.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-editor": "file-list",
+              "default": []
+            },
+            "agent": {
+              "title": "Agent",
+              "type": "string",
+              "enum": ["auto", "claude", "codex", "gemini", "opencode", "cursor", "copilot", "custom"],
+              "x-labels": {
+                "auto": "Auto",
+                "claude": "Claude Code",
+                "codex": "Codex",
+                "gemini": "Gemini",
+                "opencode": "OpenCode",
+                "cursor": "Cursor",
+                "copilot": "Copilot",
+                "custom": "Custom command"
+              },
+              "default": "auto"
+            },
+            "command": {
+              "title": "Custom command",
+              "description": "Appends the prompt as the final argument.",
+              "type": "string",
+              "x-when": {
+                "commit.agent": "custom"
+              },
+              "x-placeholder": "e.g. my-agent --print",
+              "x-mono": true,
+              "default": ""
+            },
+            "timeout": {
+              "title": "Give up after",
+              "type": "string",
+              "format": "duration",
+              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$",
+              "default": "60s"
+            }
+          }
+        }
+      }
+    }
+  }
+}

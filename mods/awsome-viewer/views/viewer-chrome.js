@@ -136,7 +136,7 @@ export const viewerChromeMethods = {
                   ? PaneButton({ id: "viewer-slot-zoom", icon: "arrows-in-simple", label: "Exit zoom", onClick: (cx) => this.toggleZoom(cx) })
                   : PaneButton({ id: "viewer-slot-zoom", icon: "arrows-out-simple", label: "Zoom", onClick: (cx) => this.toggleZoom(cx) }),
               )
-              .child(PaneButton({ id: "viewer-slot-close", icon: "x", label: "Close preview (Esc)", onClick: (cx) => this.closeSlot(cx) })),
+              .child(PaneButton({ id: "viewer-slot-close", icon: "x", label: "Close preview", onClick: (cx) => this.closeSlot(cx) })),
           ),
       )
       .when(Boolean(preview), (el) =>

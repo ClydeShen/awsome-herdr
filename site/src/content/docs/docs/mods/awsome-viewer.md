@@ -57,7 +57,6 @@ A `keys.deleteLine` setting exists but has no default key.
 
 ## Limits
 
-- The only network request any awsome mod makes is here: a remote image URL inside a Markdown preview is fetched with `curl`.
 - Clicked links open in your default browser.
 
 ## Works with

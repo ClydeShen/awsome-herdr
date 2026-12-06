@@ -1,0 +1,88 @@
+import { BUSY } from "./posix.js";
+
+export const psQuote = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
+
+const powershell = (script, args = []) => ({
+  program: "powershell.exe",
+  args: ["-NoProfile", "-NoLogo", "-Command", `& { ${script} } ${args.map(psQuote).join(" ")}`],
+});
+
+const COPY_IMAGE_PS = `$src,$dir,$start,$ext,$old=$args; try {
+if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { exit 1 }
+$sum=(Get-FileHash -LiteralPath $src -Algorithm SHA256 -ErrorAction Stop).Hash.Substring(0,16).ToLower()
+$name="$start-$sum-$((Get-Item -LiteralPath $src).Length).$ext"; $copy=Join-Path $dir $name
+if (-not (Test-Path -LiteralPath $copy)) {
+  $part="$copy.part"
+  try {
+    New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
+    Copy-Item -LiteralPath $src -Destination $part -Force -ErrorAction Stop
+    if ((Get-FileHash -LiteralPath $part -Algorithm SHA256 -ErrorAction Stop).Hash.Substring(0,16).ToLower() -ne $sum) { exit ${BUSY} }
+    Move-Item -LiteralPath $part -Destination $copy -Force -ErrorAction Stop
+  } finally { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
+}
+if ($args[5] -ne 'retain') {
+  $pattern='^' + [regex]::Escape($start) + '-[0-9a-f]{16}-[0-9]+\\.'
+  $olds=if ($old) { @($old) } else { @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $pattern } | ForEach-Object { $_.FullName }) }
+  foreach ($o in $olds) { if ((Split-Path -Leaf $o) -ne $name -and (Test-Path -LiteralPath $o)) { Remove-Item -LiteralPath $o -Force -ErrorAction SilentlyContinue } }
+}
+[Console]::Out.Write($name); exit 0
+} catch { exit 1 }`;
+
+const OPEN_IN_EDITOR_PS = `$a=$args[1] -replace '(\\\\+)$','$1$1'; Start-Process -FilePath $args[0] -ArgumentList ([char]34 + $a + [char]34)`;
+
+const KNOWN_WINDOWS_DIRS = {
+  "Zed.exe": ["LOCALAPPDATA|Programs\\Zed\\Zed.exe"],
+  "Code.exe": ["LOCALAPPDATA|Programs\\Microsoft VS Code\\Code.exe", "ProgramFiles|Microsoft VS Code\\Code.exe"],
+  "Cursor.exe": ["LOCALAPPDATA|Programs\\cursor\\Cursor.exe"],
+  "Windsurf.exe": ["LOCALAPPDATA|Programs\\Windsurf\\Windsurf.exe"],
+  "sublime_text.exe": ["ProgramFiles|Sublime Text\\sublime_text.exe", "ProgramFiles(x86)|Sublime Text\\sublime_text.exe"],
+};
+
+function detectEditorsPs(allEditors) {
+  const candidates = allEditors
+    .filter((e) => e.exe && e.name)
+    .map((e) => `@(${psQuote(e.name)},${psQuote(e.exe)},@(${(KNOWN_WINDOWS_DIRS[e.exe] ?? []).map(psQuote).join(",")}))`)
+    .join(",");
+  const script =
+    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ` +
+    `$cands=@(${candidates}); ` +
+    `foreach($c in $cands){ ` +
+    `$exe=$c[1]; $found=$null; ` +
+    `$lm=Get-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\$exe" -ErrorAction SilentlyContinue; ` +
+    `if($lm -and $lm.'(default)'){$found=[string]$lm.'(default)'}; ` +
+    `if(-not $found){ $cu=Get-ItemProperty -Path "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\$exe" -ErrorAction SilentlyContinue; if($cu -and $cu.'(default)'){$found=[string]$cu.'(default)'} }; ` +
+    `if(-not $found){ $pd=@($env:PATH -split ';' | ForEach-Object { if($_ -and (Test-Path -LiteralPath (Join-Path $_ $exe))){ Join-Path $_ $exe } } | Select-Object -First 1); if($pd){ $found=$pd } }; ` +
+    `if(-not $found){ foreach($d in $c[2]){ $e,$rel=$d -split '\\|',2; $base=[Environment]::GetEnvironmentVariable($e); if($base){ $p=Join-Path $base $rel; if(Test-Path -LiteralPath $p){ $found=$p; break } } } }; ` +
+    `if($found){ $found=[Environment]::ExpandEnvironmentVariables($found.Trim().Trim([char]34)); [Console]::Out.Write($c[0] + [char]0 + $found + [char]0) } ` +
+    `}; exit 0`;
+  return { program: "powershell.exe", args: ["-NoProfile", "-NoLogo", "-Command", script] };
+}
+
+const FETCH_IMAGE_PS = `$url=[Uri]::UnescapeDataString($args[0]); $base=[Uri]::UnescapeDataString($args[1])
+try {
+  $uri=[Uri]$url
+  if (-not $uri.IsAbsoluteUri -or $uri.Scheme -notin @('http','https')) { exit 1 }
+  foreach ($c in (Get-ChildItem -LiteralPath (Split-Path -Parent $base) -Filter "$(Split-Path -Leaf $base).*" -File -ErrorAction SilentlyContinue)) {
+    if ($c.Extension -ne '.part' -and $c.LastWriteTimeUtc -gt [DateTime]::UtcNow.AddDays(-1)) { [Console]::Out.Write($base + $c.Extension); exit 0 }
+  }
+  $dir=Split-Path -Parent $base; New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
+  $part="$base.part"
+  try {
+    $type=& curl.exe -fsSL --max-time 20 --max-filesize 5000000 --proto '=http,https' --proto-redir '=http,https' -o $part -w '%{content_type}' -- $url
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+    $ext=if ($type -match 'svg') {'svg'} elseif ($type -match 'png') {'png'} elseif ($type -match 'jpe?g') {'jpg'} elseif ($type -match 'gif') {'gif'} elseif ($type -match 'webp') {'webp'} else { exit 1 }
+    $copy="$base.$ext"; Move-Item -LiteralPath $part -Destination $copy -Force -ErrorAction Stop
+    [Console]::Out.Write($copy)
+  } finally { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
+} catch { exit 1 } finally { Remove-Item -LiteralPath "$base.part" -Force -ErrorAction SilentlyContinue }`;
+const psData = (s) => `'${encodeURIComponent(s).replaceAll("'", "%27")}'`;
+
+export const windows = {
+  copyImage: (src, cacheDir, start, ext, old, retain = false) => powershell(COPY_IMAGE_PS, [src, cacheDir, start, ext, old, ...(retain ? ["retain"] : [])]),
+  fetchImage: (url, base) => ({
+    program: "powershell.exe",
+    args: ["-NoProfile", "-NoLogo", "-Command", `& { ${FETCH_IMAGE_PS} } ${psData(url)} ${psData(base)}`],
+  }),
+  openInEditor: (editor, path) => powershell(OPEN_IN_EDITOR_PS, [editor.exe, path]),
+  detectEditors: (editors) => ({ kind: "single", ...detectEditorsPs(editors) }),
+};

@@ -7,7 +7,7 @@ Thank you for contributing to `awsome-herdr`! This guide covers local setup, qua
 - **Node.js 24+** (26 recommended, see `.node-version`) and `npm`
 - **Python 3.10+** (standard library only)
 - **Git** (on Windows, run shell scripts in **Git Bash** with `python3` on `PATH`)
-- **Herdr 0.1.16+** (optional for static checks; required for `herdr-app check` and live testing)
+- **Herdr 0.1.20+** (optional for static checks; required for `herdr-app check` and live testing)
 
 ## Local Setup
 
@@ -19,7 +19,7 @@ npm install
 
 `npm install` runs the `prepare` script, which configures `git config core.hooksPath .githooks` automatically:
 
-- `.githooks/pre-commit` runs `npm run check`.
+- `.githooks/pre-commit` regenerates and stages `gallery/` (the herdr.dev gallery entries, build output of `scripts/gallery.mjs`; edit `mods/` and `config/`, never `gallery/`), then runs `npm run check`.
 - `.githooks/commit-msg` enforces ASCII-only [Conventional Commits](https://www.conventionalcommits.org/) via `commitlint`.
 
 ## Quality Gates
