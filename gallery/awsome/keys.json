@@ -9,7 +9,9 @@
     "shift-f10": "awsome-filetree.menu",
     "f2": "awsome-filetree.rename",
     "delete": "awsome-filetree.trash",
-    "ctrl-z": "awsome-filetree.undo"
+    "ctrl-z": "awsome-filetree.undo",
+    "ctrl-c": "awsome-filetree.copy",
+    "ctrl-v": "awsome-filetree.paste"
   },
   "mod:awsome-viewer": {
     "ctrl-s": "awsome-viewer.save",

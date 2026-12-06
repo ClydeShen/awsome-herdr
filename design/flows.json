@@ -743,6 +743,36 @@
       }
     },
     {
+      "id": "files-drop-copy",
+      "mod": "awsome-filetree",
+      "to": "files copied in from another app",
+      "forward": {
+        "mouse": "drop files from another app onto a folder",
+        "keys": "",
+        "code": ["copyPlan"]
+      },
+      "back": {
+        "mouse": "Delete the copies",
+        "keys": "Ctrl+Z (Cmd+Z) after",
+        "code": ["kind === \"copy\""]
+      }
+    },
+    {
+      "id": "files-clipboard",
+      "mod": "awsome-filetree",
+      "to": "files copied to or pasted from the system clipboard",
+      "forward": {
+        "mouse": "right-click > Copy, then right-click > Paste",
+        "keys": "Ctrl+C then Ctrl+V (Cmd on macOS)",
+        "code": ["copyFilesRequest(", "pasteFilesRequest("]
+      },
+      "back": {
+        "mouse": "Delete the pasted copies",
+        "keys": "Ctrl+Z (Cmd+Z) after paste",
+        "code": ["kind === \"copy\""]
+      }
+    },
+    {
       "id": "history-commit-menu",
       "mod": "awsome-changes",
       "to": "a commit's right-click menu in History",

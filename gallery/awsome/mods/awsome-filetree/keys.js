@@ -45,7 +45,7 @@ export const keyMethods = {
 
   command(name, cx) {
     const c = String(name ?? "").replace(/^awsome-filetree[.:]/, "");
-    if (this.edit && ["rename", "trash", "undo"].includes(c)) return;
+    if (this.edit && ["rename", "trash", "undo", "copy", "paste"].includes(c)) return;
 
     if (this.view === "search" && ["rename", "trash", "undo", "into", "menu"].includes(c)) return;
     if (c === "up") this.goUp();
@@ -61,6 +61,10 @@ export const keyMethods = {
       if (this.cursor) this.startEdit("rename", this.cursor, cx);
     } else if (c === "trash") {
       if (!this.typing) this.trashRequest(this.sel.size > 1 ? this.paths() : [this.cursor].filter(Boolean), cx);
+    } else if (c === "copy" || c === "paste") {
+      if (this.typing || this.file || this.view === "search") return;
+      if (c === "copy") this.copyFilesRequest(this.sel.size > 1 ? this.paths() : [this.cursor].filter(Boolean), cx);
+      else this.pasteFilesRequest(this.pasteTarget(), cx);
     } else if (c === "undo") undoLast(this, cx);
     else return;
     cx.notify();

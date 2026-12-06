@@ -1081,7 +1081,7 @@
           "behavior": "Ctrl+Z undoes the previous action (which actions it covers is not documented)."
         }
       ],
-      "ours": "Ctrl+Z (Cmd+Z on macOS) undoes a create whose item is still empty (file of 0 bytes, folder with nothing in it) and a rename (mv -n back to the old name). Works only while Files has the keyboard. In-memory stack, up to 20 steps, cleared when the root changes or the panel closes. Not across spaces. Moves and deletes are not undone. A create that is no longer empty is left in place with the toast 'Not empty; left in place'.",
+      "ours": "Ctrl+Z (Cmd+Z on macOS) undoes a create whose item is still empty (file of 0 bytes, folder with nothing in it) a rename (mv -n back to the old name), a drag move (moved back) and a dropped or pasted copy (the copies go to the Trash). Works only while Files has the keyboard. In-memory stack, up to 20 steps, cleared when the root changes or the panel closes. Not across spaces. Deletes are not undone. A create that is no longer empty is left in place with the toast 'Not empty; left in place'.",
       "deviation": "Deleting is not undone here (owner rule 2026-11-27: delete has no undo). Windows File Explorer restores a deleted item, so this differs from it.",
       "herdr": "none: Herdr has no file undo. The stack belongs to the mod and lives in memory, like the other file actions (spec §4.3c section 6).",
       "code": {
@@ -1145,6 +1145,46 @@
       "deviation": "No confirmation (VS Code asks by default): moving is undoable, and §2.6 asks only before losing work. A clash is skipped, not replaced: replacing would lose a file.",
       "code": {
         "awsome-filetree": ["is already in", "cursor_not_allowed"]
+      }
+    },
+    {
+      "id": "files-drop-copy",
+      "what": "Copying files into the tree by dropping them from another app",
+      "references": [
+        {
+          "app": "VS Code (Explorer)",
+          "behavior": "Dropping files from the OS file manager copies them into the folder under the pointer, highlighted as for a move; hovering a collapsed folder expands it; Ctrl+Z undoes the copy."
+        },
+        {
+          "app": "Windows Explorer / macOS Finder",
+          "behavior": "Dropping files from another window on a folder copies them into it with the folder highlighted; a spring-loaded folder opens while hovered; a name clash asks."
+        }
+      ],
+      "ours": "The same target rule, outline and 600 ms hover expand as the internal drag move, without a chip (the OS draws its own drag image); the files are copied, the source stays; the copies are selected; Ctrl+Z moves them to the Trash.",
+      "herdr": "The tree's own drag highlight and row values; nothing new is drawn.",
+      "deviation": "A clash is skipped instead of asking to replace: replacing would lose a file.",
+      "code": {
+        "awsome-filetree": ["Could not copy", "copyPlan"]
+      }
+    },
+    {
+      "id": "files-clipboard",
+      "what": "Copying files to the system clipboard and pasting files from it into the tree",
+      "references": [
+        {
+          "app": "VS Code (Explorer)",
+          "behavior": "Ctrl+C copies the selected files to the system clipboard so the OS file manager can paste them; Ctrl+V pastes files from the clipboard into the folder (or the file's folder); a name clash gets a free name such as \"a copy.txt\" or \"a copy 2.txt\"; Ctrl+Z undoes the paste."
+        },
+        {
+          "app": "Windows Explorer / macOS Finder / GNOME Files / Dolphin",
+          "behavior": "Copy puts the files on the system clipboard and Paste in any folder copies them there; Explorer and Finder number a clash as a copy."
+        }
+      ],
+      "ours": "Ctrl+C (Cmd+C) and the menu Copy put the selected rows, or the cursor row, on the system clipboard as files; Ctrl+V (Cmd+V) and the menu Paste copy the clipboard files into the cursor folder, else the cursor file's folder, else the root, naming a clash \"name copy\"; the copies are selected and Ctrl+Z moves them to the Trash.",
+      "herdr": "The tree's own menu rows and toast; nothing new is drawn.",
+      "deviation": "On Linux the files are offered in the GNOME format only, so Dolphin cannot paste them while GNOME Files, Nemo, Thunar and PCManFM can; pasting from either format works.",
+      "code": {
+        "awsome-filetree": ["No files on the clipboard", "Install wl-clipboard or xclip", "freeName"]
       }
     }
   ]

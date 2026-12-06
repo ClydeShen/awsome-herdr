@@ -2,7 +2,7 @@ import { window, shared, setShared, notify, exec, run, focused, panes, agents, o
 import { keyFor, tidy } from "./menu.js";
 import { CONFIRM, confirmHeight } from "./confirm.js";
 import { MESSAGES, psQuote } from "./fileops.js";
-import { baseOf, join, relTo } from "./util.js";
+import { baseOf, dirOf, join, relTo } from "./util.js";
 import { NAME, UI } from "./look.js";
 import { withRequest } from "./request-queue.js";
 import { filesPlatform, inWsl, wslExplorer, wslOpen } from "./host-os.js";
@@ -19,11 +19,30 @@ export function menuEntries(m, _self) {
     trashName = filesPlatform(null) === "windows" ? "Recycle Bin" : "Trash";
 
   const dots = "…";
+  const pasteEntry = (rel) => ({
+    id: "paste",
+    label: "Paste",
+    icon: UI("clipboard-text"),
+    keys: keyFor(`${NAME}.paste`, mac),
+    disabled: Boolean(trash),
+    reason: trash,
+    run: () => ask("paste", { rel }),
+  });
 
   if (m.paths) {
     const abs = m.paths.map((p) => join(m.root, p));
     return tidy([
       !m.copyOnly && { id: "send", label: "Send to agent", icon: UI("paper-plane-right"), keys: "A", run: (cx) => askSend(cx, abs) },
+      !m.copyOnly && "-",
+      !m.copyOnly && {
+        id: "copy",
+        label: "Copy",
+        icon: UI("copy"),
+        keys: keyFor(`${NAME}.copy`, mac),
+        disabled: Boolean(trash),
+        reason: trash,
+        run: () => ask("copy", { paths: m.paths }),
+      },
       !m.copyOnly && "-",
       { id: "rel", label: "Copy relative path", icon: UI("copy"), keys: "Y", run: (cx) => copy(cx, m.paths.join("\n")) },
       { id: "abs", label: "Copy absolute path", icon: UI("copy"), keys: mac ? "⇧Y" : "Shift+Y", run: (cx) => copy(cx, abs.join("\n")) },
@@ -45,6 +64,8 @@ export function menuEntries(m, _self) {
     return tidy([
       { id: "newFile", label: "New file…", icon: UI("file-plus"), run: () => ask("newFile", { rel: "" }) },
       { id: "newFolder", label: "New folder…", icon: UI("folder-plus"), run: () => ask("newFolder", { rel: "" }) },
+      "-",
+      pasteEntry(""),
     ]);
   }
   return tidy([
@@ -103,6 +124,17 @@ export function menuEntries(m, _self) {
     },
     "-",
     { id: "send", label: "Send to agent", icon: UI("paper-plane-right"), keys: "A", run: (cx) => sendToAgent(cx, m.abs) },
+    "-",
+    {
+      id: "copy",
+      label: "Copy",
+      icon: UI("copy"),
+      keys: keyFor(`${NAME}.copy`, mac),
+      disabled: Boolean(trash),
+      reason: trash,
+      run: () => ask("copy", { paths: [m.rel] }),
+    },
+    pasteEntry(m.dir ? m.rel : dirOf(m.rel)),
     "-",
     { id: "rel", label: "Copy relative path", icon: UI("copy"), keys: "Y", run: (cx) => copy(cx, m.rel) },
     { id: "abs", label: "Copy absolute path", icon: UI("copy"), keys: mac ? "⇧Y" : "Shift+Y", run: (cx) => copy(cx, m.abs) },

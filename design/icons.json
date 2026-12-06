@@ -24,7 +24,7 @@
     },
     "copy": {
       "meaning": "copy to the clipboard",
-      "labels": ["Copy absolute path", "Copy relative path", "Copy full hash", "Copy working directory"]
+      "labels": ["Copy", "Copy absolute path", "Copy relative path", "Copy full hash", "Copy working directory"]
     },
     "arrows-out-line-vertical": {
       "meaning": "expand vertically (the whole file)",
@@ -201,6 +201,10 @@
     "sparkle": {
       "meaning": "generate or edit with AI",
       "labels": ["Generate commit message", "Edit with agent", "No changes to describe"]
+    },
+    "clipboard-text": {
+      "meaning": "paste from the clipboard",
+      "labels": ["Paste"]
     },
     "file-text": {
       "meaning": "the instructions an agent follows",

@@ -1,6 +1,6 @@
 import { exec, notify, setShared } from "herdr";
-import { removeEmptyPlan, renamePlan, MESSAGES } from "./fileops.js";
-import { dirOf } from "./util.js";
+import { removeEmptyPlan, renamePlan, trashPlan, MESSAGES } from "./fileops.js";
+import { baseOf, dirOf } from "./util.js";
 
 async function run(tree, plan) {
   try {
@@ -24,7 +24,14 @@ async function undoNow(tree, cx) {
   const entry = tree.undo.pop();
   const platform = tree.platform();
   const rel = (abs) => abs.slice(tree.root.length).replace(/^[\\/]+/, "");
-  const paths = entry.kind === "create" ? [entry.abs] : entry.kind === "move" ? entry.items.flatMap((i) => [i.from, i.to]) : [entry.from, entry.to];
+  const paths =
+    entry.kind === "create"
+      ? [entry.abs]
+      : entry.kind === "move"
+        ? entry.items.flatMap((i) => [i.from, i.to])
+        : entry.kind === "copy"
+          ? entry.items
+          : [entry.from, entry.to];
   try {
     if (!paths.every((p) => p.startsWith(tree.root))) {
       notify({ title: "Outside this folder", level: "error", timeout: 3000 });
@@ -42,6 +49,18 @@ async function undoNow(tree, cx) {
       tree.cursor = tree.anchor = dirOf(rel(entry.abs));
     } else if (entry.kind === "move") {
       await tree.moveBack(cx, entry.items);
+    } else if (entry.kind === "copy") {
+      for (const abs of entry.items) {
+        const r = await run(tree, trashPlan(platform, abs));
+        if (r.code !== 0) {
+          notify({ title: MESSAGES.trashFailed(baseOf(abs)), body: String(r.stderr ?? "").split("\n")[0], level: "error" });
+          break;
+        }
+      }
+      const home = dirOf(rel(entry.items[0]));
+      tree.index = null;
+      tree.refresh(cx, [home]);
+      tree.cursor = tree.anchor = home;
     } else {
       const from = rel(entry.from),
         to = rel(entry.to);

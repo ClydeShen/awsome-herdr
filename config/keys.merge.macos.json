@@ -2,7 +2,9 @@
   "mod:awsome-filetree": {
     "f2": "awsome-filetree.rename",
     "cmd-backspace": "awsome-filetree.trash",
-    "cmd-z": "awsome-filetree.undo"
+    "cmd-z": "awsome-filetree.undo",
+    "cmd-c": "awsome-filetree.copy",
+    "cmd-v": "awsome-filetree.paste"
   },
   "mod:awsome-viewer": {
     "cmd-s": "awsome-viewer.save",

@@ -116,6 +116,24 @@
               "x-section": "mod:awsome-filetree",
               "default": "ctrl-z",
               "x-default-macos": "cmd-z"
+            },
+            "copy": {
+              "title": "Copy files",
+              "type": "string",
+              "format": "key",
+              "x-action": "awsome-filetree.copy",
+              "x-section": "mod:awsome-filetree",
+              "default": "ctrl-c",
+              "x-default-macos": "cmd-c"
+            },
+            "paste": {
+              "title": "Paste files",
+              "type": "string",
+              "format": "key",
+              "x-action": "awsome-filetree.paste",
+              "x-section": "mod:awsome-filetree",
+              "default": "ctrl-v",
+              "x-default-macos": "cmd-v"
             }
           },
           "title": "Shortcuts"
