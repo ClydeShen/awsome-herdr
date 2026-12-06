@@ -1,6 +1,6 @@
 # awsome
 
-A VS Code-style workspace for Herdr. A 268px sidebar on the left lists spaces and every agent's state. A 42px tab strip sits across the top of the work area. Files and Git panels, a file preview and the terminal panes sit below it, and a 32px status bar closes the window. The layout draws no native title bar. It ships a matched dark and light theme and nine mods that cooperate.
+awsome-herdr is a Herdr layout for reviewing agent work without keeping VS Code open beside it. The sidebar groups spaces by colour and shows which agent is waiting for input. The file tree marks changed files, the Git panel commits and draws the branch graph, and diff comments go back to the agent. Built from nine mods, most of which also install on their own.
 
 ![awsome](preview.png)
 
