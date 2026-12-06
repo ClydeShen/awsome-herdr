@@ -1,5 +1,5 @@
 import { View, div } from "gpui-kit";
-import { spaces, knownAgents, closeOverlay, props, exec, shared, setShared, checking } from "herdr";
+import { spaces, knownAgents, closeOverlay, props, exec, shared, setShared, checking, window } from "herdr";
 import { menuView, menuFrame, menuNav } from "./menu.js";
 import { loadSettings } from "./settings.js";
 import { withRequest } from "./request-queue.js";
@@ -7,6 +7,7 @@ import { place, discoverTerminals, slimAgents, buildPlusEntries } from "./termin
 import { MENUS, openLooks, groupEntry, groupEntries, manyEntries, renderLooks, renderClose } from "./spaces-menu.js";
 import { agentEntries, renderKillAgent } from "./agent-menu.js";
 import { statusEntries } from "./statusline-menu.js";
+import { lookUpMachine, machineEntries } from "./machine-menu.js";
 
 const NAME = "awsome-menu";
 const DEFAULT_SETTINGS = { terminals: { hide: [], extra: [] } };
@@ -20,13 +21,19 @@ export default class AwsomeMenu extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.handle.focus();
-    this.nav = { at: -1, open: null, subAt: -1 };
+    this.nav = { at: -1, open: null, subAt: -1, hover: null };
     this.terminals = null;
     this.agents = null;
     this.git = null;
     this.settings = DEFAULT_SETTINGS;
 
     const scope = this.scope();
+    this.machine = null;
+    if (scope === "machine" && !checking())
+      cx.spawn(async (cx) => {
+        this.machine = await lookUpMachine().catch(() => ({ addresses: [], user: "", ssh: null }));
+        cx.notify();
+      });
     if (checking() || (scope !== "plus" && scope !== "space")) return;
 
     const s = this.space();
@@ -116,9 +123,11 @@ export default class AwsomeMenu extends View {
           ? groupEntries(this)
           : scope === "statusline"
             ? statusEntries(this)
-            : scope === "agent"
-              ? agentEntries()
-              : buildPlusEntries(this, { openLooks, groupEntry: (list) => groupEntry(this, list) });
+            : scope === "machine"
+              ? machineEntries(this.machine, window()?.platform)
+              : scope === "agent"
+                ? agentEntries()
+                : buildPlusEntries(this, { openLooks, groupEntry: (list) => groupEntry(this, list) });
     const size = menuFrame(entries);
     const known = shared(`${NAME}.size`) ?? {};
 
@@ -171,7 +180,16 @@ export default class AwsomeMenu extends View {
               cx.notify();
             }
           },
+          hovered: nav.hover,
+          onHover: (id, hovered, cx) => {
+            const next = hovered ? id : nav.hover === id ? null : nav.hover;
+            if (nav.hover !== next) {
+              nav.hover = next;
+              cx.notify();
+            }
+          },
           onDismiss: () => this.dismiss(),
+          bottom: Number(props()?.sitsAbove) || 0,
           onSize: (s) => this.reportRendered({ scope, width: Math.round(s.width), height: Math.round(s.height), expected: size, at: Date.now() }),
         }),
       );

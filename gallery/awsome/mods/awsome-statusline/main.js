@@ -108,9 +108,27 @@ function click(c) {
   openChoices(c.key, c.tip ?? c.text ?? "", c.choices);
 }
 
+let press = null;
+
+function openAboveBar(entries, props) {
+  const frame = menuFrame(entries);
+  const zoom = settings().zoom || 1;
+  const x = press.position.x;
+  const y = press.bounds.y - frame.height * zoom;
+  openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", at: { x, y: Math.max(0, y) }, ...frame, props: { ...props, sitsAbove: frame.height } });
+}
+
 function openChoices(item, title, choices) {
   const entries = [{ title }, ...choices.map((ch) => (ch === "-" ? "-" : { id: ch.id, label: ch.label }))];
-  openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", at: "pointer", ...menuFrame(entries), props: { scope: "statusline", item, title, choices } });
+  openAboveBar(entries, { scope: "statusline", item, title, choices });
+}
+
+const FULL_ROW = { label: "x".repeat(40) };
+const FULL_TITLE = { title: "x".repeat(40) };
+const MACHINE_ENTRIES = [FULL_TITLE, FULL_ROW, FULL_ROW, FULL_ROW, FULL_ROW, "-", FULL_ROW, FULL_ROW];
+
+function openMachine() {
+  openAboveBar(MACHINE_ENTRIES, { scope: "machine" });
 }
 
 export default class AwsomeStatusline extends View {
@@ -145,6 +163,24 @@ export default class AwsomeStatusline extends View {
         .on_click(() => setShared(CHANGES_REQUESTS, withRequest(shared(CHANGES_REQUESTS), "awsome-statusline", { kind: "checkout" })))
         .child(svg(ICON("branch")).size(13))
         .child(branch),
+    );
+  }
+
+  machineChip(machine, tip, mode, t) {
+    return div().child(
+      h_flex()
+        .id("statusline-machine")
+        .mx(-6)
+        .px(6)
+        .py(2)
+        .gap(6)
+        .items_center()
+        .rounded(5)
+        .cursor_pointer()
+        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .tooltip(`${tip}, Connect a phone…`)
+        .on_click(() => openMachine())
+        .child(iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode)),
     );
   }
 
@@ -192,11 +228,7 @@ export default class AwsomeStatusline extends View {
         order: 10,
         icon: ICON(machine ? "server" : "monitor"),
         text: machine ?? "This computer",
-        draw: (mode) =>
-          div()
-            .id("statusline-machine")
-            .tooltip(machineTip)
-            .child(iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode)),
+        draw: (mode) => this.machineChip(machine, machineTip, mode, t),
       },
       ...(branch
         ? [
@@ -284,7 +316,11 @@ export default class AwsomeStatusline extends View {
       .border_color(t.border)
       .text_size(11.8)
       .text_color(t.muted)
-      .on_mouse_down("right", () => showMenu())
+      .on_mouse_down("left", (e) => (press = e))
+      .on_mouse_down("right", (e) => {
+        press = e;
+        showMenu();
+      })
       .on_size_change((s, cx) => {
         const width = s.width / (settings().zoom || 1);
         if (width !== this.width) {

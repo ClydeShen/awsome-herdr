@@ -6,7 +6,7 @@ import { confirmView, confirmHeight, confirmKey, CONFIRM } from "./confirm.js";
 import { place } from "./terminals.js";
 
 const NAME = "awsome-menu";
-export const MENUS = ["space", "plus", "spaces", "group", "statusline", "agent"];
+export const MENUS = ["space", "plus", "spaces", "group", "statusline", "machine", "agent"];
 const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 const MONO = "JetBrains Mono";
 

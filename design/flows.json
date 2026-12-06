@@ -657,6 +657,19 @@
       }
     },
     {
+      "id": "statusline-machine-menu",
+      "mod": "awsome-statusline",
+      "to": "the phone pairing info of this computer",
+      "forward": {
+        "mouse": "click the Machine chip",
+        "keys": ""
+      },
+      "back": {
+        "mouse": "click elsewhere",
+        "keys": "Esc"
+      }
+    },
+    {
       "id": "statusline-visibility-menu",
       "mod": "awsome-statusline",
       "to": "the menu of which status items show",

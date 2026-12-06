@@ -80,7 +80,7 @@
     },
     "arrows-clockwise": {
       "meaning": "refresh",
-      "labels": ["Refresh", "Refresh Git status"]
+      "labels": ["Refresh", "Refresh Git status", "Looking up…"]
     },
     "prohibit": {
       "meaning": "ignore",
@@ -216,12 +216,30 @@
     },
     "terminal": {
       "meaning": "a command line",
-      "labels": ["Custom command…"]
+      "labels": ["Custom command…", "Command to turn it on"]
+    },
+    "gear-six": {
+      "meaning": "a setting of the system or of Herdr",
+      "labels": ["Settings > Sharing > Remote Login"]
+    },
+    "lock-simple": {
+      "meaning": "a password",
+      "labels": ["Windows password, not PIN", "Your computer login password"]
+    },
+    "warning": {
+      "meaning": "something is off and needs attention",
+      "labels": ["SSH server is off"]
+    },
+    "wifi-slash": {
+      "meaning": "no network connection",
+      "labels": ["No network address found"]
     }
   },
   "labelless": {
     "$comment": "Icons that only mark a line of content (no action, no label), listed so their meaning is known too.",
-    "user": "the author of a commit",
+    "user": "a person: the author of a commit, the login user of this computer",
+    "globe": "a Tailscale address of this computer",
+    "wifi-high": "a local network address of this computer",
     "clock": "a time (same meaning as ordering by time)",
     "hash": "a commit's hash",
     "bookmark-simple": "the branches and tags on a commit"

@@ -32,8 +32,8 @@ Every feature belongs to the mod that owns the underlying data, never by UI labe
 | `awsome-changes` | All Git write operations, working tree status (`limits.files: 200`), commit history graph, stash/branch/remote ops, AI commit generation, inline diff review | Exclusive Git writer (enforced by `C16`); opens `HEAD` / diff views via `awsome-viewer` / `tab.new` |
 | `awsome-viewer` | Code editor, syntax highlighting, hot-exit drafts (`data/awsome-viewer/drafts`), AI edit bar (`Ctrl+K`) + hunk review, conflict compare, preview slot | Reads requests from `awsome-viewer.requests`; consumes status bar clicks via `lastStatusClickAt` |
 | `awsome-tabs` | Draggable wrapping tab strip, Files/Changes toolbar visibility (probes `mods/awsome-*/mod.json`), per-space panel memory | Never imports sibling mods; delegates menus to `awsome-menu` |
-| `awsome-statusline` | Bottom status bar combining Herdr host items, Git sync indicator, and active editor indicators | Opens item menus via `awsome-menu`; branch chip requests `awsome-changes.requests` (`kind: "checkout"`), and `awsome-changes` publishes the Git sync indicator via `awsome-statusline.items` |
-| `awsome-menu` | Workspace overlay host (`menuView`, `pickerView`, `confirmView`) for `+`/Spaces/Groups/Running Agents/Statusline menus, Appearance picker, and Close/Kill confirmations | Split cleanly by scope (`terminals`, `spaces-menu`, `agent-menu`, `statusline-menu`); forwards actions via `*.requests` and Herdr commands |
+| `awsome-statusline` | Bottom status bar combining Herdr host items, Git sync indicator, and active editor indicators | Opens item menus via `awsome-menu`; the Machine chip opens the `machine` scope (pairing info for the Herdr phone app); branch chip requests `awsome-changes.requests` (`kind: "checkout"`), and `awsome-changes` publishes the Git sync indicator via `awsome-statusline.items` |
+| `awsome-menu` | Workspace overlay host (`menuView`, `pickerView`, `confirmView`) for `+`/Spaces/Groups/Running Agents/Statusline menus, Appearance picker, phone-pairing info (`machine` scope), and Close/Kill confirmations | Split cleanly by scope (`terminals`, `spaces-menu`, `agent-menu`, `statusline-menu`, `machine-menu`); the `machine` scope runs one `exec` per open and keeps the result in instance memory; forwards actions via `*.requests` and Herdr commands |
 | `awsome-config` | Unified settings UI (`Alt+~`) reading/writing `mod.json` `settings` and `keys.json` | Single source of truth for shortcuts (`keys.json`) |
 | `awsome-icons` | Material file icon pack + Phosphor regular UI SVGs (`mods/awsome-icons/ui/*.svg`) | Read by path; `awsome-filetree` watches icon folder only on the primary instance |
 
@@ -49,7 +49,8 @@ Byte-identical pure-JS helpers placed at `mods/<mod>/<name>.js` (guarded by `ui-
   - `mods/awsome-viewer/main.js`: `cacheOwners` set and `cleanupDirty` flag coordinating shared `.cache` cleanup across viewer instances.
   - `mods/awsome-config/main.js`: one-shot `migration` promise for copying legacy kept settings once per Herdr start.
 - **Shortcut capture protocol (`awsome-config`)**: `keys.json` `CAPTURE` section (`mod:awsome-config`) mirrors bound keys from other sections as `awsome-config.cap:<key>` so shortcut recording intercepts them and forwards non-recording presses back via `passOn`.
-- **Overlay scopes (`awsome-menu`)**: `plus`, `space`, `spaces`, `group`, `looks`, `agent`, `statusline`, `close`, `killagent`.
+- **Overlay scopes (`awsome-menu`)**: `plus`, `space`, `spaces`, `group`, `looks`, `agent`, `statusline`, `machine`, `close`, `killagent`.
+- **Phone pairing (`machine` scope)**: boundary first. The mods only consume the OS's own facts (network addresses, login user, SSH server state, read by one batched `exec` on this computer) and present them; they never read a password, change SSH, or run the enable step. `awsome-statusline` owns the Machine chip and only opens the popup; `awsome-menu` hosts the popup and runs the lookup.
 
 ## 3. Design System
 
