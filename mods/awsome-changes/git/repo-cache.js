@@ -1,4 +1,4 @@
-export function createScanCache({ max = 12, ttlMs = 1500 } = {}) {
+export function createScanCache({ max = 12, ttlMs = 1500, inFlightTtlMs = 15000 } = {}) {
   const entries = new Map();
   const inFlight = new Map();
 
@@ -19,24 +19,27 @@ export function createScanCache({ max = 12, ttlMs = 1500 } = {}) {
       if (entries.size > max) entries.delete(entries.keys().next().value);
     },
 
-    coalesce(key, fn) {
+    coalesce(key, fn, now = Date.now()) {
       const pending = inFlight.get(key);
-      if (pending) return pending;
-      const promise = Promise.resolve()
+      if (pending && now - pending.at <= inFlightTtlMs) return pending.promise;
+      const entry = { at: now, promise: null };
+      entry.promise = Promise.resolve()
         .then(fn)
         .finally(() => {
-          inFlight.delete(key);
+          if (inFlight.get(key) === entry) inFlight.delete(key);
         });
-      inFlight.set(key, promise);
-      return promise;
+      inFlight.set(key, entry);
+      return entry.promise;
     },
 
     invalidate(key) {
       if (key === undefined) {
         entries.clear();
+        inFlight.clear();
         return;
       }
       entries.delete(key);
+      inFlight.delete(key);
     },
 
     size() {

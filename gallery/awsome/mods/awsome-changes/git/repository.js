@@ -20,6 +20,7 @@ import { sharedScanCache, sharedTopCache } from "./repo-cache.js";
 const READ_ONLY = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 const BULK_PATHS = 200;
 const SLOW_REFRESH_MS = 800;
+const STALE_LOAD_MS = 35000;
 const COMMITS_PER_PAGE = 50;
 
 function activeLocation() {
@@ -53,23 +54,29 @@ export const gitMethods = {
     if (checking()) return;
     const { cwd, on } = this.location();
     const context = this.contextKey();
-    if (options.force) sharedScanCache.invalidate(context);
-
     const moved = context !== this.context;
+    const staleLoading = this.loading && Date.now() - (this.loadingAt ?? 0) > STALE_LOAD_MS;
+    if (options.force || staleLoading) {
+      sharedScanCache.invalidate(context);
+      sharedTopCache.invalidate(context);
+    }
+
     if (moved) {
       this.startNewContext(context);
       this.refreshAgain = false;
     }
     if (!cwd) return;
 
-    if (!moved && (this.loading || this.busy)) {
-      if (this.loading) this.refreshAgain = true;
+    if (!moved && this.busy) return;
+    if (!moved && this.loading && !options.force && !staleLoading) {
+      this.refreshAgain = true;
       return;
     }
 
     const token = ++this.refreshToken;
     const started = Date.now();
     this.loading = true;
+    this.loadingAt = started;
     cx.timer.after(SLOW_REFRESH_MS, (cx) => {
       if (token === this.refreshToken && this.loading) this.startRefreshSpin(cx);
     });
@@ -84,6 +91,7 @@ export const gitMethods = {
         this.pollEvery = Math.max(this.pollBase, took < 500 ? 0 : Math.min(60000, 5 * took));
         if (token === this.refreshToken) {
           this.loading = false;
+          this.loadingAt = 0;
           if (this.refreshAgain) {
             this.refreshAgain = false;
             this.refresh(cx);
@@ -96,6 +104,9 @@ export const gitMethods = {
 
   startNewContext(context) {
     this.context = context;
+    this.loading = false;
+    this.loadingAt = 0;
+    this.refreshToken++;
     this.root = null;
     this.gitDir = null;
     this.inProgress = null;

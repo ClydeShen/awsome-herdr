@@ -65,3 +65,46 @@ test("createScanCache coalesce cleans up on rejection and invalidate clears entr
   cache.invalidate();
   assert.equal(cache.size(), 0);
 });
+
+test("createScanCache replaces expired inFlight promises and ignores late settlement", async () => {
+  const cache = createScanCache({ max: 4, ttlMs: 5000, inFlightTtlMs: 1000 });
+  let resolveStale;
+  const staleWork = new Promise((resolve) => {
+    resolveStale = resolve;
+  });
+  const stale = cache.coalesce("k", () => staleWork, 1000);
+  assert.equal(
+    cache.coalesce("k", () => Promise.resolve("should-not-run"), 1500),
+    stale,
+  );
+
+  let resolveFresh;
+  const freshWork = new Promise((resolve) => {
+    resolveFresh = resolve;
+  });
+  const fresh = cache.coalesce("k", () => freshWork, 2500);
+  assert.notEqual(fresh, stale);
+
+  resolveStale("old");
+  await stale;
+  assert.equal(
+    cache.coalesce("k", () => Promise.resolve("should-not-run"), 2600),
+    fresh,
+  );
+
+  resolveFresh("new");
+  assert.equal(await fresh, "new");
+});
+
+test("createScanCache invalidate clears inFlight promises", async () => {
+  const cache = createScanCache({ max: 4, ttlMs: 5000, inFlightTtlMs: 10000 });
+  const stuck = cache.coalesce("k", () => new Promise(() => {}), 1000);
+  cache.invalidate("k");
+  const recovered = await cache.coalesce("k", () => Promise.resolve("ok"), 1100);
+  assert.notEqual(recovered, stuck);
+  assert.equal(recovered, "ok");
+
+  cache.coalesce("k2", () => new Promise(() => {}), 1000);
+  cache.invalidate();
+  assert.equal(await cache.coalesce("k2", () => Promise.resolve("ok2"), 1100), "ok2");
+});
