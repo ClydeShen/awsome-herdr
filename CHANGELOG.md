@@ -1,3 +1,4 @@
+<!-- markdownlint-configure-file { "MD024": { "siblings_only": true } } -->
 # Changelog
 
 All notable changes to `awsome-herdr` will be documented in this file.
@@ -6,6 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-07
+
+### Added
+
+- **Herdr gallery listing**: Bundled `gallery/` recipes, manifests, and preview cards for the `awsome` layout and every mod on `herdr.dev`, checked in CI via `scripts/gallery.mjs --check`.
+- **Machine menu & phone pairing (`awsome-statusline`, `awsome-menu`)**: Machine chip opens a popup with Tailscale and LAN addresses, login user, password hint, and SSH server status; statusline popups open above the bar with `static`, `hoverKeys`, and `mono` entries.
+- **File drop & system clipboard (`awsome-filetree`)**: Drop files from the OS file manager into folders, copy/paste files via the system clipboard (`Ctrl+C`/`Ctrl+V`, `Cmd` on macOS) on Windows, WSL, macOS, and Linux, and undo dropped/pasted copies to Trash with `Ctrl+Z`.
+
+### Changed
+
+- Added `markdownlint` to `npm run check`.
+
+### Fixed
+
+- Fixed a cross-instance `inFlight` scan cache deadlock in `awsome-changes` that could leave both Changes and History permanently blank until reload; expired or invalidated `inFlight` entries and forced/stale refreshes now recover automatically.
+- Corrected outdated documentation claims (including removing the clickable Branch chip claim).
 
 ## [1.0.0] - 2026-12-04
 
