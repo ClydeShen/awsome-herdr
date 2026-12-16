@@ -40,12 +40,12 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "dependency-cruiser": "^18.9.0",
+    "dependency-cruiser": "^18.9.1",
     "eslint-plugin-sonarjs": "^4.2.3",
-    "knip": "^6.51.0",
+    "knip": "^6.54.0",
     "markdownlint-cli2": "^0.24.2",
-    "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0"
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0"
   },
   "engines": {
     "node": ">=24"
