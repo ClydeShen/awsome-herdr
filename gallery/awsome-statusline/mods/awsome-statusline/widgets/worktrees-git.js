@@ -245,6 +245,33 @@ export function formatSyncDelta(ahead, behind) {
   return parts.join(" ");
 }
 
+function worktreeAttentionRank(item, status, isOpen) {
+  if (status === "blocked") return 0;
+  if (status === "done") return 1;
+  if (status === "working") return 2;
+  if (item.main) return 3;
+  if (isOpen) return 4;
+  return 5;
+}
+
+export function sortWorktreesByAttention(activeList, spaceByPath) {
+  if (!Array.isArray(activeList)) return [];
+  return [...activeList].sort((a, b) => {
+    const spaceA = spaceByPath?.get(a.path) ?? null;
+    const spaceB = spaceByPath?.get(b.path) ?? null;
+    const rankA = worktreeAttentionRank(a, spaceA?.status ?? null, Boolean(spaceA));
+    const rankB = worktreeAttentionRank(b, spaceB?.status ?? null, Boolean(spaceB));
+    return rankA - rankB || (b.at ?? 0) - (a.at ?? 0) || a.path.localeCompare(b.path);
+  });
+}
+
+export function findCleanableMergedWorktrees(activeList, currentPath = "") {
+  if (!Array.isArray(activeList)) return [];
+  return activeList.filter(
+    (item) => !item.main && !item.locked && item.merged === true && item.dirty === 0 && !(currentPath && pathsEqual(item.path, currentPath)),
+  );
+}
+
 export function formatWorktreesChip({ repo, active = [], prunable = [], currentPath = "" }) {
   if (!repo) return null;
   const current = findCurrentWorktree(currentPath, active);

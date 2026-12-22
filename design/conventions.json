@@ -1219,7 +1219,7 @@
           "behavior": "Creates linked worktrees under worktrees.directory/<repo>/<slug>, jumps to an existing space or opens a new unnamed space, and closes a worktree's open space before removing it."
         }
       ],
-      "ours": "awsome-statusline's independent worktrees widget stays hidden outside Git repos, highlights linked checkouts or multiple worktrees on the left beside Branch, and opens a 384px grid-aligned flyout (16px status-dot gutter, x=40px text/input spine, 76px fixed 3-slot right action column) showing per-worktree live agent status dots, concise dirty (~N), upstream sync (↑N ↓M), and Merged cleanup cues, keyboard navigation (Up/Down/Enter/Esc), inline branch creation, one-click Space jump, terminal launch, path copy, dirty-checked two-step remove, and one-click prune.",
+      "ours": "awsome-statusline's independent worktrees widget stays hidden outside Git repos, highlights linked checkouts or multiple worktrees on the left beside Branch, and opens a 384px grid-aligned flyout (16px status-dot gutter, x=40px text/input spine, 76px fixed 3-slot right action column) sorted by agent attention urgency (blocked > done > working > main) with live agent dots, dirty (~N), upstream sync (↑N ↓M), Merged cues, keyboard navigation, inline branch creation targeting Split pane or New space, one-click Space jump or same-tab Split pane open, path copy, dirty-checked remove, batch Clean merged, and one-click prune.",
       "herdr": "Follows Herdr's settings.json worktrees.directory convention and uses space.select, space.new, space.close, and terminal.open.",
       "code": {
         "awsome-statusline": ["statusline-worktrees-popup", "parseWorktreeList", "formatWorktreesChip"]

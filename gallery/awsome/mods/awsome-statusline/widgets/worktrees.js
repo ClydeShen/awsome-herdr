@@ -4,6 +4,7 @@ import {
   checkWorktreeDirty,
   createWorktree,
   enrichWorktrees,
+  findCleanableMergedWorktrees,
   formatWorktreesChip,
   loadWorktreesSnapshot,
   pathsEqual,
@@ -17,10 +18,10 @@ const WORKTREES_SYNC = "awsome-statusline.worktrees-sync";
 const POLL_MS = 30_000;
 const POPUP_WIDTH = 384;
 
-function popupHeight(activeCount, prunableCount) {
+function popupHeight(activeCount, prunableCount, mergedCount = 0) {
   const listH = Math.max(1, activeCount) * 44 + Math.max(0, activeCount - 1) * 2;
-  const staleH = prunableCount > 0 ? 40 : 0;
-  return Math.min(420, Math.max(176, 52 + listH + staleH + 16));
+  const footH = (prunableCount > 0 ? 40 : 0) + (mergedCount > 0 ? 40 : 0);
+  return Math.min(440, Math.max(216, 52 + listH + footH + 16));
 }
 
 function broadcastSnapshot(state, cwd, machine) {
@@ -152,7 +153,11 @@ function submitCreate(state, cx) {
       return;
     }
     notify({ title: "Created worktree", body: res.branch, level: "info", timeout: 2500 });
-    run("space.new", { folder: res.path, machine: state.machine ?? "" });
+    if ((state.createTarget ?? "split") === "split") {
+      run("terminal.open", { folder: res.path, place: "right" });
+    } else {
+      run("space.new", { folder: res.path, machine: state.machine ?? "" });
+    }
     setShared(WORKTREES_SYNC, { at: Date.now(), cwd: state.cwd, machine: state.machine ?? null, refresh: true });
     closeOverlay(props().overlay);
   });
@@ -241,6 +246,39 @@ function runPrune(state, cx) {
   });
 }
 
+function cleanMerged(items, spaceByPath, state, cx) {
+  if (state.busy || !state.repo || !items.length) return;
+  state.confirmCleanMerged = false;
+  state.busy = true;
+  state.error = "";
+  cx.notify();
+  cx.spawn(async (cx) => {
+    let removed = 0;
+    const removedPaths = new Set();
+    let lastError = "";
+    for (const item of items) {
+      await closeWorktreeSpace(spaceByPath.get(item.path), cx);
+      const res = await removeWorktree({ repo: state.repo, path: item.path, force: false, machine: state.machine });
+      if (res.ok) {
+        removed += 1;
+        removedPaths.add(item.path);
+      } else {
+        lastError = res.error;
+      }
+    }
+    if (state.closed) return;
+    state.busy = false;
+    if (removed > 0) {
+      const unit = removed === 1 ? "worktree" : "worktrees";
+      notify({ title: `Cleaned ${removed} merged ${unit}`, body: state.repo.name, level: "info", timeout: 2500 });
+      state.active = state.active.filter((w) => !removedPaths.has(w.path));
+      setShared(WORKTREES_SYNC, { at: Date.now(), cwd: state.cwd, machine: state.machine ?? null, refresh: true });
+    }
+    if (lastError) state.error = lastError;
+    runLoad(state, cx, { broadcast: true, enrich: true });
+  });
+}
+
 const POPUP_ACTIONS = {
   openCreateBar,
   closeCreateBar,
@@ -248,6 +286,7 @@ const POPUP_ACTIONS = {
   startRemoveCheck,
   confirmRemove,
   runPrune,
+  cleanMerged,
   refresh: (state, cx) => runLoad(state, cx, { broadcast: true, enrich: true }),
 };
 
@@ -326,7 +365,8 @@ export const worktreesWidget = {
       tone: chip.tone,
       tip: chip.tip,
       onClick: () => {
-        host.openWidgetPopup("worktrees", POPUP_WIDTH, popupHeight(state.active.length, state.prunable.length), {
+        const mergedCount = findCleanableMergedWorktrees(state.active, cwd ?? "").length;
+        host.openWidgetPopup("worktrees", POPUP_WIDTH, popupHeight(state.active.length, state.prunable.length, mergedCount), {
           cwd,
           machine,
           repo: state.repo,
@@ -348,11 +388,13 @@ export const worktreesWidget = {
     state.busy = false;
     state.creating = false;
     state.createText = "";
+    state.createTarget = "split";
     state.input = null;
     state.inputFocused = false;
     state.checkingPath = null;
     state.removingPath = null;
     state.confirm = null;
+    state.confirmCleanMerged = false;
     state.cursor = -1;
     state.error = "";
     state.closed = false;

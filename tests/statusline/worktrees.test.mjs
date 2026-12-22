@@ -26,6 +26,7 @@ registerHooks({
 
 const {
   branchSlug,
+  findCleanableMergedWorktrees,
   findCurrentWorktree,
   findSpaceForWorktree,
   formatRelativeAge,
@@ -39,6 +40,7 @@ const {
   pathInside,
   pathsEqual,
   shortenHomePath,
+  sortWorktreesByAttention,
   worktreeRole,
   worktreeRowTitle,
 } = await import("../../mods/awsome-statusline/widgets/worktrees-git.js");
@@ -190,4 +192,41 @@ test("parseMergedBranches, worktreeRole, worktreeRowTitle, and formatSyncDelta k
   assert.equal(formatSyncDelta(2, 1), "↑2 ↓1");
   assert.equal(formatSyncDelta(3, 0), "↑3");
   assert.equal(formatSyncDelta(0, 0), "");
+});
+
+test("sortWorktreesByAttention prioritizes blocked, done, working, main, then recency", () => {
+  const list = [
+    { path: "/wt/idle", main: false, at: 500 },
+    { path: "/wt/main", main: true, at: 100 },
+    { path: "/wt/working", main: false, at: 200 },
+    { path: "/wt/done", main: false, at: 150 },
+    { path: "/wt/blocked", main: false, at: 50 },
+  ];
+  const spaceByPath = new Map([
+    ["/wt/working", { id: "s1", status: "working" }],
+    ["/wt/done", { id: "s2", status: "done" }],
+    ["/wt/blocked", { id: "s3", status: "blocked" }],
+  ]);
+  const sorted = sortWorktreesByAttention(list, spaceByPath);
+  assert.deepEqual(
+    sorted.map((w) => w.path),
+    ["/wt/blocked", "/wt/done", "/wt/working", "/wt/main", "/wt/idle"],
+  );
+});
+
+test("findCleanableMergedWorktrees selects only clean, unlocked, non-current, linked merged worktrees", () => {
+  const list = [
+    { path: "/wt/main", main: true, locked: false, merged: true, dirty: 0 },
+    { path: "/wt/current", main: false, locked: false, merged: true, dirty: 0 },
+    { path: "/wt/clean-merged", main: false, locked: false, merged: true, dirty: 0 },
+    { path: "/wt/dirty-merged", main: false, locked: false, merged: true, dirty: 2 },
+    { path: "/wt/locked-merged", main: false, locked: true, merged: true, dirty: 0 },
+    { path: "/wt/unmerged", main: false, locked: false, merged: false, dirty: 0 },
+    { path: "/wt/unknown-dirty", main: false, locked: false, merged: true, dirty: null },
+  ];
+  const cleanable = findCleanableMergedWorktrees(list, "/wt/current");
+  assert.deepEqual(
+    cleanable.map((w) => w.path),
+    ["/wt/clean-merged"],
+  );
 });

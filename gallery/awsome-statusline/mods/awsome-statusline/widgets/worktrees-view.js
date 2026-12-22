@@ -2,12 +2,14 @@ import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input } from "gpui-base";
 import { closeOverlay, home, notify, panes, props, run, spaces, theme } from "herdr";
 import {
+  findCleanableMergedWorktrees,
   findCurrentWorktree,
   findSpaceForWorktree,
   formatRelativeAge,
   formatSyncDelta,
   pathsEqual,
   shortenHomePath,
+  sortWorktreesByAttention,
   worktreeRole,
   worktreeRowTitle,
 } from "./worktrees-git.js";
@@ -191,13 +193,13 @@ function renderRowActions(item, openSpace, state, actions, t) {
     .justify_end()
     .child(
       iconButton({
-        id: `wt-term-${item.path}`,
-        icon: "terminal",
-        tip: "Open terminal here",
+        id: `wt-split-${item.path}`,
+        icon: "columns",
+        tip: "Open in split pane",
         t,
         onClick: () => {
           closeOverlay(props().overlay);
-          run("terminal.open", { folder: item.path, place: "tab" });
+          run("terminal.open", { folder: item.path, place: "right" });
         },
       }),
     )
@@ -225,10 +227,10 @@ function rowTooltip(item, openSpace, userHome) {
 }
 
 function renderWorktreeRow(item, index, ctx, state, actions, t) {
-  const { currentPath, spaceList, paneList, userHome, now } = ctx;
+  const { currentPath, spaceByPath, userHome, now } = ctx;
   const isCurrent = Boolean(currentPath && pathsEqual(item.path, currentPath));
   const isFocused = state.cursor === index;
-  const openSpace = findSpaceForWorktree(item.path, state.active, state.machine, spaceList, paneList);
+  const openSpace = spaceByPath.get(item.path) ?? null;
   const title = worktreeRowTitle(item);
   const meta = renderMetaLine(item, isCurrent, openSpace, now, t);
   let rowBorder = t.popover;
@@ -319,66 +321,200 @@ function renderHeader(state, actions, t) {
     );
 }
 
+function renderTargetChoice(id, label, selected, onClick, t) {
+  return h_flex()
+    .id(id)
+    .h(20)
+    .px(7)
+    .flex_none()
+    .items_center()
+    .rounded(4)
+    .border(1)
+    .border_color(selected ? t.accent : t.border)
+    .bg(selected ? t.selected : t.background)
+    .text_size(11)
+    .text_color(selected ? t.foreground : t.muted)
+    .when(selected, (el) => el.font_medium())
+    .cursor_pointer()
+    .hover((s) => s.bg(selected ? t.selected : t.hover))
+    .on_click((e, cx) => {
+      e.stop_propagation?.();
+      onClick(cx);
+    })
+    .child(label);
+}
+
 function renderCreateBar(state, actions, t) {
   const canCreate = Boolean(state.createText.trim()) && !state.busy;
-  return h_flex()
+  const target = state.createTarget ?? "split";
+  return v_flex()
     .id("wt-create-bar")
     .px(8)
-    .py(4)
+    .py(6)
+    .gap(6)
+    .flex_none()
+    .rounded(7)
+    .bg(t.surface)
+    .child(
+      h_flex()
+        .gap(8)
+        .items_center()
+        .child(
+          h_flex()
+            .w(GUTTER_W)
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .child(svg(UI_ICON("git-branch")).size(13).flex_none().text_color(t.muted)),
+        )
+        .child(
+          Input.new(state.input)
+            .flex_1()
+            .min_w(0)
+            .h(26)
+            .px(8)
+            .items_center()
+            .rounded(5)
+            .border(1)
+            .border_color(state.inputFocused ? t.accent : t.input)
+            .bg(t.background)
+            .text_size(12)
+            .text_color(t.foreground),
+        )
+        .child(
+          h_flex()
+            .w(ACTIONS_W)
+            .gap(2)
+            .flex_none()
+            .items_center()
+            .justify_end()
+            .child(
+              textAction({
+                id: "wt-create-submit",
+                label: state.busy ? "…" : "Create",
+                width: 50,
+                primary: true,
+                disabled: !canCreate,
+                t,
+                onClick: (cx) => actions.submitCreate(state, cx),
+              }),
+            )
+            .child(
+              iconButton({
+                id: "wt-create-close",
+                icon: "x",
+                tip: "Cancel",
+                t,
+                onClick: (cx) => actions.closeCreateBar(state, cx),
+              }),
+            ),
+        ),
+    )
+    .child(
+      h_flex()
+        .pl(24)
+        .gap(6)
+        .items_center()
+        .child(div().text_size(11).text_color(t.dim).child("Open in"))
+        .child(
+          renderTargetChoice(
+            "wt-target-split",
+            "Split pane",
+            target === "split",
+            (cx) => {
+              state.createTarget = "split";
+              cx.notify();
+            },
+            t,
+          ),
+        )
+        .child(
+          renderTargetChoice(
+            "wt-target-space",
+            "New space",
+            target === "space",
+            (cx) => {
+              state.createTarget = "space";
+              cx.notify();
+            },
+            t,
+          ),
+        ),
+    );
+}
+
+function renderMergedFooter(merged, ctx, state, actions, t) {
+  const tip = merged.map((item) => worktreeRowTitle(item)).join("\n");
+  const label = merged.length === 1 ? "1 merged worktree" : `${merged.length} merged worktrees`;
+  const confirming = Boolean(state.confirmCleanMerged);
+  return h_flex()
+    .id("wt-clean-merged")
+    .h(32)
+    .px(8)
     .gap(8)
     .flex_none()
     .items_center()
-    .rounded(7)
-    .bg(t.surface)
+    .border_t(1)
+    .border_color(t.border)
+    .tooltip(tip)
     .child(
       h_flex()
         .w(GUTTER_W)
         .flex_none()
         .items_center()
         .justify_center()
-        .child(svg(UI_ICON("git-branch")).size(13).flex_none().text_color(t.muted)),
+        .child(svg(UI_ICON("check")).size(13).flex_none().text_color(t.done)),
     )
-    .child(
-      Input.new(state.input)
-        .flex_1()
-        .min_w(0)
-        .h(26)
-        .px(8)
-        .items_center()
-        .rounded(5)
-        .border(1)
-        .border_color(state.inputFocused ? t.accent : t.input)
-        .bg(t.background)
-        .text_size(12)
-        .text_color(t.foreground),
+    .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(label))
+    .when(confirming, (el) =>
+      el.child(
+        h_flex()
+          .gap(4)
+          .flex_none()
+          .items_center()
+          .child(
+            textAction({
+              id: "wt-clean-cancel",
+              label: "Cancel",
+              t,
+              onClick: (cx) => {
+                state.confirmCleanMerged = false;
+                cx.notify();
+              },
+            }),
+          )
+          .child(
+            textAction({
+              id: "wt-clean-confirm",
+              label: state.busy ? "…" : `Clean ${merged.length}`,
+              danger: true,
+              disabled: state.busy,
+              t,
+              onClick: (cx) => actions.cleanMerged(merged, ctx.spaceByPath, state, cx),
+            }),
+          ),
+      ),
     )
-    .child(
-      h_flex()
-        .w(ACTIONS_W)
-        .gap(2)
-        .flex_none()
-        .items_center()
-        .justify_end()
-        .child(
-          textAction({
-            id: "wt-create-submit",
-            label: state.busy ? "…" : "Create",
-            width: 50,
-            primary: true,
-            disabled: !canCreate,
-            t,
-            onClick: (cx) => actions.submitCreate(state, cx),
-          }),
-        )
-        .child(
-          iconButton({
-            id: "wt-create-close",
-            icon: "x",
-            tip: "Cancel",
-            t,
-            onClick: (cx) => actions.closeCreateBar(state, cx),
-          }),
-        ),
+    .when(!confirming, (el) =>
+      el.child(
+        h_flex()
+          .w(ACTIONS_W)
+          .flex_none()
+          .justify_end()
+          .child(
+            textAction({
+              id: "wt-clean-btn",
+              label: state.busy ? "…" : "Clean",
+              disabled: state.busy,
+              t,
+              onClick: (cx) => {
+                state.confirmCleanMerged = true;
+                state.confirm = null;
+                cx.notify();
+              },
+            }),
+          ),
+      ),
     );
 }
 
@@ -429,6 +565,10 @@ function handleEscape(state, actions, cx) {
     state.confirm = null;
     cx.stop_propagation();
     cx.notify();
+  } else if (state.confirmCleanMerged) {
+    state.confirmCleanMerged = false;
+    cx.stop_propagation();
+    cx.notify();
   }
 }
 
@@ -440,16 +580,16 @@ function moveCursor(state, delta, len, cx) {
   cx.notify();
 }
 
-function handlePopupKey(event, state, ctx, actions, cx) {
+function handlePopupKey(event, ordered, state, ctx, actions, cx) {
   if (event.key === "escape") return handleEscape(state, actions, cx);
-  if (state.creating || state.confirm || !state.active.length) return;
-  if (event.key === "down") return moveCursor(state, 1, state.active.length, cx);
-  if (event.key === "up") return moveCursor(state, -1, state.active.length, cx);
+  if (state.creating || state.confirm || state.confirmCleanMerged || !ordered.length) return;
+  if (event.key === "down") return moveCursor(state, 1, ordered.length, cx);
+  if (event.key === "up") return moveCursor(state, -1, ordered.length, cx);
   if (event.key !== "enter") return;
-  const item = state.active[state.cursor];
+  const item = ordered[state.cursor];
   if (!item) return;
   const isCurrent = Boolean(ctx.currentPath && pathsEqual(item.path, ctx.currentPath));
-  const openSpace = findSpaceForWorktree(item.path, state.active, state.machine, ctx.spaceList, ctx.paneList);
+  const openSpace = ctx.spaceByPath.get(item.path) ?? null;
   cx.stop_propagation();
   openWorktreeSpace(item, openSpace, isCurrent, state.machine);
 }
@@ -458,10 +598,18 @@ export function renderWorktreesPopup(state, actions) {
   const t = theme();
   const current = findCurrentWorktree(state.cwd ?? "", state.active);
   const userHome = state.machine ? "" : home();
+  const spaceList = spaces();
+  const paneList = panes();
+  const spaceByPath = new Map();
+  for (const item of state.active) {
+    const sp = findSpaceForWorktree(item.path, state.active, state.machine, spaceList, paneList);
+    if (sp) spaceByPath.set(item.path, sp);
+  }
+  const ordered = sortWorktreesByAttention(state.active, spaceByPath);
+  const cleanableMerged = findCleanableMergedWorktrees(ordered, current?.path ?? "");
   const ctx = {
     currentPath: current?.path ?? "",
-    spaceList: spaces(),
-    paneList: panes(),
+    spaceByPath,
     userHome,
     now: Date.now(),
   };
@@ -478,7 +626,7 @@ export function renderWorktreesPopup(state, actions) {
     .text_size(12.5)
     .text_color(t.foreground)
     .track_focus(state.focus)
-    .on_key_down((event, cx) => handlePopupKey(event, state, ctx, actions, cx))
+    .on_key_down((event, cx) => handlePopupKey(event, ordered, state, ctx, actions, cx))
     .child(renderHeader(state, actions, t))
     .when(state.creating && Boolean(state.input), (el) => el.child(renderCreateBar(state, actions, t)))
     .when(Boolean(state.error), (el) => el.child(div().pl(32).pr(8).text_size(11.5).text_color(t.blocked).child(state.error)))
@@ -489,7 +637,7 @@ export function renderWorktreesPopup(state, actions) {
         .min_h(0)
         .gap(2)
         .overflow_y_scrollbar()
-        .when(state.active.length === 0, (el) =>
+        .when(ordered.length === 0, (el) =>
           el.child(
             v_flex()
               .flex_1()
@@ -504,8 +652,9 @@ export function renderWorktreesPopup(state, actions) {
               ),
           ),
         )
-        .children(state.active.map((item, index) => renderWorktreeRow(item, index, ctx, state, actions, t)))
+        .children(ordered.map((item, index) => renderWorktreeRow(item, index, ctx, state, actions, t)))
         .child(div().h(12).flex_none()),
     )
+    .when(cleanableMerged.length > 0, (el) => el.child(renderMergedFooter(cleanableMerged, ctx, state, actions, t)))
     .when(state.prunable.length > 0, (el) => el.child(renderPrunableFooter(state.prunable, state, actions, userHome, t)));
 }
