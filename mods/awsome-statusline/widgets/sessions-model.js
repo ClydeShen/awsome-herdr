@@ -20,6 +20,26 @@ export function terminalMatchesMachine(address, machine) {
   return slash > 0 && addr.slice(0, slash) === machine;
 }
 
+function normPath(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  let s = raw
+    .trim()
+    .replaceAll("\\", "/")
+    .replace(/^\/+\?\//, "");
+  let end = s.length;
+  while (end > 1 && s[end - 1] === "/") end -= 1;
+  s = s.slice(0, end);
+  if (s.length >= 2 && s[1] === ":" && /[a-zA-Z]/.test(s[0])) return s.toLowerCase();
+  return s;
+}
+
+function pathInside(child, parent) {
+  const c = normPath(child);
+  const p = normPath(parent);
+  if (!c || !p) return false;
+  return c === p || c.startsWith(`${p}/`);
+}
+
 function folderTail(cwd) {
   if (!cwd || typeof cwd !== "string") return "";
   const normalized = cwd.replaceAll("\\", "/");
@@ -32,8 +52,7 @@ function folderTail(cwd) {
 
 function firstCommandName(argv) {
   if (!Array.isArray(argv) || !argv.length) return "";
-  const bin = String(argv[0] ?? "");
-  return folderTail(bin);
+  return folderTail(String(argv[0] ?? ""));
 }
 
 export function terminalDisplayTitle(term) {
@@ -58,12 +77,80 @@ export function formatSessionAge(ms, nowMs = Date.now()) {
   return `${Math.floor(hours / 24)}d`;
 }
 
-function collectBackground(terminals, attached, machine) {
+function indexSpaces(spaces) {
+  const tabToSpace = new Map();
+  const spaceRoots = new Map();
+  for (const space of spaces ?? []) {
+    if (!space) continue;
+    const roots = new Set();
+    if (space.folder) roots.add(normPath(space.folder));
+    for (const tab of space.tabs ?? []) {
+      if (tab?.id) tabToSpace.set(tab.id, space.id);
+    }
+    spaceRoots.set(space.id, roots);
+  }
+  return { tabToSpace, spaceRoots };
+}
+
+function buildSpaceIndex(spaces, panes) {
+  const { tabToSpace, spaceRoots } = indexSpaces(spaces);
+  const paneByTerm = new Map();
+  for (const pane of panes ?? []) {
+    if (!pane) continue;
+    if (pane.terminal) paneByTerm.set(pane.terminal, pane);
+    const sid = tabToSpace.get(pane.tab);
+    if (sid && pane.cwd) spaceRoots.get(sid)?.add(normPath(pane.cwd));
+  }
+  return { tabToSpace, spaceRoots, paneByTerm };
+}
+
+function resolveAncestorPane(term, byAddr, paneByTerm) {
+  const seen = new Set();
+  let cur = term?.parent ?? null;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const pane = paneByTerm.get(cur);
+    if (pane) return pane;
+    cur = byAddr.get(cur)?.parent ?? null;
+  }
+  return null;
+}
+
+function matchesSpaceFolder(cwd, spaceId, spaceRoots) {
+  if (!cwd) return false;
+  const targetRoots = spaceRoots.get(spaceId);
+  if (!targetRoots || !targetRoots.size) return false;
+  for (const root of targetRoots) {
+    if (pathInside(cwd, root)) return true;
+  }
+  return false;
+}
+
+function classifyBackgroundScope(term, index, byAddr, spaceId, tabId) {
+  const ancestor = resolveAncestorPane(term, byAddr, index.paneByTerm);
+  if (ancestor) {
+    const ancestorSpace = index.tabToSpace.get(ancestor.tab) ?? null;
+    if (spaceId && ancestorSpace !== spaceId) return null;
+    return { sameTab: Boolean(tabId && ancestor.tab === tabId) };
+  }
+  if (!spaceId) return { sameTab: false };
+  if (matchesSpaceFolder(term.cwd, spaceId, index.spaceRoots)) return { sameTab: false };
+  return null;
+}
+
+function collectBackground(terminals, panes, spaces, machine, spaceId, tabId) {
+  const index = buildSpaceIndex(spaces, panes);
+  const byAddr = new Map();
+  for (const term of terminals ?? []) {
+    if (term?.address) byAddr.set(term.address, term);
+  }
   const out = [];
   for (const term of terminals ?? []) {
     if (!term || term.state !== "live") continue;
-    if (attached.has(term.address)) continue;
+    if (index.paneByTerm.has(term.address)) continue;
     if (!terminalMatchesMachine(term.address, machine)) continue;
+    const scope = classifyBackgroundScope(term, index, byAddr, spaceId, tabId);
+    if (!scope) continue;
     out.push({
       kind: "background",
       id: `bg:${term.address}`,
@@ -74,15 +161,17 @@ function collectBackground(terminals, attached, machine) {
       folder: folderTail(term.cwd),
       parent: term.parent ?? null,
       isSubagent: Boolean(term.parent),
+      sameTab: scope.sameTab,
     });
   }
-  return out.sort((a, b) => statusRank(a.status) - statusRank(b.status) || a.title.localeCompare(b.title));
+  return out.sort((a, b) => Number(b.sameTab) - Number(a.sameTab) || statusRank(a.status) - statusRank(b.status) || a.title.localeCompare(b.title));
 }
 
-function collectSettled(spaces, machine) {
+function collectSettled(spaces, machine, spaceId) {
   const out = [];
   for (const space of spaces ?? []) {
     if (!space || (space.machine ?? null) !== (machine ?? null)) continue;
+    if (spaceId && space.id !== spaceId) continue;
     for (const tab of space.tabs ?? []) {
       if (!tab?.settled) continue;
       out.push({
@@ -101,13 +190,9 @@ function collectSettled(spaces, machine) {
   return out.sort((a, b) => statusRank(a.status) - statusRank(b.status) || (b.settledAt ?? 0) - (a.settledAt ?? 0) || a.title.localeCompare(b.title));
 }
 
-export function collectHiddenSessions({ terminals = [], panes = [], spaces = [], machine = null }) {
-  const attached = new Set();
-  for (const pane of panes ?? []) {
-    if (pane?.terminal) attached.add(pane.terminal);
-  }
-  const background = collectBackground(terminals, attached, machine);
-  const settled = collectSettled(spaces, machine);
+export function collectHiddenSessions({ terminals = [], panes = [], spaces = [], machine = null, spaceId = null, tabId = null }) {
+  const background = collectBackground(terminals, panes, spaces, machine, spaceId, tabId);
+  const settled = collectSettled(spaces, machine, spaceId);
   const total = background.length + settled.length;
   const hasBlocked = background.some((item) => item.status === "blocked") || settled.some((item) => item.status === "blocked");
   return { background, settled, total, hasBlocked };

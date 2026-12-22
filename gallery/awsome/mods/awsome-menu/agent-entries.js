@@ -9,6 +9,7 @@ export function agentItems({ pane = null, parent = null, parentName = "", pinned
   const groups = [
     [
       { id: "focus", label: "Focus", icon: "crosshair-simple", act: "focus" },
+      !hasPane && sub ? { id: "split", label: "Open in split pane", icon: "columns", act: "split" } : null,
       !hasPane && sub ? { id: "keep", label: "Open in its own tab", icon: "tabs", act: "keep" } : null,
     ],
     [{ id: "rename", label: "Rename pane", icon: "pencil-simple", act: "rename", disabled: !hasPane, reason: "It has no pane to rename" }],

@@ -39,6 +39,7 @@ export const killText = (status) => ({ names: [], note: status === "blocked" ? "
 export function agentAct(e, terminal, r, cx) {
   const { pane, pinned, cwd } = r.facts;
   if (e.act === "focus") run("agent.focus", { terminal });
+  else if (e.act === "split") run("terminal.keep", { terminal, place: "right" });
   else if (e.act === "keep") run("terminal.keep", { terminal, place: "tab" });
   else if (e.act === "rename") run("pane.rename", { pane });
   else if (e.act === "pin") run("terminal.pin", { terminal, pinned: !pinned });

@@ -65,6 +65,20 @@ export function discoverTerminals(on, cwd) {
   return discoverPosixTerminals(opt);
 }
 
+export async function discoverTemplates(on) {
+  const r = await exec("hc", ["templates", "--json"], { on, timeout: 5000 }).catch(() => null);
+  if (!r || r.code !== 0) return [];
+  try {
+    const parsed = JSON.parse(String(r.stdout ?? "{}"));
+    if (!Array.isArray(parsed?.templates)) return [];
+    return parsed.templates
+      .filter((t) => typeof t?.name === "string" && t.name.trim())
+      .map((t) => ({ name: t.name.trim(), description: String(t.description ?? "").trim() }));
+  } catch {
+    return [];
+  }
+}
+
 export async function revealFolder(abs) {
   const platform = window()?.platform;
   const opt = { cwd: abs, timeout: 10000 };
@@ -80,6 +94,59 @@ function revealLabel(platform) {
   if (platform === "macos") return "Reveal in Finder";
   if (platform === "windows") return "Reveal in File Explorer";
   return "Open in file manager";
+}
+
+function localId(id, machine) {
+  const raw = String(id ?? "");
+  if (!machine) return raw;
+  const prefix = `${machine}/`;
+  return raw.startsWith(prefix) ? raw.slice(prefix.length) : raw;
+}
+
+function splitAgentMenu(installed) {
+  if (!installed.length) return [];
+  return [
+    {
+      id: "a-split",
+      label: "Split with agent",
+      icon: UI("columns"),
+      submenu: [
+        { title: "Split right" },
+        ...installed.map((a) => ({
+          id: `as-${a.key}`,
+          label: a.name,
+          image: a.icon && !a.tint ? a.icon : undefined,
+          icon: a.icon && a.tint ? a.icon : undefined,
+          run: () => run("terminal.open", { name: a.name, place: "right", argv: a.run }),
+        })),
+      ],
+    },
+  ];
+}
+
+function templateMenuSection(templates, s, folder, say) {
+  if (!templates?.length) return [];
+  const machine = s?.machine ?? undefined;
+  const activeTab = s?.tabs?.find((t) => t.active)?.id ?? "";
+  const localSid = localId(s?.id, machine);
+  const localTid = localId(activeTab, machine);
+  return [
+    "-",
+    { title: "Templates" },
+    ...templates.map((tpl) => ({
+      id: `tpl-${tpl.name}`,
+      label: tpl.name,
+      icon: SHELL,
+      run: () => {
+        const args = ["run", "--bg", "--keep"];
+        if (localSid) args.push("--label", `herdr.space=${localSid}`);
+        if (localTid) args.push("--label", `herdr.tab=${localTid}`);
+        if (folder) args.push("--cwd", folder);
+        args.push(tpl.name);
+        exec("hc", args, { on: machine, timeout: 10000 }).catch(say(`Could not run template ${tpl.name}`));
+      },
+    })),
+  ];
 }
 
 export function buildPlusEntries(view, { openLooks, groupEntry }) {
@@ -117,6 +184,7 @@ export function buildPlusEntries(view, { openLooks, groupEntry }) {
       run: () => run("tab.new", { name: a.name, space: sid, argv: a.run }),
     };
   };
+  const installed = agents.filter((a) => a.installed);
   return tidy([
     { title: "Terminals" },
     ...(view.terminals === null ? [{ id: "t-wait", label: "Looking for shells…", icon: SHELL, disabled: true }] : []),
@@ -130,7 +198,8 @@ export function buildPlusEntries(view, { openLooks, groupEntry }) {
     "-",
     { title: "Agents" },
     ...(view.agents === null ? [{ id: "a-wait", label: "Checking installed agents…", disabled: true }] : []),
-    ...agents.filter((a) => a.installed).map(agentEntry),
+    ...installed.map(agentEntry),
+    ...(scope === "plus" ? splitAgentMenu(installed) : []),
     ...(agents.some((a) => !a.installed)
       ? [
           {
@@ -141,6 +210,7 @@ export function buildPlusEntries(view, { openLooks, groupEntry }) {
           },
         ]
       : []),
+    ...templateMenuSection(view.templates, s, folder, say),
     "-",
     {
       id: "wt-new",

@@ -13,9 +13,10 @@ test("a top-level agent with a pane: Focus, Rename, Pin, Close; no sub-agent ite
   assert.equal(byAct(items, "copy"), undefined);
 });
 
-test("a sub-agent without a pane: Open in its own tab, Rename greyed out with its reason", () => {
+test("a sub-agent without a pane: Open in split pane, Open in its own tab, Rename greyed out with its reason", () => {
   const items = agentItems({ pane: null, parent: "t1", parentName: "Build", pinned: false, cwd: null, status: "working" });
-  assert.equal(shape(items), "Focus / Open in its own tab / | / Rename pane / | / Pin / | / Close agent…");
+  assert.equal(shape(items), "Focus / Open in split pane / Open in its own tab / | / Rename pane / | / Pin / | / Close agent…");
+  assert.equal(byAct(items, "split")?.icon, "columns");
   const rename = byAct(items, "rename");
   assert.equal(rename.disabled, true);
   assert.equal(rename.reason, "It has no pane to rename");

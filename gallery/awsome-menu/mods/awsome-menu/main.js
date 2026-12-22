@@ -3,7 +3,7 @@ import { spaces, knownAgents, closeOverlay, props, exec, shared, setShared, chec
 import { menuView, menuFrame, menuNav } from "./menu.js";
 import { loadSettings } from "./settings.js";
 import { withRequest } from "./request-queue.js";
-import { place, discoverTerminals, slimAgents, buildPlusEntries } from "./terminals.js";
+import { place, discoverTerminals, discoverTemplates, slimAgents, buildPlusEntries } from "./terminals.js";
 import { MENUS, openLooks, groupEntry, groupEntries, manyEntries, renderLooks, renderClose } from "./spaces-menu.js";
 import { agentEntries, renderKillAgent } from "./agent-menu.js";
 import { statusEntries } from "./statusline-menu.js";
@@ -24,6 +24,7 @@ export default class AwsomeMenu extends View {
     this.nav = { at: -1, open: null, subAt: -1, hover: null };
     this.terminals = null;
     this.agents = null;
+    this.templates = null;
     this.git = null;
     this.settings = DEFAULT_SETTINGS;
 
@@ -46,6 +47,7 @@ export default class AwsomeMenu extends View {
     const unknownRepo = !repos.has(repoKey);
     this.terminals = entry?.terminals ?? null;
     this.agents = entry?.agents ?? null;
+    this.templates = entry?.templates ?? null;
     this.git = repos.has(repoKey) ? repos.get(repoKey) : null;
 
     cx.spawn(async (cx) => {
@@ -53,26 +55,27 @@ export default class AwsomeMenu extends View {
       cx.notify();
       if (!stale && !unknownRepo) return;
       if (stale) checked.set(machineKey, Date.now());
-      const [terminals, agents, git] = await Promise.all([
+      const [terminals, agents, templates, git] = await Promise.all([
         stale ? discoverTerminals(s?.machine ?? undefined, folder).catch(() => this.terminals ?? []) : this.terminals,
         stale ? knownAgents({ on: s?.machine ?? null }).catch(() => this.agents ?? []) : this.agents,
+        stale ? discoverTemplates(s?.machine ?? undefined).catch(() => this.templates ?? []) : this.templates,
         unknownRepo
           ? exec("git", ["rev-parse", "--is-inside-work-tree"], { cwd: folder || undefined, on: s?.machine ?? undefined, timeout: 10000 })
               .then((r) => r.code === 0)
               .catch(() => false)
           : repos.get(repoKey),
       ]);
-      const next = { terminals, agents: slimAgents(agents) };
-      const shown = { terminals: this.terminals, agents: this.agents ? slimAgents(this.agents) : null };
+      const next = { terminals, agents: slimAgents(agents), templates };
+      const shown = { terminals: this.terminals, agents: this.agents ? slimAgents(this.agents) : null, templates: this.templates };
       const gitWas = this.git;
       if (unknownRepo) repos.set(repoKey, git);
       this.terminals = terminals;
       this.agents = agents;
-      this.git = git;
+      this.templates = templates;
       if (stale) {
         const cur = shared(`${NAME}.cache`) ?? {};
         const was = cur[machineKey];
-        if (!was || !sameJSON(next, { terminals: was.terminals ?? null, agents: was.agents ?? null })) {
+        if (!was || !sameJSON(next, { terminals: was.terminals ?? null, agents: was.agents ?? null, templates: was.templates ?? null })) {
           setShared(`${NAME}.cache`, { ...cur, [machineKey]: { ...next, at: Date.now() } });
         }
       }

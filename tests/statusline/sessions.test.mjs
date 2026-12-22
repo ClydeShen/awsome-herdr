@@ -78,6 +78,69 @@ test("collectHiddenSessions finds unattached live terminals and settled tabs for
   assert.equal(remote.settled[0].tabId, "tab-9");
 });
 
+test("collectHiddenSessions isolates sessions strictly to the active Space and prioritizes active-tab helpers", () => {
+  const terminals = [
+    { address: "t1", state: "live", name: "Main A", cwd: "/work/alpha" },
+    { address: "t2", state: "live", name: "Tab helper", status: "working", parent: "t1", cwd: "/work/alpha" },
+    { address: "t3", state: "live", name: "Other tab helper", status: "blocked", parent: "t4", cwd: "/work/alpha" },
+    { address: "t4", state: "live", name: "Tab 2 A", cwd: "/work/alpha" },
+    { address: "t5", state: "live", name: "Space B main", cwd: "/work/beta" },
+    { address: "t6", state: "live", name: "Space B helper", status: "blocked", parent: "t5", cwd: "/work/beta" },
+    { address: "t7", state: "live", name: "Space A orphan", status: "done", cwd: "/work/alpha/sub" },
+  ];
+  const panes = [
+    { pane: "p1", terminal: "t1", tab: "tab-a1", cwd: "/work/alpha" },
+    { pane: "p2", terminal: "t4", tab: "tab-a2", cwd: "/work/alpha" },
+    { pane: "p3", terminal: "t5", tab: "tab-b1", cwd: "/work/beta" },
+  ];
+  const spaces = [
+    {
+      id: "space-a",
+      name: "alpha",
+      folder: "/work/alpha",
+      machine: null,
+      tabs: [
+        { id: "tab-a1", name: "Main", active: true, settled: false, panes: 1 },
+        { id: "tab-a2", name: "Review", active: false, settled: true, settled_at: 2000, panes: 1 },
+      ],
+    },
+    {
+      id: "space-b",
+      name: "beta",
+      folder: "/work/beta",
+      machine: null,
+      tabs: [
+        { id: "tab-b1", name: "Main", active: true, settled: false, panes: 1 },
+        { id: "tab-b2", name: "Other settled", active: false, settled: true, settled_at: 5000, panes: 1 },
+      ],
+    },
+  ];
+
+  const scopedA = collectHiddenSessions({ terminals, panes, spaces, machine: null, spaceId: "space-a", tabId: "tab-a1" });
+  assert.deepEqual(
+    scopedA.background.map((b) => [b.address, b.sameTab]),
+    [
+      ["t2", true],
+      ["t3", false],
+      ["t7", false],
+    ],
+  );
+  assert.deepEqual(
+    scopedA.settled.map((s) => s.tabId),
+    ["tab-a2"],
+  );
+
+  const scopedB = collectHiddenSessions({ terminals, panes, spaces, machine: null, spaceId: "space-b", tabId: "tab-b1" });
+  assert.deepEqual(
+    scopedB.background.map((b) => [b.address, b.sameTab]),
+    [["t6", true]],
+  );
+  assert.deepEqual(
+    scopedB.settled.map((s) => s.tabId),
+    ["tab-b2"],
+  );
+});
+
 test("formatSessionsChip hides when empty and formats background, settled, combined, and blocked states", () => {
   assert.equal(formatSessionsChip({ background: [], settled: [], total: 0, hasBlocked: false }), null);
 

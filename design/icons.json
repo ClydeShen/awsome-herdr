@@ -32,7 +32,7 @@
     },
     "columns": {
       "meaning": "two columns side by side",
-      "labels": ["Side by side"]
+      "labels": ["Side by side", "Open in split pane", "Split with agent"]
     },
     "rows": {
       "meaning": "one column, the old and new lines in turn (inline)",

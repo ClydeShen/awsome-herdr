@@ -16,6 +16,11 @@ function popupHeight(data) {
   return Math.min(420, Math.max(144, 52 + bodyH + 16));
 }
 
+function activeTabId(focus) {
+  if (focus?.pane?.tab) return focus.pane.tab;
+  return focus?.space?.tabs?.find((t) => t.active)?.id ?? null;
+}
+
 function iconButton({ id, icon, tip, danger = false, onClick, t }) {
   const color = danger ? t.blocked : t.muted;
   return h_flex()
@@ -98,21 +103,23 @@ function backgroundMeta(item, t) {
     else if (item.status === "done") color = t.done;
     parts.push({ text: label, color, medium: item.status === "blocked" || item.status === "working" });
   }
-  parts.push({ text: item.isSubagent ? "Sub-agent" : "Background", color: t.muted });
+  if (item.sameTab) parts.push({ text: "This tab", color: t.accent, medium: true });
+  else parts.push({ text: item.isSubagent ? "Sub-agent" : "Background", color: t.muted });
   if (item.folder && parts.length < 3) parts.push({ text: item.folder, color: t.dim });
   return renderMetaParts(parts, t);
 }
 
 function settledMeta(item, now, t) {
-  const parts = [{ text: item.spaceName, color: t.muted }];
+  const parts = [];
   const label = statusLabel(item.status);
   if (label) {
     const color = item.status === "blocked" ? t.blocked : t.muted;
     parts.push({ text: label, color, medium: item.status === "blocked" });
   }
-  if (item.panes > 1 && parts.length < 3) parts.push({ text: `${item.panes} panes`, color: t.dim });
+  if (item.panes > 1) parts.push({ text: `${item.panes} panes`, color: t.muted });
   const age = formatSessionAge(item.settledAt, now);
   if (age && parts.length < 3) parts.push({ text: age, color: t.dim });
+  if (!parts.length) parts.push({ text: "Settled", color: t.dim });
   return renderMetaParts(parts, t);
 }
 
@@ -124,6 +131,13 @@ function activateSession(item) {
   }
   run("space.select", { id: item.spaceId });
   run("tab.select", { id: item.tabId });
+}
+
+function splitAllBackground(items) {
+  closeOverlay(props().overlay);
+  items.forEach((item, index) => {
+    run("terminal.keep", { terminal: item.address, place: index % 2 === 0 ? "right" : "down" });
+  });
 }
 
 function killSession(item, state, cx) {
@@ -174,11 +188,14 @@ function renderRowActions(item, state, t) {
       .justify_end()
       .child(
         iconButton({
-          id: `sess-peek-${item.id}`,
-          icon: "eye",
-          tip: "Peek terminal",
+          id: `sess-split-${item.id}`,
+          icon: "columns",
+          tip: "Open in split pane",
           t,
-          onClick: () => activateSession(item),
+          onClick: () => {
+            closeOverlay(props().overlay);
+            run("terminal.keep", { terminal: item.address, place: "right" });
+          },
         }),
       )
       .child(
@@ -240,7 +257,7 @@ function renderRowActions(item, state, t) {
 
 function rowTooltip(item) {
   if (item.kind === "background") {
-    const parts = [item.address];
+    const parts = [item.address, "Click to peek"];
     if (item.cwd) parts.push(item.cwd);
     return parts.join(" · ");
   }
@@ -317,7 +334,16 @@ export const sessionsWidget = {
 
   read({ focus, host }) {
     const machine = focus.machine ?? null;
-    const data = collectHiddenSessions({ terminals: terminals(), panes: panes(), spaces: spaces(), machine });
+    const spaceId = focus.space?.id ?? null;
+    const tabId = activeTabId(focus);
+    const data = collectHiddenSessions({
+      terminals: terminals(),
+      panes: panes(),
+      spaces: spaces(),
+      machine,
+      spaceId,
+      tabId,
+    });
     const chip = formatSessionsChip(data);
     if (!chip) return null;
     return {
@@ -328,13 +354,15 @@ export const sessionsWidget = {
       tone: chip.tone,
       tip: chip.tip,
       onClick: () => {
-        host.openWidgetPopup("sessions", POPUP_WIDTH, popupHeight(data), { machine });
+        host.openWidgetPopup("sessions", POPUP_WIDTH, popupHeight(data), { machine, spaceId, tabId });
       },
     };
   },
 
   initPopup(state, p, cx) {
     state.machine = p.machine ?? null;
+    state.spaceId = p.spaceId ?? null;
+    state.tabId = p.tabId ?? null;
     state.confirmId = null;
     state.cursor = -1;
     state.focus = cx.focus_handle();
@@ -344,7 +372,14 @@ export const sessionsWidget = {
   renderPopup(state) {
     const t = theme();
     const now = Date.now();
-    const data = collectHiddenSessions({ terminals: terminals(), panes: panes(), spaces: spaces(), machine: state.machine });
+    const data = collectHiddenSessions({
+      terminals: terminals(),
+      panes: panes(),
+      spaces: spaces(),
+      machine: state.machine,
+      spaceId: state.spaceId,
+      tabId: state.tabId,
+    });
     const flat = [...data.background, ...data.settled];
     const showHeaders = data.background.length > 0 && data.settled.length > 0;
     const summary = headerSummary(data);
@@ -387,6 +422,22 @@ export const sessionsWidget = {
               .items_center()
               .child(div().flex_none().font_semibold().text_size(12.5).child("Sessions"))
               .when(Boolean(summary), (el) => el.child(div().truncate().text_size(11).text_color(t.dim).child(summary))),
+          )
+          .when(data.background.length >= 2, (el) =>
+            el.child(
+              h_flex()
+                .w(ACTIONS_W)
+                .flex_none()
+                .justify_end()
+                .child(
+                  textAction({
+                    id: "sess-split-all",
+                    label: "Split all",
+                    t,
+                    onClick: () => splitAllBackground(data.background),
+                  }),
+                ),
+            ),
           ),
       )
       .child(
