@@ -1,0 +1,18 @@
+export const DEFAULT_LAYOUT = {
+  machine: { side: "left", order: 10, keep: 90 },
+  cwd: { side: "left", order: 15, keep: 88 },
+  branch: { side: "left", order: 20, keep: 85 },
+  worktrees: { side: "left", order: 22, keep: 82 },
+  "awsome-changes.sync": { side: "left", order: 25, keep: 80 },
+  "awsome-viewer.pos": { side: "right", order: 10, keep: 90 },
+  "awsome-viewer.ind": { side: "right", order: 20, keep: 60 },
+  "awsome-viewer.eol": { side: "right", order: 30, keep: 70 },
+  "awsome-viewer.enc": { side: "right", order: 40, keep: 40 },
+  "awsome-viewer.wrap": { side: "right", order: 50, keep: 30 },
+  "awsome-viewer.ro": { side: "right", order: 60, keep: 20 },
+  scrollback: { side: "right", order: 75, keep: 92 },
+  usage: { side: "right", order: 78, keep: 82 },
+  ports: { side: "right", order: 80, keep: 75 },
+  zoom: { side: "right", order: 85, keep: 80 },
+  palette: { side: "right", order: 100, keep: 95, pin: true },
+};

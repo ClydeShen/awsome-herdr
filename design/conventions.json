@@ -1101,11 +1101,128 @@
           "behavior": "Which system items show is chosen from the bar itself (taskbar right-click > Taskbar settings; Cmd-drag off the menu bar), not only from a settings app."
         }
       ],
-      "ours": "Right-click anywhere on the awsome-statusline bar: awsome-menu's statusline menu titled 'Status bar' lists every item now on the bar (Herdr's machine, branch, agents and command hint, then the registered ones) by name, a check icon on the shown ones; picking one toggles it. Kept in shared('awsome-statusline.hidden') as UI state, like the tab toolbar's arrangement.",
+      "ours": "Right-click anywhere on the awsome-statusline bar: awsome-menu's statusline menu titled 'Status bar' lists every item now on the bar by name with a check icon on the shown ones; picking one toggles it, and 'Reset layout' restores default order when customized. Kept in shared('awsome-statusline.hidden') and localStorage as UI state, like the tab toolbar's arrangement.",
       "herdr": "awsome-menu's statusline scope (Herdr's menu look, check icon for the current choice); Herdr's workspace-status has no right-click menu, so the gesture is VS Code's.",
       "deviation": "Not in awsome-config: this is UI state chosen on the bar, as in VS Code (spec §4.9 first said a config setting).",
       "code": {
-        "awsome-statusline": ["Status bar", "awsome-statusline.hidden"]
+        "awsome-statusline": ["Status bar", "awsome-statusline.hidden", "Reset layout"]
+      }
+    },
+    {
+      "id": "statusbar-item-reorder",
+      "what": "Reordering status bar modules by pressing and dragging",
+      "references": [
+        {
+          "app": "Windows Taskbar",
+          "behavior": "Press and drag any pinned or running item horizontally along the bar to reorder it; releasing drops it in place and persists the order."
+        },
+        {
+          "app": "macOS Dock / Menu Bar",
+          "behavior": "Press-hold and drag icons horizontally to rearrange them (Cmd-drag in Menu Bar, drag in Dock), with live insertion feedback and persistent ordering."
+        }
+      ],
+      "ours": "Press-hold (180 ms) or drag horizontally on any awsome-statusline widget chip to lift it with a floating preview pill and accent drop-line indicator; drop onto any chip or the middle spacer to reorder within a side or move across left/right sides. Custom arrangement persists in localStorage and can be cleared via right-click > Reset layout.",
+      "herdr": "Follows awsome-tabs' press-and-drag reorder interaction (DropLine insertion indicator, floating drag preview pill, click suppression after drag); Herdr's workspace-status has static order.",
+      "code": {
+        "awsome-statusline": ["beginChipDrag", "moveEntry", "Reset layout"]
+      }
+    },
+    {
+      "id": "statusbar-ports-manager",
+      "what": "Viewing listening local or remote dev-server ports and stopping stuck servers from the status bar",
+      "references": [
+        {
+          "app": "Orca (PortsStatusSegment)",
+          "behavior": "Compact ports chip in the bottom status bar opens a popover listing active listening ports with open-in-browser, copy URL, and stop/kill controls."
+        },
+        {
+          "app": "VS Code (Ports view)",
+          "behavior": "Lists active local/forwarded ports with process info, open-in-browser, copy local address, and stop/unforward actions."
+        }
+      ],
+      "ours": "awsome-statusline's independent ports widget shows a compact icon (0 ports), ':PORT' (1 port), or 'N ports' (many) and opens a flyout card above the bar listing non-system listening TCP ports with inline Open in browser, Copy URL, Refresh, and two-step inline Stop/Kill confirmation.",
+      "herdr": "Uses Herdr's openOverlay popup frame with popover/border/shadow tokens and runs OS-native port probes and process termination via exec (including remote spaces via on: space.machine).",
+      "code": {
+        "awsome-statusline": ["Listening ports", "killListeningPort", "statusline-ports-popup"]
+      }
+    },
+    {
+      "id": "statusbar-zoom-controls",
+      "what": "Viewing and adjusting interface zoom from the status bar and with Alt + scroll wheel",
+      "references": [
+        {
+          "app": "VS Code / Chrome",
+          "behavior": "Shows a compact zoom indicator when scaled off 100%, lets users step zoom out/reset/in with native shortcuts, and supports modifier + scroll wheel zooming."
+        },
+        {
+          "app": "Figma / Browser DevTools",
+          "behavior": "Provides a compact percentage control that opens a minimal zoom stepper with one-click reset to 100%."
+        }
+      ],
+      "ours": "awsome-statusline's zoom widget shows a compact icon at 100%, pins as '110%' when scaled, and opens a compact flyout with -, reset, + interface zoom controls showing native keybindings. Holding Alt + scroll wheel over awsome-viewer (Preview/Editor), awsome-changes (Diff), awsome-filetree, or awsome-statusline steps Herdr zoom via app.zoom_in/app.zoom_out.",
+      "herdr": "Uses Herdr's native app.zoom_in, app.zoom_out, and app.zoom_reset commands plus settings().zoom; native Ghostty terminal panes keep Herdr's built-in zoom keybindings.",
+      "code": {
+        "awsome-statusline": ["statusline-zoom-popup", "wheelZoomCommand"],
+        "awsome-viewer": ["wheelZoomCommand"],
+        "awsome-changes": ["wheelZoomCommand"],
+        "awsome-filetree": ["wheelZoomCommand"]
+      }
+    },
+    {
+      "id": "statusbar-scrollback-escape",
+      "what": "Jumping back to the live bottom of a terminal when scrolled up in history",
+      "references": [
+        {
+          "app": "AgentGrid / Chat UIs",
+          "behavior": "Only shows a jump-to-latest control while scrolled up in history, disappearing automatically at the bottom."
+        },
+        {
+          "app": "Warp / iTerm2",
+          "behavior": "Signals when the terminal viewport is detached in scrollback history and offers a one-click jump back to live output."
+        }
+      ],
+      "ours": "awsome-statusline's scrollback widget reads PaneInfo.scroll.from_bottom natively and stays hidden at the bottom or alternate screen; when scrolled up, it pins an accent 'Bottom' chip that runs terminal.scroll { to: 'bottom' } on click.",
+      "herdr": "Uses Herdr's native PaneInfo.scroll transition updates and terminal.scroll command without polling.",
+      "code": {
+        "awsome-statusline": ["formatScrollbackChip", "terminal.scroll"]
+      }
+    },
+    {
+      "id": "statusbar-agent-usage",
+      "what": "Viewing remaining quota bars, pace, and reset countdowns across installed AI agents from the status bar",
+      "references": [
+        {
+          "app": "CodexBar",
+          "behavior": "Displays the most constrained remaining quota percentage in the bar and opens a grouped card showing per-provider windows, visual progress bars, reset countdowns, and manual refresh."
+        },
+        {
+          "app": "CC Switch",
+          "behavior": "Shows remaining percentage by default with green/amber/red thresholds, reset countdown, and burn-rate pace tags comparing quota used against window elapsed time."
+        }
+      ],
+      "ours": "awsome-statusline's independent usage widget defaults to inline progress bars on the status bar (configurable in awsome-config via usage.style: Progress bar, Percentage, or Compact) showing checked/pinned providers or falling back to the lowest remaining bucket; clicking opens a spacious grouped flyout card with per-provider Pin-to-bar checkboxes, 6px animated progress bars, reset countdowns, pace indicator, Prompt cache hit rate, and manual refresh.",
+      "herdr": "Uses Herdr's native openOverlay popup, exec, readTextFile, and fetch across Windows, macOS, and Linux/WSL without mutating CLI credentials.",
+      "code": {
+        "awsome-statusline": ["statusline-usage-popup", "fetchAllUsage", "formatUsageChip"]
+      }
+    },
+    {
+      "id": "statusbar-worktrees",
+      "what": "Listing, switching, creating, removing, and pruning Git worktrees from the status bar",
+      "references": [
+        {
+          "app": "Conductor",
+          "behavior": "Lists all parallel worktrees for the active repository with branch identity, one-click workspace switching, creation on a new branch, and cleanup."
+        },
+        {
+          "app": "Herdr (worktree dialog)",
+          "behavior": "Creates linked worktrees under worktrees.directory/<repo>/<slug>, jumps to an existing space or opens a new unnamed space, and closes a worktree's open space before removing it."
+        }
+      ],
+      "ours": "awsome-statusline's independent worktrees widget stays hidden outside Git repos, highlights linked checkouts or multiple worktrees on the left beside Branch, and opens a 384px grid-aligned flyout (16px status-dot gutter, x=40px text/input spine, 76px fixed 3-slot right action column) showing per-worktree live agent status dots, concise dirty (~N), upstream sync (↑N ↓M), and Merged cleanup cues, keyboard navigation (Up/Down/Enter/Esc), inline branch creation, one-click Space jump, terminal launch, path copy, dirty-checked two-step remove, and one-click prune.",
+      "herdr": "Follows Herdr's settings.json worktrees.directory convention and uses space.select, space.new, space.close, and terminal.open.",
+      "code": {
+        "awsome-statusline": ["statusline-worktrees-popup", "parseWorktreeList", "formatWorktreesChip"]
       }
     },
     {

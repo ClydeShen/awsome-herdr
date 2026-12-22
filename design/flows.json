@@ -683,6 +683,60 @@
       }
     },
     {
+      "id": "statusline-ports-popup",
+      "mod": "awsome-statusline",
+      "to": "the listening ports flyout above the status bar",
+      "forward": {
+        "mouse": "click the Ports chip",
+        "keys": ""
+      },
+      "back": {
+        "mouse": "click elsewhere",
+        "keys": "Esc"
+      }
+    },
+    {
+      "id": "statusline-zoom-popup",
+      "mod": "awsome-statusline",
+      "to": "the zoom controls flyout above the status bar",
+      "forward": {
+        "mouse": "click the Zoom chip",
+        "keys": ""
+      },
+      "back": {
+        "mouse": "click elsewhere",
+        "keys": "Esc"
+      }
+    },
+    {
+      "id": "statusline-usage-popup",
+      "mod": "awsome-statusline",
+      "to": "the agent quota and reset time flyout above the status bar",
+      "forward": {
+        "mouse": "click the Agent usage chip",
+        "keys": ""
+      },
+      "back": {
+        "mouse": "click elsewhere",
+        "keys": "Esc"
+      }
+    },
+    {
+      "id": "statusline-worktrees-popup",
+      "mod": "awsome-statusline",
+      "to": "the Git worktrees manager flyout above the status bar",
+      "forward": {
+        "mouse": "click the Worktrees chip",
+        "keys": "",
+        "code": ["statusline-worktrees-popup", "openCreateBar("]
+      },
+      "back": {
+        "mouse": "click elsewhere or pick a worktree",
+        "keys": "Esc",
+        "code": ["closeCreateBar(", "openWorktreeSpace("]
+      }
+    },
+    {
       "id": "files-search-view",
       "mod": "awsome-filetree",
       "to": "the Search view of the Files panel",

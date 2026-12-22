@@ -1,313 +1,229 @@
-import { View, div, svg } from "gpui-kit";
+import { View } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, theme, run, window, shared, setShared, openOverlay, settings, readTextFile, appHome, checking } from "herdr";
-import { keyFor } from "./key-caption.js";
+import { checking, focused, home, panes, props, run, spaces, theme, shared, setShared, openOverlay, settings } from "herdr";
 import { menuFrame } from "./menu.js";
-import { newRequests, withRequest } from "./request-queue.js";
+import { newRequests } from "./request-queue.js";
 import { later as runLater } from "./later.js";
-import { hiddenOf, toggleHidden, visibilityChoices } from "./visibility.js";
+import { loadSettings } from "./settings.js";
+import { RESET_LAYOUT_CHOICE, hiddenOf, toggleHidden, statusMenuChoices } from "./visibility.js";
+import { BAR_PAD, arrangeEntries, gapBetween, hasCustomArrangement, normalizeArrangement, shrink } from "./engine.js";
+import { resolveFocusedContext } from "./focus.js";
+import { dragMethods } from "./drag.js";
+import { renderChip, renderSpacer } from "./chip.js";
+import { applyWheelZoom } from "./wheel-zoom.js";
+import { BUILTIN_WIDGETS } from "./widgets/index.js";
+
+const DEFAULT_SETTINGS = {
+  usage: { style: "bar" },
+};
 
 const ITEMS = "awsome-statusline.items";
 const CLICK = "awsome-statusline.click";
 const HIDDEN = "awsome-statusline.hidden";
-
 const SHOW_ITEM = "awsome-statusline.show";
-
-const CHANGES_REQUESTS = "awsome-changes.requests";
-
 const REQUESTS = "awsome-statusline.requests";
 const LAST_WIDTH = "width";
-const ICON = (name) => `mods/awsome-statusline/icons/${name}.svg`;
+const LAYOUT_KEY = "layout";
 
-function agentStatusTip(list) {
-  const counts = { working: 0, blocked: 0, idle: 0, done: 0 };
-  for (const a of list) counts[a.status] = (counts[a.status] ?? 0) + 1;
-  return [
-    counts.working ? `${counts.working} working` : "",
-    counts.blocked ? `${counts.blocked} needs you` : "",
-    counts.done ? `${counts.done} done` : "",
-    counts.idle ? `${counts.idle} idle` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+function readArrangement() {
+  try {
+    return normalizeArrangement(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null"));
+  } catch {
+    return null;
+  }
 }
 
-const CHAR_PX = 6.6,
-  ICON_PX = 13,
-  DOT_PX = 6,
-  GAP_PX = 6,
-  CHIP_PAD = 6,
-  BAR_PAD = 14;
-const gapBetween = (a, b) => (a.native && b.native ? 16 : a.native || b.native ? 10 : 4);
-
-function widthOf(e, mode) {
-  const text = mode === "icon" ? 0 : (e.text ?? "").length * CHAR_PX;
-  const icon = e.dot ? DOT_PX : e.icon ? ICON_PX : 0;
-  return icon + (icon && text ? GAP_PX : 0) + text + (e.native ? 0 : CHIP_PAD * 2);
-}
-
-function shrink(left, right, avail) {
-  const modes = new Map();
-  const modeOf = (e) => modes.get(e.key) ?? "full";
-  const shown = (list) => list.filter((e) => modeOf(e) !== "hidden");
-  const sized = (list) => shown(list).reduce((sum, e, i, a) => sum + (i ? gapBetween(a[i - 1], e) : 0) + widthOf(e, modeOf(e)), 0);
-  const fits = () => sized(left) + sized(right) <= avail;
-  const chipsOf = (list) => list.filter((e) => !e.native);
-  const byKeep = (list) => [...list].sort((a, b) => a.keep - b.keep);
-  const steps = [];
-  let machineDone = false;
-  const hide = (e, to) => {
-    if (to === "hidden" && e.keep >= 90 && !machineDone) {
-      machineDone = true;
-      steps.push(["machine", "icon"]);
+class AwsomeStatusline extends View {
+  init(given, cx) {
+    const p = props() ?? given ?? {};
+    if (p.popup) {
+      this.popupWidget = BUILTIN_WIDGETS.find((w) => w.id === p.popup) ?? null;
+      this.popupState = {};
+      this.popupWidget?.initPopup?.(this.popupState, p, cx);
+      return;
     }
-    steps.push([e.key, to]);
-  };
-  for (const e of byKeep(chipsOf(right))) hide(e, e.icon ? "icon" : "hidden");
-  for (const e of byKeep(chipsOf(left))) hide(e, e.icon ? "icon" : "hidden");
-  for (const e of byKeep([...chipsOf(right), ...chipsOf(left)].filter((e) => e.icon))) hide(e, "hidden");
-  for (const [key, to] of steps) {
-    if (fits()) break;
-    modes.set(key, to);
-  }
-  return modeOf;
-}
 
-const iconLabel = (icon, text, mode) => {
-  const row = h_flex().gap(6).items_center().child(svg(icon).size(13));
-  return mode === "icon" ? row : row.child(text);
-};
-
-function chip(c, mode, t, click) {
-  return h_flex()
-    .id(`statusline-${c.key}`)
-    .px(6)
-    .py(2)
-    .gap(6)
-    .items_center()
-    .rounded(5)
-    .cursor_pointer()
-    .hover((s) => s.bg(t.hover).text_color(t.foreground))
-    .when(Boolean(c.tip), (el) => el.tooltip(c.tip))
-    .on_click(() => click(c))
-    .when(Boolean(c.icon), (el) =>
-      el.child(
-        svg(c.icon)
-          .size(13)
-          .text_color(c.active ? t.foreground : t.dim),
-      ),
-    )
-    .when(mode === "full" && Boolean(c.text), (el) => el.child(c.text));
-}
-
-function click(c) {
-  if (!c.choices) {
-    setShared(CLICK, { item: c.key, at: Date.now() });
-    return;
-  }
-  openChoices(c.key, c.tip ?? c.text ?? "", c.choices);
-}
-
-let press = null;
-
-function openAboveBar(entries, props) {
-  const frame = menuFrame(entries);
-  const zoom = settings().zoom || 1;
-  const x = press.position.x;
-  const y = press.bounds.y - frame.height * zoom;
-  openOverlay({ mod: "awsome-menu", kind: "popup", frame: "none", at: { x, y: Math.max(0, y) }, ...frame, props: { ...props, sitsAbove: frame.height } });
-}
-
-function openChoices(item, title, choices) {
-  const entries = [{ title }, ...choices.map((ch) => (ch === "-" ? "-" : { id: ch.id, label: ch.label }))];
-  openAboveBar(entries, { scope: "statusline", item, title, choices });
-}
-
-const FULL_ROW = { label: "x".repeat(40) };
-const FULL_TITLE = { title: "x".repeat(40) };
-const MACHINE_ENTRIES = [FULL_TITLE, FULL_ROW, FULL_ROW, FULL_ROW, FULL_ROW, "-", FULL_ROW, FULL_ROW];
-
-function openMachine() {
-  openAboveBar(MACHINE_ENTRIES, { scope: "machine" });
-}
-
-export default class AwsomeStatusline extends View {
-  init(_props, cx) {
     this.startedAt = Date.now();
     this.handled = {};
+    this.widgetState = {};
+    this.widgetMap = new Map();
+    this.press = null;
+    this.drag = null;
+    this.dragHoldTimer = null;
+    this.suppressClick = false;
+    this.barBounds = null;
+    this.lastEntries = [];
+    this.wheelZoom = {};
+    this.modSettings = DEFAULT_SETTINGS;
+    this.arrangement = readArrangement();
 
-    this.hasChanges = false;
-    if (!checking())
+    for (const widget of BUILTIN_WIDGETS) {
+      const state = {};
+      this.widgetState[widget.id] = state;
+      this.widgetMap.set(widget.id, widget);
+      widget.init?.(state, cx, this);
+    }
+
+    if (!checking()) {
       cx.spawn(async (cx) => {
-        this.hasChanges = Boolean(await readTextFile(`${appHome()}/mods/awsome-changes/mod.json`).catch(() => null));
+        const { settings: loaded, problems } = await loadSettings("awsome-statusline", DEFAULT_SETTINGS);
+        for (const problem of problems) console.warn(`awsome-statusline mod.json settings: ${problem}`);
+        this.modSettings = loaded;
         cx.notify();
       });
+    }
 
     const last = Number(localStorage.getItem(LAST_WIDTH));
     this.width = last > 0 ? last : null;
   }
 
-  branchChip(branch, t) {
-    return div().child(
-      h_flex()
-        .id("statusline-branch")
-        .mx(-6)
-        .px(6)
-        .py(2)
-        .gap(6)
-        .items_center()
-        .rounded(5)
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip(`${branch}, Checkout branch…`)
-        .on_click(() => setShared(CHANGES_REQUESTS, withRequest(shared(CHANGES_REQUESTS), "awsome-statusline", { kind: "checkout" })))
-        .child(svg(ICON("branch")).size(13))
-        .child(branch),
-    );
+  close() {
+    if (this.popupWidget) {
+      this.popupWidget.closePopup?.(this.popupState);
+      return;
+    }
+    this.clearDragTimer();
+    for (const widget of BUILTIN_WIDGETS) {
+      widget.close?.(this.widgetState[widget.id], this);
+    }
   }
 
-  machineChip(machine, tip, mode, t) {
-    return div().child(
-      h_flex()
-        .id("statusline-machine")
-        .mx(-6)
-        .px(6)
-        .py(2)
-        .gap(6)
-        .items_center()
-        .rounded(5)
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip(`${tip}, Connect a phone…`)
-        .on_click(() => openMachine())
-        .child(iconLabel(ICON(machine ? "server" : "monitor"), machine ?? "This computer", mode)),
-    );
+  saveArrangement(next) {
+    this.arrangement = normalizeArrangement(next);
+    if (this.arrangement) localStorage.setItem(LAYOUT_KEY, JSON.stringify(this.arrangement));
+    else localStorage.removeItem(LAYOUT_KEY);
+  }
+
+  openWidgetPopup(id, width, height, extra = {}) {
+    if (!this.press) return;
+    const zoom = settings().zoom || 1;
+    const x = Math.max(8, this.press.position.x - (width * zoom) / 2);
+    const barY = this.barBounds?.y ?? this.press.bounds.y;
+    const y = Math.max(8, barY - height * zoom - 4);
+    openOverlay({
+      mod: "awsome-statusline",
+      kind: "popup",
+      frame: "none",
+      at: { x, y },
+      width,
+      height,
+      props: { popup: id, ...extra },
+    });
+  }
+
+  openAboveBar(entries, props) {
+    if (!this.press) return;
+    const frame = menuFrame(entries);
+    const zoom = settings().zoom || 1;
+    const x = this.press.position.x;
+    const y = this.press.bounds.y - frame.height * zoom;
+    openOverlay({
+      mod: "awsome-menu",
+      kind: "popup",
+      frame: "none",
+      at: { x, y: Math.max(0, y) },
+      ...frame,
+      props: { ...props, sitsAbove: frame.height },
+    });
+  }
+
+  openChoices(item, title, choices) {
+    const entries = [{ title }, ...choices.map((ch) => (ch === "-" ? "-" : { id: ch.id, label: ch.label }))];
+    this.openAboveBar(entries, { scope: "statusline", item, title, choices });
+  }
+
+  activateEntry(entry, cx) {
+    if (entry.choices) {
+      this.openChoices(entry.key, entry.tip ?? entry.text ?? entry.name ?? "", entry.choices);
+      return;
+    }
+    if (entry.onClick) {
+      entry.onClick(cx);
+      return;
+    }
+    if (!entry.native) {
+      setShared(CLICK, { item: entry.key, at: Date.now() });
+    }
   }
 
   follow(cx) {
     const fresh = newRequests(shared(REQUESTS), this.handled, this.startedAt).filter((req) => req.kind === "click");
     if (!fresh.length) return;
-    runLater(this, cx, () => {
+    runLater(this, cx, (cx) => {
       let hidden = null;
       for (const r of fresh) {
-        if (r.item !== SHOW_ITEM) {
-          setShared(CLICK, { item: r.item, choice: r.choice, at: Date.now() });
+        if (r.item === SHOW_ITEM) {
+          if (r.choice === RESET_LAYOUT_CHOICE) {
+            this.saveArrangement(null);
+            continue;
+          }
+          hidden = toggleHidden(hidden ?? hiddenOf(shared(HIDDEN)), r.choice);
           continue;
         }
-        hidden = toggleHidden(hidden ?? hiddenOf(shared(HIDDEN)), r.choice);
+        const widget = this.widgetMap.get(r.item);
+        if (widget?.onChoice) {
+          widget.onChoice(r.choice, this.widgetState[r.item], cx, this);
+          continue;
+        }
+        setShared(CLICK, { item: r.item, choice: r.choice, at: Date.now() });
       }
       if (hidden) setShared(HIDDEN, hidden);
     });
   }
 
-  hint() {
-    const key = keyFor("app.palette", window()?.platform === "macos", { section: "global" });
-    return key ? `${key}  commands` : "commands";
-  }
-
-  render(cx) {
-    this.follow(cx);
-    const t = theme();
-    const space = spaces().find((s) => s.active);
-    const list = agents();
-    const needs = list.filter((a) => a.status === "blocked").length;
-    const count = `${list.length} ${list.length === 1 ? "agent" : "agents"}`;
-    const needText = `· ${needs} ${needs === 1 ? "needs" : "need"} you`;
-    const machine = space?.machine ?? null;
-    const branch = space?.branch ?? null;
-    const hint = this.hint();
-
-    const machineTip = space?.folder ? `${machine ?? "This computer"} · ${space.folder}` : (machine ?? "This computer");
-    const agentTip = agentStatusTip(list);
-
-    const natives = [
-      {
-        key: "machine",
-        name: "Machine",
+  collectEntries(focus, cx) {
+    const builtins = [];
+    for (const widget of BUILTIN_WIDGETS) {
+      const data = widget.read({ space: focus.space, focus, state: this.widgetState[widget.id], host: this, settings: this.modSettings, cx });
+      if (!data) continue;
+      builtins.push({
+        ...data,
+        key: widget.id,
+        name: data.name ?? widget.name ?? widget.id,
         native: true,
-        order: 10,
-        icon: ICON(machine ? "server" : "monitor"),
-        text: machine ?? "This computer",
-        draw: (mode) => this.machineChip(machine, machineTip, mode, t),
-      },
-      ...(branch
-        ? [
-            {
-              key: "branch",
-              name: "Branch",
-              native: true,
-              order: 20,
-              icon: ICON("branch"),
-              text: branch,
-              draw: () => (this.hasChanges ? this.branchChip(branch, t) : iconLabel(ICON("branch"), branch, "full")),
-            },
-          ]
-        : []),
-      {
-        key: "agents",
-        name: "Agents",
-        native: true,
-        order: 100,
-        dot: true,
-        text: needs ? `${count} ${needText}` : count,
-        draw: () =>
-          h_flex()
-            .id("statusline-agents")
-            .gap(6)
-            .items_center()
-            .when(Boolean(agentTip), (el) => el.tooltip(agentTip))
-            .child(div().size(6).rounded(3).bg(t.dim))
-            .child(count)
-            .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child(needText))),
-      },
-    ];
-    const palette = {
-      key: "palette",
-      name: "Command hint",
-      native: true,
-      text: hint,
-      draw: () =>
-        div()
-          .id("palette")
-          .text_color(t.dim)
-          .cursor_pointer()
-          .tooltip("Open command palette")
-          .hover((s) => s.text_color(t.foreground))
-          .on_click(() => run("app.palette"))
-          .child(hint),
-    };
-
+      });
+    }
     const map = shared(ITEMS) ?? {};
-    const chips = Object.entries(map).flatMap(([mod, items]) =>
+    const external = Object.entries(map).flatMap(([mod, items]) =>
       (Array.isArray(items) ? items : []).map((it) => ({
         ...it,
         key: `${mod}.${it.id}`,
         name: it.name ?? it.id,
-        keep: it.keep ?? 50,
         native: false,
-        draw: (mode) => chip({ ...it, key: `${mod}.${it.id}` }, mode, t, click),
       })),
     );
-    const byOrder = (a, b) => a.order - b.order;
-    const left = [...natives, ...chips.filter((c) => c.side !== "right")].sort(byOrder);
-    const right = [...chips.filter((c) => c.side === "right").sort(byOrder), palette];
+    return [...builtins, ...external];
+  }
 
-    const everything = [...left, ...right];
+  render(cx) {
+    if (this.popupWidget) return this.popupWidget.renderPopup(this.popupState, cx);
+    this.follow(cx);
+    const t = theme();
+    const focus = resolveFocusedContext({ focused: focused(), panes: panes(), spaces: spaces(), home: home() });
+    const rawEntries = this.collectEntries(focus, cx);
+    const committed = arrangeEntries(rawEntries, this.arrangement);
+    this.lastEntries = committed.all;
+    const display = arrangeEntries(rawEntries, this.previewArrangement());
+    this.lastDisplayLeft = display.left.map((e) => e.key);
+    this.lastDisplayRight = display.right.map((e) => e.key);
+
     const hidden = hiddenOf(shared(HIDDEN));
-    const showMenu = () => openChoices(SHOW_ITEM, "Status bar", visibilityChoices(everything, hidden));
-    const shownLeft = left.filter((e) => !hidden.includes(e.key));
-    const shownRight = right.filter((e) => !hidden.includes(e.key));
+    const showMenu = () => this.openChoices(SHOW_ITEM, "Status bar", statusMenuChoices(committed.all, hidden, hasCustomArrangement(this.arrangement)));
+    const shownLeft = display.left.filter((e) => !hidden.includes(e.key));
+    const shownRight = display.right.filter((e) => !hidden.includes(e.key));
 
     const avail = this.width == null ? Infinity : this.width - BAR_PAD * 2;
     const modeOf = shrink(shownLeft, shownRight, avail);
-    const shown = (list) => list.filter((e) => modeOf(e) !== "hidden");
-    const row = (list) =>
-      shown(list).map((e, i, a) => {
-        const el = e.draw(modeOf(e));
+    const visible = (list) => list.filter((e) => modeOf(e) !== "hidden");
+    const row = (list, side) =>
+      visible(list).map((e, i, a) => {
+        const el = renderChip(e, modeOf(e), side, t, this);
         return i ? el.ml(gapBetween(a[i - 1], e)) : el;
       });
+    const preview = this.dragPreview(t);
 
     return h_flex()
+      .relative()
       .size_full()
       .px(BAR_PAD)
       .items_center()
@@ -316,11 +232,18 @@ export default class AwsomeStatusline extends View {
       .border_color(t.border)
       .text_size(11.8)
       .text_color(t.muted)
-      .on_mouse_down("left", (e) => (press = e))
-      .on_mouse_down("right", (e) => {
-        press = e;
+      .on_mouse_down("left", (e) => {
+        this.press = e;
+      })
+      .on_mouse_down("right", (e, cx) => {
+        this.press = e;
+        this.cancelChipDrag(cx);
         showMenu();
       })
+      .on_mouse_move((e, cx) => this.moveBarPointer(e, cx))
+      .on_scroll_wheel((e, cx) => applyWheelZoom(this, e, cx, run))
+      .on_window_mouse_move((e, cx) => this.moveBarPointer(e, cx))
+      .on_window_mouse_up("left", (_e, cx) => this.finishChipDrag(cx))
       .on_size_change((s, cx) => {
         const width = s.width / (settings().zoom || 1);
         if (width !== this.width) {
@@ -329,8 +252,13 @@ export default class AwsomeStatusline extends View {
           cx.notify();
         }
       })
-      .child(h_flex().items_center().children(row(shownLeft)))
-      .child(div().flex_1())
-      .child(h_flex().items_center().children(row(shownRight)));
+      .child(h_flex().items_center().children(row(shownLeft, "left")))
+      .child(renderSpacer(t, this))
+      .child(h_flex().items_center().children(row(shownRight, "right")))
+      .when(Boolean(preview), (el) => el.child(preview));
   }
 }
+
+Object.assign(AwsomeStatusline.prototype, dragMethods);
+
+export default AwsomeStatusline;

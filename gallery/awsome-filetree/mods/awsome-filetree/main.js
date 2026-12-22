@@ -1,8 +1,9 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle, TextView } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, theme, settings, window, appHome, props, shared, nextCommand, checking } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, run, theme, settings, window, appHome, props, shared, nextCommand, checking } from "herdr";
 import { followFileIcons, stopFileIcons } from "./file-icons.js";
 import { later as runLater } from "./later.js";
+import { applyWheelZoom } from "./wheel-zoom.js";
 import { keyFor } from "./menu.js";
 import { emptyGit } from "./gitread.js";
 import { collator, dirOf, baseOf, join, ancestors, gitDecorOn, matchIds, hitPaths, rowDisplay, resolveFileTreeTarget, syncSpacePin } from "./util.js";
@@ -740,6 +741,7 @@ class FileTree extends View {
           })
 
           .on_mouse_move((e, cx) => this.dragMove(e, cx, ROW))
+          .on_scroll_wheel((e, cx) => applyWheelZoom(this, e, cx, run))
           .on_mouse_up("left", (_e, cx) => this.dragUp(cx))
           .on_drop((e, cx) => this.dropFiles(e, cx))
           .on_hover((hovered, cx) => {

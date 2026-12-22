@@ -12,6 +12,7 @@ import { normalizeSlot, openSlotForSpace, patchSlotForSpace, reconcileSlotVisibi
 import { HScrollbar, TEXT, FileIcon, Icon, Message, codeSize, zoomScale } from "./ui.js";
 import { CHAR_WIDTH, LINE_BAR, LINE_COLUMNS } from "./viewer-shared.js";
 import { applyWheelHorizontal, clampScrollOffset, contentWidth, maxScrollOffset, offsetFromThumbDrag, wheelHorizontalDelta } from "../hscroll.js";
+import { applyWheelZoom } from "../wheel-zoom.js";
 import { gotoOf } from "../files/goto.js";
 
 export const SLOT = "awsome-viewer.slot";
@@ -51,6 +52,7 @@ export const viewerMethods = {
 
   syncSlotSpace(cx) {
     if (!this.slot || this.closed) return;
+    this.takeRequests(cx);
     const active = this.activeSpaceId();
     const nodeHidden = this.slotNodeHidden();
     if (this.slotSpace === undefined) {
@@ -150,12 +152,6 @@ export const viewerMethods = {
       this.fileDirty = true;
       this.later(cx, (cx) => this.reloadFile(cx), "reloadPending");
     }
-    if (this.slot) {
-      if (this.slotNeedsSync()) this.later(cx, (cx) => this.syncSlotSpace(cx), "slotSpacePending");
-      this.followSlotFrame(cx);
-    }
-    if (this.cacheSweepNeeded()) this.later(cx, (cx) => this.sweepCache(cx), "cleanupPending");
-    this.followPrune(cx);
     this.watch(
       cx,
       "requests",
@@ -165,6 +161,12 @@ export const viewerMethods = {
           .join(","),
       (cx) => this.takeRequests(cx),
     );
+    if (this.slot) {
+      if (this.slotNeedsSync()) this.later(cx, (cx) => this.syncSlotSpace(cx), "slotSpacePending");
+      this.followSlotFrame(cx);
+    }
+    if (this.cacheSweepNeeded()) this.later(cx, (cx) => this.sweepCache(cx), "cleanupPending");
+    this.followPrune(cx);
     if (this.answerWaiting()) this.later(cx, (cx) => this.takeAnswer(cx), "answerPending");
     if (this.clickWaiting()) this.later(cx, (cx) => this.takeStatusClick(cx), "clickPending");
     this.watch(
@@ -209,7 +211,7 @@ export const viewerMethods = {
     return `${pane}|${this.file?.path ?? ""}|${this.dirty()}|${Boolean(this.deleted)}|${Boolean(entry?.preview)}|${isLight(theme().background)}`;
   },
 
-  takeRequests(_cx) {
+  takeRequests(cx) {
     const asks = Object.values(shared(REQUESTS) ?? {});
     const newest = (list, seen) => list.filter((r) => r.n > seen).sort((a, b) => b.n - a.n)[0];
     if (this.slot) {
@@ -218,9 +220,15 @@ export const viewerMethods = {
         shared(SLOT)?.n ?? 0,
       );
       if (ask) {
+        let cur = shared(SLOT);
+        if (this.slotSpace && this.slotSpace !== ask.space && this.dirty()) {
+          this.stashSlotDraft();
+          cur = patchSlotForSpace(cur, this.slotSpace, { silentDraft: true });
+        }
         this.slotSpace = ask.space;
         this.slotPending = { want: true, until: Date.now() + 1000 };
-        setShared(SLOT, openSlotForSpace(shared(SLOT), { space: ask.space, file: ask.file, n: ask.n, goto: gotoOf(ask) }));
+        setShared(SLOT, openSlotForSpace(cur, { space: ask.space, file: ask.file, n: ask.n, goto: gotoOf(ask) }));
+        if (ask.space === this.activeSpaceId()) this.syncFile(cx);
       }
       return;
     }
@@ -394,6 +402,7 @@ export const viewerMethods = {
       .bg(t.background)
       .text_color(t.foreground)
       .text_size(TEXT.body)
+      .on_scroll_wheel((event, cx) => applyWheelZoom(this, event, cx, run))
       .on_window_mouse_move((event, cx) => {
         if (!this.hScrollDrag) return;
         const dx = event.position.x / zoomScale() - this.hScrollDrag.startX;
@@ -511,6 +520,7 @@ export const viewerMethods = {
                 }
               })
               .on_scroll_wheel((e, cx) => {
+                if (e.modifiers?.alt) return;
                 const dx = wheelHorizontalDelta(e);
                 if (!dx || maxOffset <= 0) return;
                 const next = applyWheelHorizontal(scrollX, dx, maxOffset);

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Awsome Statusline mod.json",
-  "description": "What Herdr reads from Awsome Statusline's mod.json. It has no settings yet.",
+  "description": "What Herdr reads from Awsome Statusline's mod.json, and the settings it takes.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -28,6 +28,32 @@
     "focusable": {
       "type": "boolean",
       "description": "Lets pane.go give a shown copy the keyboard."
+    },
+    "settings": {
+      "type": "object",
+      "description": "Your changes. A setting left out uses its default.",
+      "additionalProperties": false,
+      "properties": {
+        "usage": {
+          "type": "object",
+          "additionalProperties": false,
+          "title": "Agent usage",
+          "properties": {
+            "style": {
+              "title": "Status bar display",
+              "description": "Show remaining agent quotas as progress bars, percentages, or a compact summary.",
+              "type": "string",
+              "enum": ["bar", "percent", "compact"],
+              "x-labels": {
+                "bar": "Progress bar",
+                "percent": "Percentage",
+                "compact": "Compact"
+              },
+              "default": "bar"
+            }
+          }
+        }
+      }
     }
   }
 }

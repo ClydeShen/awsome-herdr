@@ -9,6 +9,7 @@ import { WHOLE_FILE_LINES, languageOf, syntaxColors, tokenizeLine } from "../syn
 import { TEXT, SIZE, codeFont, codeSize, FileIcon, Panel, PaneBar, DiffStat, Message, PaneButton, PANEL, UiIcon, isLightTheme, zoomScale } from "./ui.js";
 import { HScrollbar, TextButton } from "./ui-controls.js";
 import { applyWheelHorizontal, clampScrollOffset, contentWidth, maxScrollOffset, maxVisualLength, wheelHorizontalDelta } from "../hscroll.js";
+import { applyWheelZoom } from "../wheel-zoom.js";
 import { fileIcon } from "../file-icons.js";
 import { paneHeaderMod } from "../layout.js";
 
@@ -473,6 +474,7 @@ export const diffMethods = {
     const root = Panel({ id: "awsome-changes-diff", framed: false })
       .track_focus(this.focus)
       .on_key_down((e, cx) => this.diffKeyDown(e, cx))
+      .on_scroll_wheel((e, cx) => applyWheelZoom(this, e, cx, run))
       .on_window_mouse_move((e, cx) => this.handleDiffWindowMouseMove(e, cx))
       .on_window_mouse_up("left", (_e, cx) => this.handleDiffMouseUp(cx));
     const split = this.scope !== "head" && this.diffLayout === "split";
@@ -683,6 +685,7 @@ export const diffMethods = {
           .on_mouse_down("left", (e, cx) => this.handleDiffMouseDown(e, cx, sizes, items, split, layoutWidth, codeX))
           .on_hover((over, cx) => this.handleDiffHover(over, cx))
           .on_scroll_wheel((e, cx) => {
+            if (e.modifiers?.alt) return;
             const dx = wheelHorizontalDelta(e);
             if (dx && maxOffset > 0) {
               const next = applyWheelHorizontal(scrollX, dx, maxOffset);
