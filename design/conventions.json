@@ -1226,6 +1226,25 @@
       }
     },
     {
+      "id": "statusbar-hidden-sessions",
+      "what": "Surfacing and managing parked background terminals, headless sub-agents, and settled tabs from the status bar",
+      "references": [
+        {
+          "app": "Orca (ResourceUsageStatusSegment)",
+          "behavior": "Tracks background/orphan PTY sessions quietly and opens a compact popover to inspect or kill them."
+        },
+        {
+          "app": "Herdr (terminal.peek / terminal.keep / tab.settle)",
+          "behavior": "Lets background terminals be peeked over the active tab, promoted to a tab with terminal.keep, or stopped with terminal.kill, while settled tabs wake on tab.select."
+        }
+      ],
+      "ours": "awsome-statusline's independent sessions widget stays hidden when count is 0 and appears reactively whenever live terminals have no attached pane or tabs are settled; clicking opens a 384px grid-aligned flyout matching worktrees (16px status-dot gutter, x=40px text spine, 76px fixed 3-slot right action column) with Peek, Keep as tab / Restore tab, two-step Stop / Close confirmation, and keyboard navigation.",
+      "herdr": "Reads live terminals(), panes(), and spaces() with zero polling or external processes.",
+      "code": {
+        "awsome-statusline": ["statusline-sessions-popup", "collectHiddenSessions", "formatSessionsChip"]
+      }
+    },
+    {
       "id": "content-search",
       "what": "Searching file contents from the file panel",
       "references": [

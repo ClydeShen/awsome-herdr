@@ -11,6 +11,7 @@ export const DEFAULT_LAYOUT = {
   "awsome-viewer.wrap": { side: "right", order: 50, keep: 30 },
   "awsome-viewer.ro": { side: "right", order: 60, keep: 20 },
   scrollback: { side: "right", order: 75, keep: 92 },
+  sessions: { side: "right", order: 76, keep: 86 },
   usage: { side: "right", order: 78, keep: 82 },
   ports: { side: "right", order: 80, keep: 75 },
   zoom: { side: "right", order: 85, keep: 80 },

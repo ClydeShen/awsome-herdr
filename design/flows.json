@@ -737,6 +737,21 @@
       }
     },
     {
+      "id": "statusline-sessions-popup",
+      "mod": "awsome-statusline",
+      "to": "the hidden background terminals and settled tabs flyout above the status bar",
+      "forward": {
+        "mouse": "click the Sessions chip",
+        "keys": "",
+        "code": ["statusline-sessions-popup", "collectHiddenSessions"]
+      },
+      "back": {
+        "mouse": "click elsewhere or pick a session",
+        "keys": "Esc",
+        "code": ["activateSession(", "terminal.peek"]
+      }
+    },
+    {
       "id": "files-search-view",
       "mod": "awsome-filetree",
       "to": "the Search view of the Files panel",
