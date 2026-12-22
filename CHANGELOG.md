@@ -8,6 +8,20 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+### Added
+
+- **Modular status bar with drag reorder (`awsome-statusline`)**: Rebuilt the status bar around independent, toggleable widgets with long-press magnetic drag-to-reorder and per-widget visibility persistence.
+- **Working directory, listening ports & zoom widgets (`awsome-statusline`, `awsome-viewer`, `awsome-filetree`, `awsome-changes`)**: Added `cwd` + `branch` chips, live listening `ports` scanner with process kill confirmation, `scrollback` jump-to-bottom indicator, and `zoom` menu plus `Alt+Wheel` zoom across preview, file tree, diff, and status bar surfaces.
+- **Agent quota & cache-hit dashboard (`awsome-statusline`)**: Added a cross-platform (Windows, macOS, Linux/WSL) `usage` widget displaying remaining agent quotas, reset timers, and cache-hit rates for Claude, Codex, and Antigravity with configurable bar/percent/compact display and per-agent pin checkboxes.
+- **Worktrees manager (`awsome-statusline`)**: Added a grid-aligned `worktrees` popup with default split-pane creation (plus new-space toggle), agent attention sorting (`blocked > done > working > main`), one-click `Open in split pane`, and two-step `Clean merged` cleanup.
+- **Space-scoped sessions radar & split-pane agent launch (`awsome-statusline`, `awsome-menu`, `awsome-sidebar`)**: Added the `sessions` widget surfacing hidden/background terminals scoped strictly to the active Space with `Open in split pane` and `Split all`, added `Split with agent` and native `hc templates` to `awsome-menu`, and added `Open in split pane` to sidebar sub-agent context menus.
+
+### Fixed
+
+- Fixed `awsome-viewer` flashing and closing on the first file click after switching Spaces by consuming incoming preview requests before Space reconciliation hides the slot.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
