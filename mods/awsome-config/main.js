@@ -1,9 +1,9 @@
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, Scrollbar, InputState } from "gpui-base";
+import { v_flex, h_flex, Scrollbar, InputState, TextareaState } from "gpui-base";
 import { mkdir, readdir } from "fs/promises";
 import { appHome, home, readTextFile, writeTextFile, theme, props, closeOverlay, run, window, layout, nextCommand, watchFolder, checking } from "herdr";
 import { fieldsOf, lostValues, installedRows, shippedMods, modTitle } from "./model.js";
-import { CAPTURE, RESERVED, MODIFIERS, isPlainObject, keyParts, S, UI, INSTALLED } from "./views/shared.js";
+import { CAPTURE, RESERVED, MODIFIERS, isPlainObject, keyParts, S, UI, INSTALLED, AGENTS } from "./views/shared.js";
 import { recorderMethods } from "./views/recorder.js";
 import { widgetMethods } from "./views/widgets.js";
 import { dropdownMethods } from "./views/dropdown.js";
@@ -11,6 +11,7 @@ import { changesMethods } from "./views/changes.js";
 import { settingsMethods } from "./views/settings.js";
 import { editorMethods } from "./views/editors.js";
 import { installedMethods } from "./views/installed.js";
+import { templateMethods } from "./views/templates.js";
 import { later as runLater } from "./later.js";
 
 const POLL_MS = 3000;
@@ -26,6 +27,13 @@ class AwsomeConfig extends View {
 
     this.installedSearch = InputState.new({ placeholder: "Search mods" });
     this.installedSearch.on("change", (_e, cx) => cx.notify());
+    this.tplState = { loading: false, loaded: false, dir: "", agents: [], templates: [], editing: null, confirmDelete: null, error: null, saving: false };
+    this.tplInputs = {
+      name: InputState.new({ placeholder: "codex-reviewer" }),
+      command: InputState.new({ placeholder: "codex --no-daemon" }),
+      description: InputState.new({ placeholder: "Short description (optional)" }),
+      body: TextareaState.new({ placeholder: "Instructions sent at launch…", rows: 5 }),
+    };
     this.loaded = false;
     this.closed = false;
     this.loading = false;
@@ -188,7 +196,7 @@ class AwsomeConfig extends View {
     this.keys = keys;
     this.layout = shown;
     this.loaded = true;
-    if (this.section !== INSTALLED && !mods.some((m) => m.name === this.section)) this.section = mods[0]?.name ?? INSTALLED;
+    if (this.section !== INSTALLED && this.section !== AGENTS && !mods.some((m) => m.name === this.section)) this.section = mods[0]?.name ?? INSTALLED;
     this.makeInputs();
     await this.ensureCapture().catch(() => {});
     return before !== shape(mods, installed, keys, shown);
@@ -269,6 +277,7 @@ class AwsomeConfig extends View {
               .children(this.mods.map((mod) => this.navItem(t, mod.name, this.titleOf(mod), mod.error || Object.keys(mod.lost).length > 0))),
           ),
       )
+      .child(this.navItem(t, AGENTS, "Agents & templates", false, "robot"))
       .child(this.navItem(t, INSTALLED, "Installed mods", false, "package"))
       .child(
         this.navItem(t, "herdr", "Herdr settings", false, "gear-six", () => {
@@ -295,6 +304,7 @@ class AwsomeConfig extends View {
       .on_click((_e, cx) => {
         if (act) return act();
         this.section = section;
+        if (section === AGENTS) this.ensureTemplatesLoaded(cx);
         this.handle.focus();
         cx.notify();
       })
@@ -396,6 +406,16 @@ class AwsomeConfig extends View {
   }
 }
 
-Object.assign(AwsomeConfig.prototype, recorderMethods, widgetMethods, dropdownMethods, changesMethods, settingsMethods, editorMethods, installedMethods);
+Object.assign(
+  AwsomeConfig.prototype,
+  recorderMethods,
+  widgetMethods,
+  dropdownMethods,
+  changesMethods,
+  settingsMethods,
+  editorMethods,
+  installedMethods,
+  templateMethods,
+);
 
 export default AwsomeConfig;

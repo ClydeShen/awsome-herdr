@@ -44,5 +44,6 @@ export const UI = (name) => `mods/awsome-icons/ui/${name}.svg`;
 export const I = (name) => `mods/awsome-config/icons/${name}.svg`;
 
 export const INSTALLED = "*installed";
+export const AGENTS = "*agents";
 export const USE = { layout: "In this layout", key: "Opens by key" };
 export const INSTALLED_TABS = { yours: "Yours", herdr: "Herdr's" };

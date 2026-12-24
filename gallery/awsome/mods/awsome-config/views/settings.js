@@ -1,7 +1,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Checkbox } from "gpui-base";
 import { boundKeyFor, getPath, problemWith, parseInput, showValue, isChanged, isVisible } from "../model.js";
-import { S, I, INSTALLED } from "./shared.js";
+import { S, I, INSTALLED, AGENTS } from "./shared.js";
 
 export const settingsMethods = {
   makeInputs() {
@@ -276,6 +276,7 @@ export const settingsMethods = {
 
   page(t, mod) {
     if (this.section === INSTALLED) return this.installedPage(t);
+    if (this.section === AGENTS) return this.templatesPage(t);
     const fields = mod.manifest ? mod.fields : [];
     const changed = fields.filter((f) => isChanged(f, this.fieldValue(mod, f)));
     const visibleFields = fields.filter((f) => isVisible(f, mod.manifest?.settings, fields));
