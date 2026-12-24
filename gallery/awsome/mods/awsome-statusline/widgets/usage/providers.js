@@ -35,6 +35,7 @@ export async function fetchAllUsage({ machine = null, previous = [] } = {}) {
     fetchCodexUsage(ctx).catch(() => null),
     machine ? Promise.resolve([]) : fetchLocalUsageFiles().catch(() => []),
   ]);
-  const incoming = [claude, codex, agy, ...(custom ?? [])].filter(Boolean);
+  const claudeList = [claude].flat().filter(Boolean);
+  const incoming = [...claudeList, codex, agy, ...(custom ?? [])].filter(Boolean);
   return mergeUsageReports(previous, incoming);
 }

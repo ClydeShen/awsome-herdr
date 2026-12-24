@@ -18,16 +18,17 @@ function shortGroupLabel(group, bucket) {
 }
 
 function parseBucket(group, bucket, index) {
-  const frac = bucket?.remaining_fraction ?? bucket?.remainingFraction;
-  const remainingPct = remainingFromFraction(frac);
+  if (bucket?.disabled) return null;
+  const remainingPct = remainingFromFraction(bucket?.remaining_fraction ?? bucket?.remainingFraction);
   if (remainingPct === null) return null;
-  const resetRaw = bucket?.reset_time ?? bucket?.resetTime ?? null;
+  const gName = typeof group?.name === "string" ? group.name.trim() : "";
   return {
-    id: String(bucket?.id ?? `${group?.name ?? "g"}-${index}`),
+    id: String(bucket?.id ?? index),
+    group: gName || null,
     label: shortGroupLabel(group, bucket),
     remainingPct,
-    resetMs: parseResetMs(resetRaw),
-    windowSeconds: windowSecondsOf(bucket?.window ?? bucket?.name ?? group?.name),
+    resetMs: parseResetMs(bucket?.reset_time ?? bucket?.resetTime),
+    windowSeconds: windowSecondsOf(bucket?.window ?? bucket?.name ?? gName),
   };
 }
 

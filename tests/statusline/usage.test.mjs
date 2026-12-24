@@ -29,7 +29,7 @@ const { computePace, formatResetCountdown, formatUsageChip, meterToneKey, select
   await import("../../mods/awsome-statusline/widgets/usage/model.js");
 const { parseAntigravityOutput } = await import("../../mods/awsome-statusline/widgets/usage/antigravity.js");
 const { parseCodexAuth, parseCodexBaseUrl, parseCodexUsage } = await import("../../mods/awsome-statusline/widgets/usage/codex.js");
-const { parseClaudeCredentials, parseClaudeUsage } = await import("../../mods/awsome-statusline/widgets/usage/claude.js");
+const { parseClaudeCredentials, parseClaudeSwapOutput, parseClaudeUsage } = await import("../../mods/awsome-statusline/widgets/usage/claude.js");
 const { parseCustomUsageFile } = await import("../../mods/awsome-statusline/widgets/usage/local-files.js");
 const { cacheToneKey, parseClaudeCacheHit, parseCodexCacheHit } = await import("../../mods/awsome-statusline/widgets/usage/cache-hit.js");
 const { mergeUsageReports } = await import("../../mods/awsome-statusline/widgets/usage/providers.js");
@@ -90,19 +90,25 @@ test("formatUsageChip picks lowest unpinned bucket, respects pinned checkboxes, 
   assert.equal(meterToneKey(75), "ansi2");
 });
 
-test("parseAntigravityOutput parses official agy usage --json payloads", () => {
+test("parseAntigravityOutput parses official agy usage --json payloads and skips disabled buckets", () => {
   const raw = JSON.stringify({
     command: {
       name: "usage",
       data: {
         groups: [
           {
-            name: "Gemini",
-            buckets: [{ id: "g1", name: "5h", window: "5h", remaining_fraction: 0.84, reset_time: "2026-12-22T06:00:00Z" }],
+            name: "Gemini Models",
+            buckets: [
+              { id: "g1", name: "Weekly", window: "weekly", remaining_fraction: 0.34, reset_time: "2026-12-28T01:37:28Z" },
+              { id: "g2", name: "5h", window: "5h", remaining_fraction: 0.88, reset_time: "2026-12-24T04:30:02Z" },
+            ],
           },
           {
-            name: "Claude/GPT",
-            buckets: [{ id: "g2", name: "Weekly", window: "7d", remaining_fraction: 0.41, reset_time: "2026-12-28T00:00:00Z" }],
+            name: "Claude and GPT models",
+            buckets: [
+              { id: "c1", name: "Weekly", window: "weekly", remaining_fraction: 0, reset_time: "2026-12-25T19:55:05Z" },
+              { id: "c2", name: "5h", window: "5h", disabled: true, remaining_fraction: 1 },
+            ],
           },
         ],
       },
@@ -110,11 +116,27 @@ test("parseAntigravityOutput parses official agy usage --json payloads", () => {
   });
   const report = parseAntigravityOutput(raw);
   assert.equal(report?.id, "antigravity");
-  assert.equal(report?.meters.length, 2);
-  assert.equal(report?.meters[0].remainingPct, 84);
-  assert.equal(report?.meters[0].windowSeconds, 5 * 3600);
-  assert.equal(report?.meters[1].remainingPct, 41);
-  assert.equal(report?.meters[1].windowSeconds, 7 * 86400);
+  assert.equal(report?.meters.length, 3);
+  assert.equal(report?.meters[0].group, "Gemini Models");
+  assert.equal(report?.meters[0].remainingPct, 34);
+  assert.equal(report?.meters[0].windowSeconds, 7 * 86400);
+  assert.equal(report?.meters[1].remainingPct, 88);
+  assert.equal(report?.meters[1].windowSeconds, 5 * 3600);
+  assert.equal(report?.meters[2].group, "Claude and GPT models");
+  assert.equal(report?.meters[2].remainingPct, 0);
+
+  const pinnedBar = formatUsageChip([report], { style: "bar", pinned: ["antigravity"] });
+  assert.equal(pinnedBar.explicit, true);
+  assert.deepEqual(
+    pinnedBar.items.map((i) => ({ shortName: i.shortName, remainingPct: i.remainingPct })),
+    [
+      { shortName: "AGY Gem", remainingPct: 34 },
+      { shortName: "AGY Cld", remainingPct: 0 },
+    ],
+  );
+  const pinnedPct = formatUsageChip([report], { style: "percent", pinned: ["antigravity"] });
+  assert.equal(pinnedPct.text, "AGY Gem 34% · AGY Cld 0%");
+  assert.equal(pinnedPct.tip, "Antigravity (Gem 34% · Cld 0%)");
 });
 
 test("codex parsers handle auth, config.toml base URL, and wham/usage payload", () => {
@@ -198,4 +220,49 @@ test("cache-hit parsers compute Claude and Codex prompt cache hit rates accurate
   assert.equal(cacheToneKey(85), "ansi2");
   assert.equal(cacheToneKey(55), "ansi3");
   assert.equal(cacheToneKey(20), "ansi1");
+});
+
+test("parseClaudeSwapOutput produces independent reports per claude-swap account", () => {
+  const raw = JSON.stringify({
+    accounts: [
+      {
+        number: 1,
+        email: "alice@example.com",
+        active: true,
+        usageStatus: "ok",
+        plan: { label: "Pro" },
+        usage: {
+          fiveHour: { pct: 0, resetsAt: "2026-12-24T03:10:00Z" },
+          sevenDay: { pct: 34, resetsAt: "2026-12-28T19:00:00Z" },
+        },
+      },
+      {
+        number: 4,
+        email: "bob@example.com",
+        active: false,
+        usageStatus: "ok",
+        plan: { label: "Pro" },
+        usage: {
+          fiveHour: { pct: 0 },
+          sevenDay: { pct: 1, resetsAt: "2026-12-28T12:00:00Z" },
+        },
+      },
+    ],
+  });
+  const reports = parseClaudeSwapOutput(raw, 88);
+  assert.equal(reports.length, 2);
+  assert.equal(reports[0].id, "claude-1");
+  assert.equal(reports[0].name, "Claude · alice");
+  assert.equal(reports[0].shortName, "Cld #1");
+  assert.equal(reports[0].plan, "Pro · Active");
+  assert.equal(reports[0].cacheHitPct, 88);
+  assert.equal(reports[0].meters[1].remainingPct, 66);
+  assert.equal(reports[1].id, "claude-4");
+  assert.equal(reports[1].name, "Claude · bob");
+  assert.equal(reports[1].shortName, "Cld #4");
+  assert.equal(reports[1].cacheHitPct, null);
+  assert.equal(reports[1].meters[1].remainingPct, 99);
+
+  const chip = formatUsageChip(reports, { style: "percent", pinned: ["claude-1", "claude-4"] });
+  assert.equal(chip.text, "Cld #1 66% · Cld #4 99%");
 });

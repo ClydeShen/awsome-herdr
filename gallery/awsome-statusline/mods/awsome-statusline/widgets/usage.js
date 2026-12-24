@@ -46,7 +46,7 @@ function popupHeight(reports) {
     const meterCount = r.meters?.length ?? 0;
     h += 48 + meterCount * 40 + Math.max(0, meterCount - 1) * 10 + 10;
   }
-  return Math.min(440, Math.max(146, h));
+  return Math.min(520, Math.max(146, h));
 }
 
 function runFetch(state, cx, broadcast = false) {

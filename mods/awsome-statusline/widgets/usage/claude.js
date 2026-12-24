@@ -65,12 +65,65 @@ async function readMacKeychain() {
   return res.stdout.trim();
 }
 
-export async function fetchClaudeUsage({ homeDir, platform = "linux", machine = null }) {
-  const [credRaw, cacheHitPct] = await Promise.all([
-    homeDir ? readTextFile(`${homeDir}/.claude/.credentials.json`, { on: machine }).catch(() => null) : Promise.resolve(null),
-    readClaudeCacheHit({ platform, machine }).catch(() => null),
-  ]);
-  let raw = credRaw;
+const SWAP_WINDOWS = [
+  ["fiveHour", "session", "5h", H5],
+  ["sevenDay", "weekly", "7d", D7],
+  ["sevenDaySonnet", "weekly_sonnet", "7d · Sonnet", D7],
+  ["sevenDayOpus", "weekly_opus", "7d · Opus", D7],
+];
+
+function swapTag(account) {
+  const alias = typeof account?.alias === "string" ? account.alias.trim() : "";
+  if (alias) return alias;
+  const email = typeof account?.email === "string" ? account.email.trim() : "";
+  const local = email.includes("@") ? email.split("@")[0] : email;
+  return local || `#${account?.number ?? "?"}`;
+}
+
+function swapMeters(usage) {
+  const meters = [];
+  for (const [key, id, label, windowSeconds] of SWAP_WINDOWS) {
+    const win = usage?.[key];
+    if (!win || typeof win !== "object") continue;
+    const remainingPct = remainingFromUsed(win.pct);
+    if (remainingPct === null) continue;
+    meters.push({ id, label, remainingPct, resetMs: parseResetMs(win.resetsAt), windowSeconds });
+  }
+  return meters;
+}
+
+export function parseClaudeSwapOutput(raw, cacheHitPct = null) {
+  let json;
+  try {
+    json = JSON.parse(String(raw ?? ""));
+  } catch {
+    return [];
+  }
+  const accounts = json?.accounts;
+  if (!Array.isArray(accounts) || !accounts.length) return [];
+  const multi = accounts.length > 1;
+  return accounts.map((acc) => {
+    const tag = swapTag(acc);
+    const num = acc?.number ?? tag;
+    const planLabel = prettyPlan(acc?.plan?.label);
+    const plan = acc?.active && multi ? [planLabel, "Active"].filter(Boolean).join(" · ") : planLabel;
+    const meters = swapMeters(acc?.usage);
+    const note = !meters.length && acc?.usageStatus && acc.usageStatus !== "ok" ? String(acc.usageStatus) : null;
+    const shortTag = acc?.alias ? tag : `#${num}`;
+    return {
+      id: multi ? `claude-${num}` : "claude",
+      name: multi ? `Claude · ${tag}` : "Claude",
+      shortName: multi ? `Cld ${shortTag}` : "Claude",
+      plan,
+      meters,
+      cacheHitPct: acc?.active ? cacheHitPct : null,
+      note,
+    };
+  });
+}
+
+async function fetchClaudeSingle({ homeDir, platform, machine, cacheHitPct }) {
+  let raw = homeDir ? await readTextFile(`${homeDir}/.claude/.credentials.json`, { on: machine }).catch(() => null) : null;
   if (!raw && !machine && platform === "macos") raw = await readMacKeychain();
   if (!raw) return null;
   const creds = parseClaudeCredentials(raw);
@@ -97,4 +150,16 @@ export async function fetchClaudeUsage({ homeDir, platform = "linux", machine = 
   const body = await res.json().catch(() => null);
   const report = parseClaudeUsage(body, creds.plan);
   return report ? { ...report, cacheHitPct } : null;
+}
+
+export async function fetchClaudeUsage({ homeDir, platform = "linux", machine = null }) {
+  const [swapRes, cacheHitPct] = await Promise.all([
+    exec("claude-swap", ["list", "--json"], { on: machine, timeout: 15000 }).catch(() => null),
+    readClaudeCacheHit({ platform, machine }).catch(() => null),
+  ]);
+  if (swapRes?.code === 0 && swapRes.stdout?.trim()) {
+    const reports = parseClaudeSwapOutput(swapRes.stdout, cacheHitPct);
+    if (reports.length) return reports;
+  }
+  return fetchClaudeSingle({ homeDir, platform, machine, cacheHitPct });
 }

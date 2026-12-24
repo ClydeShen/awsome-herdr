@@ -88,32 +88,79 @@ export function togglePinned(list, id) {
   return base.includes(id) ? base.filter((k) => k !== id) : [...base, id];
 }
 
-function summarizeReport(report) {
+function lowestMeter(meters) {
   let lowest = null;
-  for (const meter of report?.meters ?? []) {
+  for (const meter of meters ?? []) {
     const rem = clampPct(meter?.remainingPct);
     if (rem === null) continue;
     if (!lowest || rem < lowest.remainingPct) {
       lowest = { remainingPct: rem, resetMs: meter.resetMs ?? null, label: meter.label };
     }
   }
+  return lowest;
+}
+
+function shortGroupAlias(groupName) {
+  const text = String(groupName ?? "").trim();
+  if (/gemini/i.test(text)) return "Gem";
+  if (/claude/i.test(text)) return "Cld";
+  return text.split(/\s+/)[0] || "Quota";
+}
+
+function summarizeReport(report) {
+  const lowest = lowestMeter(report?.meters);
   if (!lowest) return null;
   return {
     id: report.id,
     name: report.name,
-    shortName: SHORT_NAMES[report.id] ?? report.name,
+    shortName: report.shortName ?? SHORT_NAMES[report.id] ?? report.name,
     remainingPct: lowest.remainingPct,
     resetMs: lowest.resetMs,
     cacheHitPct: report.cacheHitPct ?? null,
   };
 }
 
+function summarizeReportGroups(report) {
+  const groups = new Map();
+  for (const meter of report?.meters ?? []) {
+    const key = typeof meter?.group === "string" ? meter.group.trim() : "";
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(meter);
+  }
+  if (groups.size < 2) {
+    const single = summarizeReport(report);
+    return single ? [single] : [];
+  }
+  const baseShort = report.shortName ?? SHORT_NAMES[report.id] ?? report.name;
+  const items = [];
+  for (const [groupName, meters] of groups.entries()) {
+    const lowest = lowestMeter(meters);
+    if (!lowest) continue;
+    const alias = shortGroupAlias(groupName);
+    items.push({
+      id: `${report.id}:${alias}`,
+      reportId: report.id,
+      name: `${report.name} · ${alias}`,
+      shortName: `${baseShort} ${alias}`,
+      alias,
+      remainingPct: lowest.remainingPct,
+      resetMs: lowest.resetMs,
+      cacheHitPct: report.cacheHitPct ?? null,
+    });
+  }
+  return items.length ? items : [summarizeReport(report)].filter(Boolean);
+}
+
 export function selectBarUsageItems(reports, pinnedIds = []) {
-  const summarized = (reports ?? []).map(summarizeReport).filter(Boolean);
-  if (!summarized.length) return { items: [], explicit: false };
+  const validReports = (reports ?? []).filter((r) => summarizeReport(r));
+  if (!validReports.length) return { items: [], explicit: false };
   const pinnedSet = new Set(normalizePinned(pinnedIds));
-  const picked = summarized.filter((item) => pinnedSet.has(item.id));
-  if (picked.length) return { items: picked, explicit: true };
+  const pickedReports = validReports.filter((r) => pinnedSet.has(r.id));
+  if (pickedReports.length) {
+    return { items: pickedReports.flatMap(summarizeReportGroups), explicit: true };
+  }
+  const summarized = validReports.map(summarizeReport).filter(Boolean);
   const tightest = summarized.reduce((best, cur) => (cur.remainingPct < best.remainingPct ? cur : best), summarized[0]);
   return { items: [tightest], explicit: false };
 }
@@ -140,9 +187,16 @@ export function formatUsageChip(reports, options = {}) {
     return { items: [], explicit: false, style, text: "", active: false, pin: false, tone: null, tip: "Agent usage", customWidth: null };
   }
   const lowestPct = Math.min(...items.map((i) => i.remainingPct));
-  const allActive = (reports ?? []).map(summarizeReport).filter(Boolean);
-  const tip = allActive
-    .map((r) => (r.cacheHitPct === null ? `${r.name} ${r.remainingPct}%` : `${r.name} ${r.remainingPct}% (Cache ${r.cacheHitPct}%)`))
+  const tip = (reports ?? [])
+    .map((r) => {
+      const sum = summarizeReport(r);
+      if (!sum) return "";
+      const groups = summarizeReportGroups(r);
+      const groupText = groups.map((g) => `${g.alias} ${g.remainingPct}%`).join(" · ");
+      const val = groups.length > 1 ? `${r.name} (${groupText})` : `${r.name} ${sum.remainingPct}%`;
+      return sum.cacheHitPct === null ? val : `${val} (Cache ${sum.cacheHitPct}%)`;
+    })
+    .filter(Boolean)
     .join(" · ");
   let text = `${lowestPct}%`;
   if (style === "percent" && explicit) {
