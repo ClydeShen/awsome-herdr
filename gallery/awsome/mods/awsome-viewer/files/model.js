@@ -73,6 +73,8 @@ export function frontMatter(source) {
 
 export const REFERENCE = /^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$/;
 const HEADING = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
+const ALERT_START = /^ {0,3}>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i;
+const QUOTE_LINE = /^ {0,3}> ?(.*)$/;
 const LIST_ITEM = /^([*+-]|\d{1,9}[.)])\s+/;
 
 export function headingAnchor(title) {
@@ -195,6 +197,13 @@ export function markdownBlocks(text, folder) {
     anchor = null;
   };
   let code = null;
+  let alert = null;
+  const flushAlert = () => {
+    if (!alert) return;
+    const text = alert.lines.join("\n").trim();
+    if (text) blocks.push({ type: "alert", kind: alert.kind, text: text + appendix });
+    alert = null;
+  };
   for (const line of source) {
     if (code) {
       const closes = FENCE.exec(line);
@@ -204,10 +213,24 @@ export function markdownBlocks(text, folder) {
       } else code.lines.push(line.replace(/\r$/, "").replace(new RegExp(`^ {0,${code.indent}}`), ""));
       continue;
     }
+    if (alert) {
+      const q = QUOTE_LINE.exec(line);
+      if (q) {
+        alert.lines.push(q[1]);
+        continue;
+      }
+      flushAlert();
+    }
     const opens = FENCE.exec(line);
     if (opens && !(opens[2][0] === "`" && opens[3].includes("`"))) {
       flush();
       code = { fence: opens[2], indent: opens[1].length, lang: opens[3].trim().split(/[\s{,]/)[0], lines: [] };
+      continue;
+    }
+    const alertOpen = ALERT_START.exec(line);
+    if (alertOpen) {
+      flush();
+      alert = { kind: alertOpen[1].toLowerCase(), lines: [] };
       continue;
     }
     const heading = HEADING.exec(line);
@@ -229,6 +252,7 @@ export function markdownBlocks(text, folder) {
     lines.push(line);
   }
   if (code) blocks.push({ type: "code", lang: code.lang, text: code.lines.join("\n") });
+  flushAlert();
   flush();
 
   return blocks.map((block) => {

@@ -21,6 +21,14 @@ const webName = (url) => {
   return `web-${(hash >>> 0).toString(16)}`;
 };
 
+const ALERT_META = {
+  note: { label: "Note", tone: "accent" },
+  tip: { label: "Tip", tone: "ansi2" },
+  important: { label: "Important", tone: "ansi5" },
+  warning: { label: "Warning", tone: "ansi3" },
+  caution: { label: "Caution", tone: "ansi1" },
+};
+
 export const viewerPreviewMethods = {
   async dropCopies(copies) {
     if (!copies.length) return true;
@@ -332,6 +340,29 @@ export const viewerPreviewMethods = {
       );
   },
 
+  previewAlert(block, i) {
+    const t = theme();
+    const meta = ALERT_META[block.kind] ?? ALERT_META.note;
+    const color = t[meta.tone] ?? t.accent;
+    const id = `viewer-alert-${this.viewerId}-${i}`;
+    return v_flex()
+      .id(id)
+      .w_full()
+      .pl(12)
+      .py(2)
+      .gap(6)
+      .border_l(3)
+      .border_color(color)
+      .child(
+        h_flex()
+          .gap(6)
+          .items_center()
+          .child(div().size(6).rounded_full().flex_none().bg(color))
+          .child(div().text_size(TEXT.small).font_semibold().text_color(color).child(meta.label)),
+      )
+      .child(Markdown(`${id}-body`, block.text).on_link_click((url, cx) => this.followLink(url, cx)));
+  },
+
   previewView(cx) {
     return v_flex()
       .id("viewer-preview")
@@ -347,6 +378,7 @@ export const viewerPreviewMethods = {
         this.previewBlocks().map((block, i) => {
           if (block.type === "image") return this.previewImage(block, `viewer-image-${i}`);
           if (block.type === "images") return this.previewImages(block, i);
+          if (block.type === "alert") return this.previewAlert(block, i);
           if (block.type === "code") {
             if (isMermaidLang(block.lang)) return this.previewMermaid(block, i, cx);
             return this.previewCode(block, i, cx);
