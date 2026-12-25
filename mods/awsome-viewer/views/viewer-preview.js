@@ -2,7 +2,7 @@ import { unlink } from "fs/promises";
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, exec, theme, window } from "herdr";
-import { baseName, isImage, isMarkdown, REFERENCE, markdownBlocks, parentOf, resolvePath } from "../files/model.js";
+import { baseName, diffLineTone, isImage, isMarkdown, REFERENCE, markdownBlocks, parentOf, parseFrontmatterEntries, resolvePath } from "../files/model.js";
 import { isMermaidLang } from "../files/mermaid.js";
 import { WHOLE_FILE_LINES, fenceLanguage, syntaxColors } from "../syntax.js";
 import { BUSY, pickCopyImage, pickFetchImage, shellPlatform } from "../files/shell.js";
@@ -245,11 +245,96 @@ export const viewerPreviewMethods = {
       );
   },
 
+  previewFrontmatter(block, entries, i, cx) {
+    const t = theme();
+    const id = `viewer-fm-${this.viewerId}-${i}`;
+    this.frontmatterModes ??= new Map();
+    const rawMode = this.frontmatterModes.get(i) === "yaml";
+    if (rawMode) {
+      return v_flex()
+        .id(id)
+        .w_full()
+        .gap(4)
+        .child(
+          h_flex()
+            .justify_end()
+            .child(
+              div()
+                .id(`${id}-toggle`)
+                .px(6)
+                .py(2)
+                .rounded(4)
+                .cursor_pointer()
+                .text_size(TEXT.caption)
+                .text_color(t.dim)
+                .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                .on_click((_e, cx) => {
+                  this.frontmatterModes.set(i, "table");
+                  cx.notify();
+                })
+                .child("Table"),
+            ),
+        )
+        .child(this.previewCode(block, i, cx));
+    }
+    return v_flex()
+      .id(id)
+      .w_full()
+      .min_w(0)
+      .rounded(6)
+      .border_1()
+      .border_color(t.border)
+      .bg(t.surface)
+      .overflow_hidden()
+      .child(
+        h_flex()
+          .h(26)
+          .px(10)
+          .items_center()
+          .justify_between()
+          .bg(t.raised)
+          .child(div().text_size(TEXT.caption).text_color(t.dim).child("Metadata"))
+          .child(
+            div()
+              .id(`${id}-toggle`)
+              .px(6)
+              .py(2)
+              .rounded(4)
+              .cursor_pointer()
+              .text_size(TEXT.caption)
+              .text_color(t.dim)
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
+              .on_click((_e, cx) => {
+                this.frontmatterModes.set(i, "yaml");
+                cx.notify();
+              })
+              .child("YAML"),
+          ),
+      )
+      .children(
+        entries.map((entry) =>
+          h_flex()
+            .px(10)
+            .py(6)
+            .gap(12)
+            .items_start()
+            .border_t_1()
+            .border_color(t.border)
+            .child(div().w(120).flex_none().text_size(TEXT.small).font_medium().text_color(t.muted).child(entry.key))
+            .child(div().flex_1().min_w(0).text_size(TEXT.small).text_color(t.foreground).child(entry.value)),
+        ),
+      );
+  },
+
   previewCode(block, i, cx) {
     const t = theme();
     const SYNTAX = syntaxColors(t);
     const lines = block.text.split("\n");
-    if (!block.runs && !block.queued) {
+    const isDiff =
+      String(block.lang ?? "")
+        .trim()
+        .toLowerCase() === "diff";
+    if (!isDiff && !block.runs && !block.queued) {
       block.queued = true;
       if (lines.length <= WHOLE_FILE_LINES)
         this.colorLater(
@@ -262,7 +347,9 @@ export const viewerPreviewMethods = {
           cx,
         );
     }
-    const blockRuns = block.runs ?? lines.map((line) => [{ text: line, kind: null }]);
+    const blockRuns = isDiff
+      ? lines.map((line) => [{ text: line, kind: diffLineTone(line) }])
+      : (block.runs ?? lines.map((line) => [{ text: line, kind: null }]));
     const widest = maxVisualLength(lines, this.indent?.amount || 4);
     const copied = this.copiedCode === i;
     return v_flex()
@@ -330,7 +417,7 @@ export const viewerPreviewMethods = {
                         div()
                           .flex_none()
                           .whitespace_nowrap()
-                          .text_color(SYNTAX[run.kind] ?? t.foreground)
+                          .text_color(SYNTAX[run.kind] ?? t[run.kind] ?? t.foreground)
                           .child(run.text || " "),
                       ),
                     ),
@@ -381,6 +468,10 @@ export const viewerPreviewMethods = {
           if (block.type === "alert") return this.previewAlert(block, i);
           if (block.type === "code") {
             if (isMermaidLang(block.lang)) return this.previewMermaid(block, i, cx);
+            if (i === 0 && block.lang === "yaml") {
+              const entries = parseFrontmatterEntries(block.text);
+              if (entries.length) return this.previewFrontmatter(block, entries, i, cx);
+            }
             return this.previewCode(block, i, cx);
           }
 

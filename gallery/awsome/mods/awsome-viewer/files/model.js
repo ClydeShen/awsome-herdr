@@ -159,6 +159,39 @@ export function imageLine(line, refs, folder) {
   return { bullet, items };
 }
 
+export function parseFrontmatterEntries(text) {
+  const entries = [];
+  let current = null;
+  for (const raw of String(text ?? "").split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const top = /^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/.exec(line);
+    if (top) {
+      let val = top[2].trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      current = { key: top[1], values: val && val !== "|" && val !== ">" ? [val] : [] };
+      entries.push(current);
+      continue;
+    }
+    if (current && /^\s+/.test(line)) {
+      const item = /^\s*-\s*(.+)$/.exec(line);
+      current.values.push((item ? item[1] : line).trim());
+    }
+  }
+  return entries.map((e) => ({ key: e.key, value: e.values.join(", ") })).filter((e) => e.key && e.value);
+}
+
+export function diffLineTone(line) {
+  const s = String(line ?? "");
+  if (s.startsWith("+++") || s.startsWith("---") || s.startsWith("diff ") || s.startsWith("index ")) return "muted";
+  if (s.startsWith("@@")) return "accent";
+  if (s.startsWith("+")) return "ansi2";
+  if (s.startsWith("-")) return "ansi1";
+  return null;
+}
+
 export function markdownBlocks(text, folder) {
   const all = String(text ?? "").split("\n");
   const front = frontMatter(all);
