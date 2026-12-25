@@ -3,6 +3,7 @@ import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, exec, theme, window } from "herdr";
 import { baseName, isImage, isMarkdown, REFERENCE, markdownBlocks, parentOf, resolvePath } from "../files/model.js";
+import { isMermaidLang } from "../files/mermaid.js";
 import { WHOLE_FILE_LINES, fenceLanguage, syntaxColors } from "../syntax.js";
 import { BUSY, pickCopyImage, pickFetchImage, shellPlatform } from "../files/shell.js";
 import { TEXT, IconButton, Markdown, Message, codeFont, codeSize } from "./ui.js";
@@ -346,7 +347,10 @@ export const viewerPreviewMethods = {
         this.previewBlocks().map((block, i) => {
           if (block.type === "image") return this.previewImage(block, `viewer-image-${i}`);
           if (block.type === "images") return this.previewImages(block, i);
-          if (block.type === "code") return this.previewCode(block, i, cx);
+          if (block.type === "code") {
+            if (isMermaidLang(block.lang)) return this.previewMermaid(block, i, cx);
+            return this.previewCode(block, i, cx);
+          }
 
           const id = `viewer-md-${this.viewerId}-${i}`;
           const markdown = (key, text) => Markdown(key, text).on_link_click((url, cx) => this.followLink(url, cx));

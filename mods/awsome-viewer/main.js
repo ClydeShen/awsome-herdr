@@ -16,6 +16,7 @@ import { viewerSaveMethods } from "./views/viewer-save.js";
 import { viewerChromeMethods } from "./views/viewer-chrome.js";
 import { viewerCodeMethods } from "./views/viewer-code.js";
 import { viewerPreviewMethods } from "./views/viewer-preview.js";
+import { mermaidMethods } from "./views/viewer-mermaid.js";
 import { viewerGotoMethods } from "./views/viewer-goto.js";
 import { viewerAiEditMethods } from "./views/viewer-ai-edit.js";
 import { askMethods, ANSWER } from "./views/ask.js";
@@ -308,6 +309,7 @@ Object.assign(
   viewerChromeMethods,
   viewerCodeMethods,
   viewerPreviewMethods,
+  mermaidMethods,
   viewerGotoMethods,
   viewerAiEditMethods,
   askMethods,
