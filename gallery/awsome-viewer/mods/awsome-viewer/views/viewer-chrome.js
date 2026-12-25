@@ -3,6 +3,7 @@ import { h_flex } from "gpui-base";
 import { focused, layout, panes, setShared, shared, theme } from "herdr";
 import { paneHeaderMod } from "../layout.js";
 import { baseName, hunkKey, isMarkdown } from "../files/model.js";
+import { isMermaidFile } from "../files/mermaid.js";
 import { closeSlotForSpace } from "../files/slot.js";
 import { editorId, foundEditors } from "../actions/outside.js";
 import { fileIcon, isLight } from "../files/file-icons.js";
@@ -76,7 +77,7 @@ export const viewerChromeMethods = {
     const file = this.file;
     const preview = this.viewerEntry()?.preview;
     const openIn = floating ? this.openInButton("top_right") : null;
-    const markdown = Boolean(file && isMarkdown(file.path));
+    const markdown = Boolean(file && (isMarkdown(file.path) || isMermaidFile(file.path)));
     const previewing = this.showsPreview();
     const showView = (view) => (cx) => {
       this.setViewer(this.viewerId, { markdown: view });

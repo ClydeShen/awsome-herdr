@@ -3,7 +3,7 @@ import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, exec, theme, window } from "herdr";
 import { baseName, diffLineTone, isImage, isMarkdown, REFERENCE, markdownBlocks, parentOf, parseFrontmatterEntries, resolvePath } from "../files/model.js";
-import { isMermaidLang } from "../files/mermaid.js";
+import { isMermaidFile, isMermaidLang } from "../files/mermaid.js";
 import { WHOLE_FILE_LINES, fenceLanguage, syntaxColors } from "../syntax.js";
 import { BUSY, pickCopyImage, pickFetchImage, shellPlatform } from "../files/shell.js";
 import { TEXT, IconButton, Markdown, Message, codeFont, codeSize } from "./ui.js";
@@ -112,10 +112,11 @@ export const viewerPreviewMethods = {
   },
 
   showsPreview() {
-    return Boolean(this.file && isMarkdown(this.file.path)) && this.markdownView() === "preview";
+    return Boolean(this.file && (isMarkdown(this.file.path) || isMermaidFile(this.file.path))) && this.markdownView() === "preview";
   },
 
   previewBlocks() {
+    if (isMermaidFile(this.file.path)) return [{ type: "code", lang: "mermaid", text: this.text ?? "" }];
     const key = `${this.file.path}\0${this.text}`;
     if (this.blocksOf !== key) {
       this.blocksOf = key;
@@ -185,7 +186,15 @@ export const viewerPreviewMethods = {
       try {
         anchor = decodeURIComponent(anchor);
       } catch {}
-      const index = this.previewBlocks().findIndex((block) => block.anchor === anchor.toLowerCase());
+      const blocks = this.previewBlocks();
+      if (anchor.startsWith("fn-")) {
+        this.activeFootnote = anchor.slice(3);
+        const fnIndex = blocks.findIndex((b) => b.type === "footnotes");
+        if (fnIndex >= 0) this.previewScroll?.scroll_to_item(fnIndex);
+        cx.notify();
+        return;
+      }
+      const index = blocks.findIndex((block) => block.anchor === anchor.toLowerCase());
       if (index >= 0) {
         this.previewScroll?.scroll_to_item(index);
         cx.notify();
@@ -427,6 +436,90 @@ export const viewerPreviewMethods = {
       );
   },
 
+  previewTasks(block, i) {
+    const t = theme();
+    const id = `viewer-tasks-${this.viewerId}-${i}`;
+    return v_flex()
+      .id(id)
+      .w_full()
+      .gap(4)
+      .children(
+        block.items.map((item, idx) =>
+          h_flex()
+            .pl(item.indent * 16)
+            .gap(8)
+            .items_start()
+            .child(
+              h_flex()
+                .mt(3)
+                .size(14)
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(3)
+                .border_1()
+                .border_color(item.checked ? t.accent : t.border)
+                .when(item.checked, (el) => el.bg(t.accent))
+                .when(item.checked, (el) => el.child(div().text_size(10).text_color(t.accent_foreground).child("✓"))),
+            )
+            .child(
+              div()
+                .flex_1()
+                .min_w(0)
+                .child(Markdown(`${id}-${idx}`, item.text).on_link_click((url, cx) => this.followLink(url, cx))),
+            ),
+        ),
+      );
+  },
+
+  previewFootnotes(block, i) {
+    const t = theme();
+    const id = `viewer-footnotes-${this.viewerId}-${i}`;
+    return v_flex()
+      .id(id)
+      .w_full()
+      .mt(8)
+      .pt(10)
+      .gap(6)
+      .border_t_1()
+      .border_color(t.border)
+      .children(
+        block.items.map((item) => {
+          const active = this.activeFootnote === item.id;
+          return h_flex()
+            .px(6)
+            .py(3)
+            .gap(8)
+            .items_start()
+            .rounded(4)
+            .when(active, (el) => el.bg(t.selected))
+            .child(div().flex_none().text_size(TEXT.caption).font_semibold().text_color(t.muted).child(`${item.index}.`))
+            .child(
+              div()
+                .flex_1()
+                .min_w(0)
+                .child(Markdown(`${id}-${item.id}`, item.text).on_link_click((url, cx) => this.followLink(url, cx))),
+            )
+            .child(
+              div()
+                .id(`${id}-back-${item.id}`)
+                .px(4)
+                .rounded(4)
+                .cursor_pointer()
+                .text_size(TEXT.caption)
+                .text_color(t.dim)
+                .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                .on_click((_e, cx) => {
+                  this.activeFootnote = item.id;
+                  this.previewScroll?.scroll_to_item(item.backIndex);
+                  cx.notify();
+                })
+                .child("↩"),
+            );
+        }),
+      );
+  },
+
   previewDetails(block, i) {
     const t = theme();
     this.detailsOpen ??= new Map();
@@ -510,6 +603,8 @@ export const viewerPreviewMethods = {
         this.previewBlocks().map((block, i) => {
           if (block.type === "image") return this.previewImage(block, `viewer-image-${i}`);
           if (block.type === "images") return this.previewImages(block, i);
+          if (block.type === "tasks") return this.previewTasks(block, i);
+          if (block.type === "footnotes") return this.previewFootnotes(block, i);
           if (block.type === "details") return this.previewDetails(block, i);
           if (block.type === "alert") return this.previewAlert(block, i);
           if (block.type === "code") {

@@ -75,13 +75,22 @@ export function readPngSize(bytes) {
   return { width, height };
 }
 
-export async function renderMermaidPng(code, { light, cacheDir, cacheRel, readFile, fetchFile }) {
+export async function renderMermaidPng(code, { light, cacheDir, cacheRel, readFile, fetchFile, renderLocal = null }) {
   const key = mermaidKey(code, light);
   const filePath = `${cacheDir}/${key}.png`;
   const copy = `${cacheRel}/${key}.png`;
   const existing = await readFile(filePath).catch(() => null);
   const existingSize = readPngSize(existing);
   if (existingSize) return { key, copy, ...existingSize };
+
+  if (renderLocal) {
+    const ok = await renderLocal(code, { light, outPath: filePath, cacheDir, key }).catch(() => false);
+    if (ok) {
+      const localBytes = await readFile(filePath).catch(() => null);
+      const localSize = readPngSize(localBytes);
+      if (localSize) return { key, copy, ...localSize };
+    }
+  }
 
   const downloaded = await fetchFile(mermaidInkUrl(code, light), `${cacheDir}/${key}`).catch(() => null);
   if (!downloaded) return { key, error: "Render failed" };

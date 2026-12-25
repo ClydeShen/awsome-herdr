@@ -1,4 +1,4 @@
-import { readFile } from "fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, exec, theme } from "herdr";
@@ -70,6 +70,24 @@ export const mermaidMethods = {
           cacheDir: `${appHome()}/${CACHE}`,
           cacheRel: CACHE,
           readFile,
+          renderLocal:
+            this.hasMmdc === false
+              ? null
+              : async (code, { light: isLt, outPath, cacheDir, key: mKey }) => {
+                  const mmdPath = `${cacheDir}/${mKey}.mmd`;
+                  await mkdir(cacheDir, { recursive: true }).catch(() => {});
+                  await writeFile(mmdPath, code).catch(() => {});
+                  const res = await exec("mmdc", ["-i", mmdPath, "-o", outPath, "-t", isLt ? "default" : "dark", "-b", "transparent"], {
+                    timeout: 20000,
+                  }).catch(() => null);
+                  await unlink(mmdPath).catch(() => {});
+                  if (res?.code === 0) {
+                    this.hasMmdc = true;
+                    return true;
+                  }
+                  if (!res) this.hasMmdc = false;
+                  return false;
+                },
           fetchFile: async (url, base) => {
             const { program, args } = pickFetchImage(url, base, shellPlatform());
             const res = await exec(program, args, { timeout: 20000 }).catch(() => null);

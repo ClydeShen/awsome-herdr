@@ -78,6 +78,9 @@ const QUOTE_LINE = /^ {0,3}> ?(.*)$/;
 const DETAILS_OPEN = /^ {0,3}<details(\b[^>]*)?>\s*(.*)$/i;
 const DETAILS_CLOSE = /<\/details>\s*$/i;
 const SUMMARY_INLINE = /<summary[^>]*>([\s\S]*?)<\/summary>/i;
+const TASK_LINE = /^( *)[-*+]\s+\[([ xX])\]\s+(.*)$/;
+const FOOTNOTE_DEF = /^ {0,3}\[\^([^\]]+)\]:\s*(.*)$/;
+const FOOTNOTE_REF = /\[\^([^\]]+)\]/g;
 const LIST_ITEM = /^([*+-]|\d{1,9}[.)])\s+/;
 
 export function headingAnchor(title) {
@@ -195,29 +198,80 @@ export function diffLineTone(line) {
   return null;
 }
 
-export function markdownBlocks(text, folder) {
-  const all = String(text ?? "").split("\n");
-  const front = frontMatter(all);
-  const source = front ? all.slice(front.end + 1) : all;
+function scanDefinitions(source) {
   const refs = new Map();
   const definitions = [];
+  const footnotes = new Map();
+  const body = [];
   let fence = null;
+  let activeFn = null;
   for (const line of source) {
     const opens = FENCE.exec(line);
     if (fence) {
       if (opens && opens[2][0] === fence[0] && opens[2].length >= fence.length && !opens[3].trim()) fence = null;
+      body.push(line);
       continue;
     }
     if (opens) {
+      activeFn = null;
       fence = opens[2];
+      body.push(line);
       continue;
     }
+    const fn = FOOTNOTE_DEF.exec(line);
+    if (fn) {
+      const id = fn[1].trim();
+      activeFn = { id, lines: fn[2].trim() ? [fn[2].trim()] : [] };
+      footnotes.set(id, activeFn);
+      continue;
+    }
+    if (activeFn && /^(?: {2,}|\t)\S/.test(line)) {
+      activeFn.lines.push(line.trim());
+      continue;
+    }
+    activeFn = null;
     const ref = REFERENCE.exec(line);
     if (ref) {
       refs.set(ref[1].toLowerCase(), ref[2]);
       definitions.push(line);
     }
+    body.push(line);
   }
+  return { refs, definitions, footnotes, body };
+}
+
+function applyFootnotes(blocks, footnotes, appendix) {
+  if (!footnotes.size) return blocks;
+  const order = new Map();
+  const items = [];
+  const rewrite = (str, blockIndex) =>
+    String(str ?? "").replace(FOOTNOTE_REF, (full, rawId) => {
+      const id = rawId.trim();
+      const def = footnotes.get(id);
+      if (!def) return full;
+      if (!order.has(id)) {
+        const index = items.length + 1;
+        order.set(id, index);
+        items.push({ id, index, text: def.lines.join(" ") + appendix, backIndex: blockIndex });
+      }
+      return `[${order.get(id)}](#fn-${id})`;
+    });
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.type === "text" || b.type === "alert" || b.type === "details") b.text = rewrite(b.text, i);
+    else if (b.type === "tasks") {
+      for (const item of b.items) item.text = rewrite(item.text, i);
+    }
+  }
+  if (items.length) blocks.push({ type: "footnotes", items });
+  return blocks;
+}
+
+export function markdownBlocks(text, folder) {
+  const all = String(text ?? "").split("\n");
+  const front = frontMatter(all);
+  const source = front ? all.slice(front.end + 1) : all;
+  const { refs, definitions, footnotes, body } = scanDefinitions(source);
   const appendix = definitions.length ? `\n\n${definitions.join("\n")}` : "";
   const seen = new Map();
   const blocks = front ? [{ type: "code", lang: "yaml", text: front.text }] : [];
@@ -246,11 +300,11 @@ export function markdownBlocks(text, folder) {
     const raw = details.lines.join("\n");
     const sumMatch = SUMMARY_INLINE.exec(raw);
     const summary = sumMatch ? sumMatch[1].replace(/<[^>]+>/g, "").trim() || "Details" : "Details";
-    const body = (sumMatch ? raw.replace(SUMMARY_INLINE, "") : raw).trim();
-    blocks.push({ type: "details", summary, open: details.open, text: body ? body + appendix : "" });
+    const bodyText = (sumMatch ? raw.replace(SUMMARY_INLINE, "") : raw).trim();
+    blocks.push({ type: "details", summary, open: details.open, text: bodyText ? bodyText + appendix : "" });
     details = null;
   };
-  for (const line of source) {
+  for (const line of body) {
     if (code) {
       const closes = FENCE.exec(line);
       if (closes && closes[2][0] === code.fence[0] && closes[2].length >= code.fence.length && !closes[3].trim()) {
@@ -304,6 +358,15 @@ export function markdownBlocks(text, folder) {
       alert = { kind: alertOpen[1].toLowerCase(), lines: [] };
       continue;
     }
+    const task = TASK_LINE.exec(line);
+    if (task) {
+      flush();
+      const item = { indent: Math.floor(task[1].length / 2), checked: task[2].toLowerCase() === "x", text: task[3] + appendix };
+      const last = blocks.at(-1);
+      if (last?.type === "tasks") last.items.push(item);
+      else blocks.push({ type: "tasks", items: [item] });
+      continue;
+    }
     const heading = HEADING.exec(line);
     if (heading) {
       flush();
@@ -327,13 +390,14 @@ export function markdownBlocks(text, folder) {
   flushAlert();
   flush();
 
-  return blocks.map((block) => {
+  const mapped = blocks.map((block) => {
     const only =
       block.type === "images" && block.rows.length === 1 && block.rows[0].items.length === 1 && !block.rows[0].bullet ? block.rows[0].items[0] : null;
     return only && !only.href && !only.width && !only.height
       ? { type: "image", alt: only.alt, ...(only.path ? { path: only.path } : { url: only.url }) }
       : block;
   });
+  return applyFootnotes(mapped, footnotes, appendix);
 }
 
 export function languageOf(path) {
