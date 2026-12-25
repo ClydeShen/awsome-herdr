@@ -427,6 +427,51 @@ export const viewerPreviewMethods = {
       );
   },
 
+  previewDetails(block, i) {
+    const t = theme();
+    this.detailsOpen ??= new Map();
+    const open = this.detailsOpen.has(i) ? this.detailsOpen.get(i) : Boolean(block.open);
+    const id = `viewer-details-${this.viewerId}-${i}`;
+    return v_flex()
+      .id(id)
+      .w_full()
+      .gap(4)
+      .child(
+        h_flex()
+          .id(`${id}-toggle`)
+          .px(6)
+          .py(4)
+          .gap(6)
+          .items_center()
+          .rounded(4)
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => {
+            this.detailsOpen.set(i, !open);
+            cx.notify();
+          })
+          .child(
+            div()
+              .w(12)
+              .text_size(TEXT.caption)
+              .text_color(t.muted)
+              .child(open ? "▾" : "▸"),
+          )
+          .child(div().text_size(TEXT.body).font_medium().text_color(t.foreground).child(block.summary)),
+      )
+      .when(open && Boolean(block.text), (el) =>
+        el.child(
+          div()
+            .ml(10)
+            .pl(12)
+            .py(2)
+            .border_l_1()
+            .border_color(t.border)
+            .child(Markdown(`${id}-body`, block.text).on_link_click((url, cx) => this.followLink(url, cx))),
+        ),
+      );
+  },
+
   previewAlert(block, i) {
     const t = theme();
     const meta = ALERT_META[block.kind] ?? ALERT_META.note;
@@ -465,6 +510,7 @@ export const viewerPreviewMethods = {
         this.previewBlocks().map((block, i) => {
           if (block.type === "image") return this.previewImage(block, `viewer-image-${i}`);
           if (block.type === "images") return this.previewImages(block, i);
+          if (block.type === "details") return this.previewDetails(block, i);
           if (block.type === "alert") return this.previewAlert(block, i);
           if (block.type === "code") {
             if (isMermaidLang(block.lang)) return this.previewMermaid(block, i, cx);

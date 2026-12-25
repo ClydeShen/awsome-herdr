@@ -75,6 +75,9 @@ export const REFERENCE = /^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?(?:\s+(?:"[^"]*"|'
 const HEADING = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
 const ALERT_START = /^ {0,3}>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i;
 const QUOTE_LINE = /^ {0,3}> ?(.*)$/;
+const DETAILS_OPEN = /^ {0,3}<details(\b[^>]*)?>\s*(.*)$/i;
+const DETAILS_CLOSE = /<\/details>\s*$/i;
+const SUMMARY_INLINE = /<summary[^>]*>([\s\S]*?)<\/summary>/i;
 const LIST_ITEM = /^([*+-]|\d{1,9}[.)])\s+/;
 
 export function headingAnchor(title) {
@@ -231,11 +234,21 @@ export function markdownBlocks(text, folder) {
   };
   let code = null;
   let alert = null;
+  let details = null;
   const flushAlert = () => {
     if (!alert) return;
     const text = alert.lines.join("\n").trim();
     if (text) blocks.push({ type: "alert", kind: alert.kind, text: text + appendix });
     alert = null;
+  };
+  const flushDetails = () => {
+    if (!details) return;
+    const raw = details.lines.join("\n");
+    const sumMatch = SUMMARY_INLINE.exec(raw);
+    const summary = sumMatch ? sumMatch[1].replace(/<[^>]+>/g, "").trim() || "Details" : "Details";
+    const body = (sumMatch ? raw.replace(SUMMARY_INLINE, "") : raw).trim();
+    blocks.push({ type: "details", summary, open: details.open, text: body ? body + appendix : "" });
+    details = null;
   };
   for (const line of source) {
     if (code) {
@@ -244,6 +257,16 @@ export function markdownBlocks(text, folder) {
         blocks.push({ type: "code", lang: code.lang, text: code.lines.join("\n") });
         code = null;
       } else code.lines.push(line.replace(/\r$/, "").replace(new RegExp(`^ {0,${code.indent}}`), ""));
+      continue;
+    }
+    if (details) {
+      if (DETAILS_CLOSE.test(line)) {
+        const before = line.replace(DETAILS_CLOSE, "");
+        if (before.trim()) details.lines.push(before);
+        flushDetails();
+      } else {
+        details.lines.push(line);
+      }
       continue;
     }
     if (alert) {
@@ -258,6 +281,21 @@ export function markdownBlocks(text, folder) {
     if (opens && !(opens[2][0] === "`" && opens[3].includes("`"))) {
       flush();
       code = { fence: opens[2], indent: opens[1].length, lang: opens[3].trim().split(/[\s{,]/)[0], lines: [] };
+      continue;
+    }
+    const detOpen = DETAILS_OPEN.exec(line);
+    if (detOpen) {
+      flush();
+      const attrs = detOpen[1] ?? "";
+      const rest = detOpen[2] ?? "";
+      details = { open: /\bopen\b/i.test(attrs), lines: [] };
+      if (DETAILS_CLOSE.test(rest)) {
+        const before = rest.replace(DETAILS_CLOSE, "");
+        if (before.trim()) details.lines.push(before);
+        flushDetails();
+      } else if (rest.trim()) {
+        details.lines.push(rest);
+      }
       continue;
     }
     const alertOpen = ALERT_START.exec(line);
@@ -285,6 +323,7 @@ export function markdownBlocks(text, folder) {
     lines.push(line);
   }
   if (code) blocks.push({ type: "code", lang: code.lang, text: code.lines.join("\n") });
+  flushDetails();
   flushAlert();
   flush();
 
