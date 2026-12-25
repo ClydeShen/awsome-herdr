@@ -8,6 +8,14 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
+### Added
+
+- **Agents & templates editor (`awsome-config`)**: Added an `Agents & templates` section listing detected system agents (`Claude`, `Codex`, `Pi`, `OpenCode`) with launch commands and an inline editor for creating, editing, and deleting `hc templates`.
+- **Per-group AGY & multi-account Claude quotas (`awsome-statusline`)**: Split Antigravity status bar items by model family (`AGY Gem` / `AGY Cld`) while skipping disabled buckets, and added `claude-swap list --json` support to show independent quota cards and bar chips per Claude account.
+- **Rich GitHub-style Markdown preview (`awsome-viewer`)**: Added borderless interactive Mermaid diagram preview (transparent PNG cache, local `mmdc` fallback, hover pan/zoom toolbar, and standalone `.mermaid`/`.mmd` file support), GitHub alert callouts (`NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`), toggleable YAML Frontmatter metadata table, `diff` line highlighting, collapsible `<details>` blocks, nested task list checkboxes, and clickable footnote jump/backlinks.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
