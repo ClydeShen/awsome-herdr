@@ -62,7 +62,7 @@ test("readPngSize and renderMermaidPng cache rendered PNGs and read pixel dimens
   assert.equal(fetched, 1);
   assert.equal(first.width, 800);
   assert.equal(first.height, 400);
-  assert.match(first.copy, /^\.cache\/mmd2-/);
+  assert.match(first.copy, /^\.cache\/mmd3-/);
 
   const second = await renderMermaidPng("graph TD\nA-->B", opts);
   assert.equal(fetched, 1);

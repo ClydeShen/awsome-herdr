@@ -21,7 +21,7 @@ export function mermaidKey(code, light) {
     h1 = Math.imul(h1 ^ ch, 16777619);
     h2 = Math.imul(h2 ^ ch, 2246822519);
   }
-  return `mmd2-${(h1 >>> 0).toString(16)}-${(h2 >>> 0).toString(16)}`;
+  return `mmd3-${(h1 >>> 0).toString(16)}-${(h2 >>> 0).toString(16)}`;
 }
 
 function utf8Bytes(text) {
@@ -62,7 +62,7 @@ export function encodeBase64Url(text) {
 
 export function mermaidInkUrl(code, light) {
   const themeName = light ? "default" : "dark";
-  return `https://mermaid.ink/img/${encodeBase64Url(code)}?type=png&theme=${themeName}&bgColor=!00000000`;
+  return `https://mermaid.ink/img/${encodeBase64Url(code)}?type=png&theme=${themeName}`;
 }
 
 export function readPngSize(bytes) {
