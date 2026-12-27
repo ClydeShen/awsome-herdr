@@ -8,6 +8,8 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-27
+
 ### Fixed
 
 - Fixed Mermaid diagrams showing on a black block in `awsome-viewer` when drawn by `mermaid.ink`; their background is transparent again, and old cached images are no longer used.
