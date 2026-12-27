@@ -1,11 +1,11 @@
 ---
 title: awsome-statusline
-description: awsome-statusline is a Herdr mod that adds a bottom bar with machine info, a branch picker, agent counts, Git sync state, and editor indicators.
+description: awsome-statusline is a Herdr mod that adds a bottom bar with agent quotas, worktrees, listening ports, background sessions, Git state, and editor indicators.
 ---
 
-awsome-statusline is a Herdr mod that draws the bottom bar of the `awsome` layout, combining Herdr's host items with Git and editor status.
+awsome-statusline is a Herdr mod that draws the bottom bar of the `awsome` layout, built from small widgets you can move or hide.
 
-<p class="shot"><img class="shot-dark" src="/awsome-herdr/media/shots/statusline-dark.webp" width="1600" height="36" alt="The bottom status bar" loading="lazy" decoding="async" /><img class="shot-light" src="/awsome-herdr/media/shots/statusline-light.webp" width="1600" height="36" alt="The bottom status bar" loading="lazy" decoding="async" /></p>
+<p class="shot"><img class="shot-dark" src="/awsome-herdr/media/shots/statusline-dark.webp" width="1600" height="32" alt="The bottom status bar" loading="lazy" decoding="async" /><img class="shot-light" src="/awsome-herdr/media/shots/statusline-light.webp" width="1600" height="32" alt="The bottom status bar" loading="lazy" decoding="async" /></p>
 
 ## Where does awsome-statusline live?
 
@@ -14,18 +14,27 @@ Along the bottom edge, to the right of the sidebar footer. It combines Herdr hos
 ## What does awsome-statusline show?
 
 - A machine chip. Clicking it lists the address, user, and password hint the Herdr phone app needs to connect to this computer.
+- The current folder, with a menu to copy its path or open it in Files, a terminal, or an external editor.
 - The current branch.
-- Agent status counts.
+- Worktrees: open one in a split pane, create one, or clean up those already merged.
+- Background and settled sessions of the active space.
+- Agent usage: remaining quota, reset time, and prompt cache hit rate for Claude, Codex, and Antigravity. Tick an agent to keep it on the bar.
+- Listening ports: open, copy the URL, or stop the process.
+- Zoom, and a jump to the bottom when a terminal is scrolled up.
 - The Git sync state, published by awsome-changes.
 - Editor indicators from [awsome-viewer](/awsome-herdr/docs/mods/awsome-viewer/): line and column, indent, encoding, EOL, and wrap.
 
+## How do I rearrange it?
+
+Long-press an item and drag it. Right-click the bar to show or hide items, or to reset the layout.
+
 ## Shortcuts
 
-None.
+`Alt` + mouse wheel over the bar changes the zoom.
 
 ## Settings
 
-awsome-statusline declares no settings of its own.
+`usage.style` sets how quotas appear on the bar: `bar`, `percent`, or `compact`.
 
 ## Works with
 

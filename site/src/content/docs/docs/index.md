@@ -33,7 +33,7 @@ The `awsome` layout places the mods in four zones:
 |  Spaces, Groups  |   awsome-changes)     |  Terminals / Editor  |  Preview Column   |
 |  & Agents        |                       |  (awsome-viewer)     |  (awsome-viewer)  |
 +------------------+-----------------------+----------------------+-------------------+
-|  Sidebar Footer  |  awsome-statusline (Machine, Branch, Agent, Editor, Settings)    |
+|  Sidebar Footer  |  awsome-statusline (Machine, Git, Trees, Usage, Ports, Editor)   |
 +------------------+------------------------------------------------------------------+
 ```
 
@@ -55,7 +55,7 @@ The `awsome` layout places the mods in four zones:
 | [awsome-icons](/awsome-herdr/docs/mods/awsome-icons/) | Material file icons and Phosphor UI icons shared by the other mods |
 | [awsome-viewer](/awsome-herdr/docs/mods/awsome-viewer/) | Code editor, Preview column, Markdown preview, and inline agent edits |
 | [awsome-changes](/awsome-herdr/docs/mods/awsome-changes/) | Git staging, commit history, diff review, and conflict resolution |
-| [awsome-statusline](/awsome-herdr/docs/mods/awsome-statusline/) | Bottom bar with branch picker, agent counts, Git sync state, and editor indicators |
+| [awsome-statusline](/awsome-herdr/docs/mods/awsome-statusline/) | Bottom bar with agent quotas, worktrees, ports, Git state, and editor indicators |
 | [awsome-menu](/awsome-herdr/docs/mods/awsome-menu/) | The `+` launcher, context menus, appearance picker, and confirm dialogs |
 | [awsome-config](/awsome-herdr/docs/mods/awsome-config/) | One settings dialog with a live shortcut recorder |
 

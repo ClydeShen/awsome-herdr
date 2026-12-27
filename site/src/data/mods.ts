@@ -60,7 +60,7 @@ export const mods: Mod[] = [
   },
   {
     id: "statusline",
-    line: "Branch, sync and agents in one bottom bar.",
+    line: "Quotas, worktrees and ports in one bottom bar.",
     shot: "statusline-card",
     pos: "center",
     zone: "bottom",

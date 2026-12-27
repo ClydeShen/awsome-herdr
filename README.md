@@ -68,7 +68,15 @@ Modified and untracked files show by color and `+/-` line counts, while a clean 
   <img alt="awsome-viewer code editor with syntax coloring, fold toggles, and AI edit entry" src="docs/assets/viewer-light.webp">
 </picture>
 
-Single-click any file in the tree to inspect it in the right-hand Preview column, or double-click / press <kbd>Enter</kbd> to promote it to its own tab. Unsaved edits survive restarts as hot-exit drafts, Markdown files toggle between source and rendered preview, and <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>Cmd</kbd>+<kbd>K</kbd> on macOS) sends selected lines to the active space agent for hunk-by-hunk **Keep / Revert** review.
+Single-click any file in the tree to inspect it in the right-hand Preview column, or double-click / press <kbd>Enter</kbd> to promote it to its own tab. Unsaved edits survive restarts as hot-exit drafts, and <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>Cmd</kbd>+<kbd>K</kbd> on macOS) sends selected lines to the active space agent for hunk-by-hunk **Keep / Revert** review.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-light.webp">
+  <img alt="awsome-viewer rendering a Markdown file with a Mermaid diagram, callouts, and a task list" src="docs/assets/preview-light.webp">
+</picture>
+
+Markdown opens the way it looks on GitHub: Mermaid diagrams you can pan and zoom, callouts, task lists, footnotes, collapsible sections, and frontmatter as a table. Toggle back to the source whenever you want to edit.
 
 ### awsome-changes
 
@@ -88,6 +96,16 @@ Stage files, commit or amend with <kbd>Ctrl</kbd>+<kbd>Enter</kbd>, undo the las
 
 Click any changed file to inspect it in Split or Inline diff mode. Hover `+` on any diff line (or drag / <kbd>Shift</kbd>+Click a range) to draft PR-style review notes, then click **Finish review** to send formatted Markdown comments straight to an active agent in the space; merge conflicts open in an inline 3-way editor with a live synchronized Result preview.
 
+### awsome-statusline
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/statusline-dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/statusline-light.webp">
+  <img alt="awsome-statusline popups for agent usage, Git worktrees, and listening ports above the status bar" src="docs/assets/statusline-light.webp">
+</picture>
+
+See how much quota Claude, Codex, and Antigravity have left and when it resets. Open or clean up worktrees, stop whatever is holding a port, and find sessions running in the background. Every item is a separate widget: long-press to drag it into place, right-click to hide it.
+
 ### awsome-config
 
 <picture>
@@ -96,7 +114,7 @@ Click any changed file to inspect it in Split or Inline diff mode. Hover `+` on 
   <img alt="awsome-config unified settings modal with aligned controls and shortcut recorder" src="docs/assets/config-light.webp">
 </picture>
 
-Press <kbd>Alt</kbd>+<kbd>~</kbd> anywhere to configure all 9 mods and inspect **Installed mods**. Settings write straight to each mod's `mod.json`, the live shortcut recorder writes directly to `keys.json`, and paired `awsome-dark` and `awsome-light` themes ship in `config/themes/`.
+Press <kbd>Alt</kbd>+<kbd>~</kbd> anywhere to configure all 9 mods and inspect **Installed mods**. Settings write straight to each mod's `mod.json`, the live shortcut recorder writes directly to `keys.json`, and the **Agents & templates** page edits how each installed agent starts. Paired `awsome-dark` and `awsome-light` themes ship in `config/themes/`.
 
 ### Themes: awsome-dark and awsome-light
 
@@ -108,12 +126,11 @@ Press <kbd>Alt</kbd>+<kbd>~</kbd> anywhere to configure all 9 mods and inspect *
 
 Both `awsome-dark` and `awsome-light` live in `config/themes/` and follow Herdr's light or dark appearance setting automatically.
 
-### Workspace chrome: awsome-tabs, awsome-statusline, and awsome-menu
+### Workspace chrome: awsome-tabs and awsome-menu
 
 | Mod | What it owns |
 | :--- | :--- |
 | `awsome-tabs` | Draggable wrapping tab strip, auto-named tabs, and the top-right **Files** / **Git** panel toggles with per-space panel memory. |
-| `awsome-statusline` | Bottom bar combining a machine chip that shows what the Herdr phone app needs to connect, the current branch, agent status counts, Git sync state, and active editor indicators (line:col, indent, encoding, EOL, wrap). |
 | `awsome-menu` | Workspace overlay host for the `+` terminal/agent/worktree launcher, space/group/agent/statusline menus, appearance color/icon picker, and shared confirm dialogs. |
 
 ## Install
@@ -181,7 +198,7 @@ The `awsome` layout coordinates 9 modular `awsome-*` mods across four zones:
 |  & Agents        |   awsome-changes)     |   hidden until    |   awsome-viewer)     |
 |                  |                       |   opened)         |                      |
 +------------------+-----------------------+-------------------+----------------------+
-|  Sidebar Footer  |  awsome-statusline (Machine, Branch, Agents, Editor, Settings)   |
+|  Sidebar Footer  |  awsome-statusline (Machine, Git, Trees, Usage, Ports, Editor)   |
 +------------------+------------------------------------------------------------------+
 ```
 
@@ -192,7 +209,7 @@ The `awsome` layout coordinates 9 modular `awsome-*` mods across four zones:
 | `awsome-menu` | Workspace overlay host for the `+` terminal/agent/worktree launcher, space/group/agent/statusline menus, appearance picker, and confirm dialogs | New |
 | `awsome-changes` | Git staging, commit history lane graph, branch/stash/remote/conflict ops, AI commit messages, and inline diff review (`limits.files: 200`) | `better-changes` (`munza/herdr-mods`) |
 | `awsome-viewer` | Code editor, diff and file tabs, inline AI edit (<kbd>Ctrl</kbd>+<kbd>K</kbd>), Markdown preview, and Preview column with hot-exit drafts | `better-files` (`munza/herdr-mods`) |
-| `awsome-statusline` | Bottom bar combining a phone-pairing machine chip, current branch, agent counts, Git sync state, and editor indicators | New, from Herdr `workspace-status` |
+| `awsome-statusline` | Bottom bar of movable widgets: machine and phone pairing, folder, branch and sync, worktrees, sessions, agent usage, ports, zoom, and editor indicators | New, from Herdr `workspace-status` |
 | `awsome-filetree` | File explorer with Git status colors, `+/-` line deltas, content search, trash/undo, and viewer integration | `filetree` ([`cybertron288/herdr-mods`](https://github.com/cybertron288/herdr-mods)) |
 | `awsome-config` | Unified settings dialog (<kbd>Alt</kbd>+<kbd>~</kbd>) writing mod settings to `mod.json` and shortcuts directly to `keys.json` | `better-config` (`munza/herdr-mods`) |
 | `awsome-icons` | Material file icon pack and Phosphor UI SVGs shared by path across sibling mods | `better-icons` (`munza/herdr-mods`) |
@@ -223,7 +240,7 @@ Every shortcut below can be recorded in `awsome-config` (<kbd>Alt</kbd>+<kbd>~</
 
 ## Constraints and security
 
-These mods run locally with no background telemetry.
+These mods run locally with no background telemetry. Two features do use the network: the usage widget asks each agent's own service for your quota using the login already on your computer, and Mermaid diagrams are drawn by [mermaid.ink](https://mermaid.ink) unless the `mmdc` CLI is installed.
 
 Background Git polling uses read-only commands with `--no-optional-locks`. Write operations run only on explicit actions, with confirmation prompts on destructive steps. Mods invoke `git`, `sh`/`cmd`, `hc` (to send file paths or diff reviews to agents), and your OS file manager. `config/settings.merge.json` sets `"telemetry": false` if unset; delete that file before running `./install.sh` if you prefer Herdr's default.
 

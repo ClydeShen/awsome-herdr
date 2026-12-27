@@ -14,6 +14,6 @@ export const shotSize: Record<string, [number, number]> = {
   icons: [374, 924],
   viewer: [546, 924],
   changes: [374, 924],
-  statusline: [1600, 36],
-  "statusline-card": [820, 36],
+  statusline: [1600, 32],
+  "statusline-card": [820, 41],
 };

@@ -13,7 +13,7 @@ This document is the concise English architectural, boundary, and shortcut refer
 |  (Spaces, Groups |   awsome-changes)     |  Terminals / Editor  |  Preview Column   |
 |   & Agents)      |                       |  (awsome-viewer)     |  (awsome-viewer)  |
 +------------------+-----------------------+----------------------+-------------------+
-|  Sidebar Footer  |  awsome-statusline (Machine, Branch, Agent, Editor, Settings)    |
+|  Sidebar Footer  |  awsome-statusline (Machine, Git, Trees, Usage, Ports, Editor)   |
 +------------------+------------------------------------------------------------------+
 ```
 

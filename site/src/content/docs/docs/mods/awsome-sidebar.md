@@ -43,7 +43,7 @@ Open settings with `Alt+~` ([awsome-config](/awsome-herdr/docs/mods/awsome-confi
 
 ## Works with
 
-[awsome-menu](/awsome-herdr/docs/mods/awsome-menu/) provides the space, group, and agent menus. [awsome-statusline](/awsome-herdr/docs/mods/awsome-statusline/) shows agent counts at the bottom.
+[awsome-menu](/awsome-herdr/docs/mods/awsome-menu/) provides the space, group, and agent menus. [awsome-statusline](/awsome-herdr/docs/mods/awsome-statusline/) shows agent quotas and background sessions at the bottom.
 
 ## Credits
 

@@ -24,6 +24,7 @@ Press `Alt+~`, open the mod, and use the live shortcut recorder. It writes the n
 - Lists the settings declared by each mod's schema, grouped by section.
 - Records shortcuts live and writes them to `keys.json`.
 - Lists **Installed mods**.
+- Edits agent launch templates on the **Agents & templates** page.
 
 ## What are the awsome-dark and awsome-light themes?
 

@@ -16,7 +16,8 @@ In two places: editor, diff, and file tabs in the main area, and the Preview col
 - Shows files with syntax coloring and fold toggles.
 - Previews a file on single-click in the tree, and opens it in its own tab on double-click or `Enter`.
 - Keeps unsaved edits across restarts as hot-exit drafts.
-- Toggles Markdown files between source and rendered preview.
+- Toggles Markdown files between source and rendered preview, with Mermaid diagrams, callouts, task lists, footnotes, collapsible sections, and a frontmatter table. `.mermaid` and `.mmd` files preview too.
+- Draws Mermaid with the local `mmdc` CLI when it is installed, and otherwise sends the diagram source to [mermaid.ink](https://mermaid.ink).
 - Sends selected lines to the active space agent with an edit instruction, then shows each changed hunk for **Keep** or **Revert**.
 - Offers the usual line commands: move, duplicate, comment, indent, join, go to line.
 
